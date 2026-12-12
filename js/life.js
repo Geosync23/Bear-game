@@ -82,9 +82,10 @@ class Life {
 
     const add = (kind, x, y, o) => { const e = Object.assign({ k: 3, kind, x, y, yaw: R() * TAU, ph: R(), t: R() * 3, z: 0, state: 'idle', voice: kind.slice(0, 4) === 'bird' ? 'bird' : kind, far: 0, draw: drawEnt }, o); e.bh = BH[e.voice]; this.ents.push(e); return e; };
     const night = this.night = !!w.S.night; // after dark: squirrels and songbirds are asleep; hedgehogs are out
-    for (let i = 0; i < (night ? 0 : 9); i++) { const p = this.land(); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
-    for (let i = 0; i < (night ? 8 : 3); i++) { const p = this.land(); if (p) add('hedgehog', p[0], p[1], { state: 'walk', sh: 5, roam: true }); }
-    for (let i = 0; i < (night ? 0 : 20); i++) {
+    const home = G.area === 'home'; // first snow: nearly everyone is asleep or gone
+    for (let i = 0; i < (night ? 0 : home ? 1 : 9); i++) { const p = this.land(); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
+    for (let i = 0; i < (night ? 8 : home ? 0 : 3); i++) { const p = this.land(); if (p) add('hedgehog', p[0], p[1], { state: 'walk', sh: 5, roam: true }); }
+    for (let i = 0; i < (night ? 0 : home ? 3 : 20); i++) {
       const q = perch.length ? perch[(R() * perch.length) | 0] : null, p = q && i % 3 ? this.land(q[0], q[1], 26) : this.land();
       if (p) add(['bird_r', 'bird_b', 'bird_y'][i % 3], p[0], p[1], { state: 'ground', sh: 2, roam: true });
     }
@@ -99,14 +100,14 @@ class Life {
       for (let a = 0; a < 16 && !wp; a++) for (const l of [8, 13, 18]) { const wx = x + Math.cos(a / 16 * TAU) * l, wy = y + Math.sin(a / 16 * TAU) * l * w.ysc; if (w.kindAt(wx, wy) === 2 && w.waterAt(wx, wy) > 2) { wp = [wx, wy]; break; } }
       if (wp) banks.push([x, y, wp[0], wp[1]]);
     }
-    for (const b of banks) add('frog', b[0], b[1], { state: 'sit', hx: b[0], hy: b[1], wx: b[2], wy: b[3], sh: 3 });
+    if (!home) for (const b of banks) add('frog', b[0], b[1], { state: 'sit', hx: b[0], hy: b[1], wx: b[2], wy: b[3], sh: 3 });
 
     // ----- the trail is the busiest place: more squirrels and rabbits along it
     const trail = (w.S.world.paths || [])[0] || [], seg = []; let tlen = 0;
     for (let i = 0; i < trail.length - 1; i++) { const l = Math.hypot(trail[i + 1][0] - trail[i][0], (trail[i + 1][1] - trail[i][1]) / w.ysc); seg.push([tlen, l]); tlen += l; }
     const along = s => { s = clamp(s, 0, tlen - 0.01); for (let i = 0; i < seg.length; i++) if (s < seg[i][0] + seg[i][1]) { const u = (s - seg[i][0]) / seg[i][1]; return [trail[i][0] + (trail[i + 1][0] - trail[i][0]) * u, trail[i][1] + (trail[i + 1][1] - trail[i][1]) * u]; } return trail[trail.length - 1]; };
     if (tlen > 0) {
-      for (let i = 0; i < (night ? 0 : 5); i++) { const q = along((i + 0.3 + R() * 0.5) / 5 * tlen), p = this.land(q[0], q[1], 46); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
+      for (let i = 0; i < (night || home ? 0 : 5); i++) { const q = along((i + 0.3 + R() * 0.5) / 5 * tlen), p = this.land(q[0], q[1], 46); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
       if (w.kinds.rabbit) for (let i = 0; i < 7; i++) { const q = along((i + 0.2 + R() * 0.6) / 7 * tlen), p = this.land(q[0], q[1], 52); if (p) w.critters.push({ k: 2, kind: 'rabbit', x: p[0], y: p[1], tx: p[0], ty: p[1], yaw: R() * TAU, state: 'idle', t: R() * 4, ph: R(), heart: 0 }); }
     }
 

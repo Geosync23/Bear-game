@@ -130,7 +130,15 @@ export function install(G) {
   const hr = ground(rp.x + 70, rp.y + pry + 14);
   G.events.add({
     id: 'run', first: 'wait',
-    setup(E) { E.h = E.actor('heron', hr.x, hr.y, { sh: 5, bh: 40, yaw: 3 }); E.cd = 0; E.br = null; openUp(rp.x, rp.y, 110, 90); },
+    setup(E) {
+      E.h = E.actor('heron', hr.x, hr.y, { sh: 5, bh: 40, yaw: 3 }); E.cd = 0; E.br = null; openUp(rp.x, rp.y, 110, 90);
+      E.shoal = { k: 3, x: rp.x, y: rp.y - pry, draw(ctx, sx, sy) {
+        sy += pry; const t = w.t, thin = F.fish > 5 ? 4 : run.length;
+        for (let i = 0; i < thin; i++) { const f = run[i], u = (f.u + t * f.s) % 1, x = Math.round(sx + (u * 2 - 1) * prx * 0.8), y = Math.round(sy + f.v * pry * 0.55 * Math.sqrt(1 - (u * 2 - 1) ** 2) + Math.sin(t * 3 + i) * 1.5); ctx.globalAlpha = 0.85 * Math.min(1, u * 6, (1 - u) * 6); ctx.fillStyle = '#7a1410'; ctx.fillRect(x, y, 6, 2); ctx.fillStyle = '#e04a30'; ctx.fillRect(x + 1, y, 4, 1); ctx.fillStyle = '#7a1410'; ctx.fillRect(x - 2, y - 1 + ((t * 6 + i) & 1), 2, 2); }
+        ctx.globalAlpha = 1;
+      } };
+    },
+    things(E, out) { out.push(E.shoal); },
     idle(E, dt) {
       if (E.cd > 0) E.cd -= dt;
       for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.u += dt * 1.8; if (f.u >= 1) flying.splice(i, 1); }
@@ -159,13 +167,7 @@ export function install(G) {
       return true;
     },
     overlay(E, ctx, view) {
-      const [sx, sy] = view.fine(rp.x, rp.y);
-      if (sx > -120 && sx < view.W + 120 && sy > -60 && sy < view.H + 60) {
-        const thin = F.fish > 5 ? 4 : run.length;
-        for (let i = 0; i < thin; i++) { const f = run[i], u = (f.u + view.t * f.s) % 1, x = Math.round(sx + (u * 2 - 1) * prx * 0.8), y = Math.round(sy + f.v * pry * 0.55 * Math.sqrt(1 - (u * 2 - 1) ** 2) + Math.sin(view.t * 3 + i) * 1.5); ctx.globalAlpha = 0.85 * Math.min(1, u * 6, (1 - u) * 6); ctx.fillStyle = '#7a1410'; ctx.fillRect(x, y, 6, 2); ctx.fillStyle = '#e04a30'; ctx.fillRect(x + 1, y, 4, 1); ctx.fillStyle = '#7a1410'; ctx.fillRect(x - 2, y - 1 + ((view.t * 6 + i) & 1), 2, 2); }
-        ctx.globalAlpha = 1;
-        if (F.fish < 3 && !b.lock && E.state !== 'wait') { ring(ctx, view, rp.x, rp.y, 16); if (F.fish === 0) arrow(ctx, view, rp.x, rp.y - 18); }
-      }
+      if (F.fish < 3 && !b.lock && E.state !== 'wait' && dist(b, rp) < 220) { ring(ctx, view, rp.x, rp.y, 16); if (F.fish === 0) arrow(ctx, view, rp.x, rp.y - 18); }
       for (const f of flying) { const x = f.x + (f.tx - f.x) * f.u, y = f.y + (f.ty - f.y) * f.u - Math.sin(f.u * Math.PI) * 24, [fx2, fy2] = view.fine(x, y); ctx.fillStyle = '#5a100c'; ctx.fillRect(Math.round(fx2) - 3, Math.round(fy2) - 1, 7, 3); ctx.fillStyle = '#e8503a'; ctx.fillRect(Math.round(fx2) - 2, Math.round(fy2) - 1, 5, 2); }
       const B = E.br; if (B && B.st === 1) { const c = w.cubs[0], [cx, cy] = view.fine(c.x, c.y); ctx.fillStyle = '#5a100c'; ctx.fillRect(Math.round(cx) - 4, Math.round(cy) - 25, 8, 4); ctx.fillStyle = '#e8503a'; ctx.fillRect(Math.round(cx) - 3, Math.round(cy) - 24, 6, 2); ctx.fillStyle = '#5a100c'; ctx.fillRect(Math.round(cx) + 4, Math.round(cy) - 26 + ((view.t * 8) & 1), 2, 3); }
     },
@@ -300,14 +302,14 @@ export function install(G) {
       after: { update(E, dt) { E.h.z = 0; if (E.near(E.h, 100)) E.face(E.h, b.x, b.y, dt); } },
     },
   });
-  const hareSay = (lines, o) => { const E = hareE; if (E && E.with && E.dist(E.h) < 140) { E.say(E.h, lines, o); return true; } return G.gossip ? G.gossip(b, lines, Object.assign({ ring: true }, o)) : false; };
+  const hareSay = (lines, o) => { const E = hareE; if (E && E.with && E.dist(E.h) < 140) { E.say(E.h, lines, o); return true; } return G.gossip ? G.gossip(b, [].concat(lines).filter(l => typeof l === 'string'), Object.assign({ ring: true }, o)) : false; };
 
   // ============================================================================================
   // The maple hollow: a drift of leaves. Tap it and whoever is nearest goes in.
   const mp = ground(sp.maples[0] - 24, sp.maples[1] + 46);
   G.events.add({
     id: 'leaves', first: 'open',
-    setup(E) { E.pile = { k: 3, x: mp.x, y: mp.y + 4, puff: 0, draw(ctx, sx, sy) { sx = Math.round(sx); sy = Math.round(sy); const cols = ['#c8501c', '#e88a24', '#f0b83a', '#a83a18', '#d8682a']; for (let j = 0; j < 9; j++) { const hw = Math.round(17 * Math.sqrt(1 - ((j - 8) / 9) ** 2)) + (this.puff > 0 ? 2 : 0); for (let i = -hw; i <= hw; i += 2) { ctx.fillStyle = cols[(hash2(i, j, 31) * cols.length) | 0]; ctx.fillRect(sx + i, sy - 11 + j + (this.puff > 0 ? 2 : 0), 2, 2); } } } }; E.j = null; E.n = 0; openUp(mp.x, mp.y, 60); },
+    setup(E) { E.pile = { k: 3, x: mp.x, y: mp.y + 4, puff: 0, draw(ctx, sx, sy) { sx = Math.round(sx); sy = Math.round(sy); const cols = ['#c8501c', '#e88a24', '#f0b83a', '#a83a18', '#d8682a']; const pf = this.puff > 0 ? 2 : 0; for (let j = 0; j < 13; j++) { const hw = Math.round(23 * Math.sqrt(1 - ((j - 12) / 13) ** 2)) + pf; ctx.fillStyle = '#3a1a0c'; ctx.fillRect(sx - hw - 1, sy - 13 + j + pf, hw * 2 + 3, 2); } for (let j = 0; j < 13; j++) { const hw = Math.round(23 * Math.sqrt(1 - ((j - 12) / 13) ** 2)) + pf; for (let i = -hw; i <= hw; i += 2) { ctx.fillStyle = cols[(hash2(i, j, 31) * cols.length) | 0]; ctx.fillRect(sx + i, sy - 13 + j + pf, 2, 1); } } } }; E.j = null; E.n = 0; openUp(mp.x, mp.y, 60); },
     idle(E, dt) {
       if (E.pile.puff > 0) E.pile.puff -= dt;
       const J = E.j; if (!J) return; J.t += dt;
@@ -335,7 +337,7 @@ export function install(G) {
   let geeseT = -1, honk = 0;
   w.ext.push({
     update(dt) {
-      if (geeseT < 0) { if (!F.geese && b.y > 1300 && !b.moving && b.idle > 6 && !b.lock && !G.events.busy && w.inside(b.x, b.y) > 26 && !(D && D.phase === 'night')) { geeseT = 0; F.geese = true; G.note('geese', 'The geese'); } return; }
+      if (geeseT < 0) { if (!F.geese && !F.lostOn && dist(b, wr) > 170 && b.y > 1300 && !b.moving && b.idle > 6 && !b.lock && !G.events.busy && w.inside(b.x, b.y) > 26 && !(D && D.phase === 'night')) { geeseT = 0; F.geese = true; G.note('geese', 'The geese'); } return; }
       if (geeseT > 62) return;
       geeseT += dt; honk -= dt;
       if (geeseT < 52 && (skeins.length === 0 || skeins[skeins.length - 1].t > 5.5)) skeins.push({ t: 0, n: 5 + ((hash2(skeins.length, 1, 77) * 6) | 0), y: 0.12 + hash2(skeins.length, 2, 77) * 0.3, sp: 0.075 + hash2(skeins.length, 3, 77) * 0.03, lop: hash2(skeins.length, 4, 77) < 0.4 });
@@ -374,14 +376,14 @@ export function install(G) {
     id: 'wolf', first: 'idle',
     setup(E) { E.a = E.actor('wolf', wr.x + 2, wr.y + 3, { z: 15, sh: 0, bh: 44, yaw: 0.9, draw: drawWolf, voice: 'fox' }); E.ch = 0; E.sx = 0; E.gap = 2; openUp(wr.x, wr.y - 20, 80, 150); },
     states: { idle: { update(E, dt) {
-      const a = E.a, d = E.dist(a), near = d < 96, sit = near && !b.moving && b.idle > 3.5;
+      const a = E.a, d = E.dist(a), near = d < 130, sit = near && !b.moving && b.idle > 3.5;
       if (d < 140) E.face(a, b.x, b.y, dt * 0.25);
       const deep = E.sx >= 2 && sit;
       cubs(near && E.flags.hi && !G.events.busy, deep ? [[wr.x - 14, wr.y + 20], [wr.x + 16, wr.y + 22]] : [[b.x - 16, b.y + 20], [b.x + 12, b.y + 22]], deep ? ['lie', 'lie'] : ['sit', 'sit'], 'wolf');
       for (const c of w.cubs) if (c.leadBy === 'wolf') c.asleep = deep && c.pose === 'lie';
       if (G.events.busy || E.talking || (D && D.phase === 'night')) return;
-      if (!E.flags.hi) { if (d < 84 && E.onScreen(a)) { E.flags.hi = 1; E.say(a, ['Do not stop the cubs\' ears. I am past all that.', 'There is enough. I am not what I was.'], { delay: 0.3 }); for (const n of ['bramble', 'moss']) N.add(n, 'fear', 0.25); E.gap = 3; } return; }
-      if (!near) { if (E.ch > 0 && (E.ch < WOLF.length || E.sx < WSIT.length) && d < 150 && E.once('bye' + E.ch + E.sx)) E.say(a, ['Go well. Keep to the water. It keeps to you.']); return; }
+      if (!E.flags.hi) { if (d < 116 && E.onScreen(a)) { E.flags.hi = 1; E.say(a, ['Do not stop the cubs\' ears. I am past all that.', 'There is enough. I am not what I was.'], { delay: 0.3 }); for (const n of ['bramble', 'moss']) N.add(n, 'fear', 0.25); E.gap = 3; } return; }
+      if (!near) { if (E.ch > 0 && (E.ch < WOLF.length || E.sx < WSIT.length) && d < 190 && E.once('bye' + E.ch + E.sx)) E.say(a, ['Go well. Keep to the water. It keeps to you.']); return; }
       E.gap -= dt; if (E.gap > 0) return;
       if (E.ch < WOLF.length) { E.say(a, WOLF[E.ch++]); E.gap = 3.4; }
       else if (E.sx < WSIT.length) { if (sit) { E.say(a, WSIT[E.sx++]); E.gap = 4; if (E.sx === WSIT.length) { G.note('wolf', 'The old wolf'); soothe(); if (G.music) G.music('nod'); E.done = true; } } else if (E.once('sitHint')) { E.say(a, ['Sit, if the small ones will let you. There is a little more.']); E.gap = 8; } }
@@ -433,7 +435,7 @@ export function install(G) {
       if (E.up) { c.x = lt.x + 3; c.y = lt.y + 2; c.z = 30; c.lead = { x: c.x, y: c.y }; c.leadBy = 'lost'; c.pose = 'sit'; c.poseBy = 'lost'; c.yaw = 1.6; }
     },
     states: {
-      wait: { update(E) { if (!G.intro && !G.events.busy && !b.lock && w.t > 20 && (b.y > 2160 || (D && D.t > 0.74 && b.y > 1500)) && dist(b, lt) > 150) { F.lostOn = true; E.go('gone'); } } },
+      wait: { update(E) { if (!G.intro && !G.events.busy && !b.lock && w.t > 20 && (b.y > 2160 || (D && D.t > 0.74 && b.y > 1500)) && dist(b, lt) > 150 && (geeseT < 0 || geeseT > 62)) { F.lostOn = true; E.go('gone'); } } },
       gone: {
         update(E, dt) {
           if (E.t > 7 && E.once('n1')) { hareSay(['Wait.', 'Where is the loud one?'], { delay: 0.1 }); G.noTips = true; }
@@ -491,7 +493,7 @@ export function install(G) {
     id: 'wayhome', first: 'wait',
     setup(E) { E.j = E.actor('jay', wy0.x, wy0.y, { yaw: 2.4 }); },
     states: {
-      wait: { update(E) { if (!G.intro && E.near(E.j, 110) && E.onScreen(E.j) && !G.events.busy) E.go('said'); } },
+      wait: { update(E) { if (!G.intro && E.near(E.j, 160) && E.onScreen(E.j) && !G.events.busy) E.go('said'); } },
       said: { enter(E) { E.say(E.j, ['You again! I came down the quick way.', "You know this valley's end.", "You were born a morning's walk from here.", 'Follow the water out. It stops at your own door.'], { delay: 0.3 }); }, update(E, dt) { if (E.near(E.j, 120)) E.face(E.j, b.x, b.y, dt); } },
     },
   });

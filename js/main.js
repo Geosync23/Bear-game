@@ -188,10 +188,10 @@ function titleState() {
 splash.onclick = () => {
   audio.unlock(); splash.style.display = 'none'; newGame.style.display = 'none';
   const s = saves.read();
-  if (s && s.area < AREAS.length) { areaIdx = s.area; pendingLoad = s; fromSplash = false; } else { areaIdx = 0; fromSplash = true; }
+  if (s && s.area < AREAS.length) { areaIdx = s.area; pendingLoad = s; fromSplash = false; } else { areaIdx = 0; fromSplash = true; try { localStorage.removeItem('bear-fat'); } catch (e) { /* nothing stored */ } }
   show('play');
 };
-newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); } catch (err) { /* fine */ } titleState(); };
+newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); localStorage.removeItem('bear-fat'); } catch (err) { /* fine */ } titleState(); };
 titleState();
 const mute = $('mute');
 const muteLabel = () => { mute.textContent = audio.isMuted() ? 'sound off' : 'sound on'; };
