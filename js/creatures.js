@@ -494,6 +494,63 @@ const MUSK = { fur: ['#2c1a12', '#4a2e1e', '#6c462a', '#8e6238', '#b0824c'], pal
 MODELS.muskrat = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.25, scale: 1.15 }, ramps: MUSK, build: muskrat(false) };
 MODELS.muskit = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.2, scale: 0.72 }, ramps: MUSK, build: muskrat(true) };
 
+// ----- the old forest's animals (area2.js)
+// A beaver: broad, low, a paddle of a tail. 'talk' sits him up; 'slap' beats the tail; 'swim' is a back and a head.
+MODELS.beaver = { box: [46, 36, 23, 28], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.22, scale: 1.3 },
+  ramps: { fur: ['#2a1a12', '#46301e', '#66482c', '#886238', '#a8804a'], pale: ['#6e5236', '#a07e52', '#c8a878'], dark: ['#120c0a', '#241812', '#36261c'], tooth: ['#c87a20', '#f0a030'] },
+  build(pose, ph) {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', up = pose === 'talk', slap = pose === 'slap';
+    if (pose === 'swim') { const w2 = Math.sin(a * 2) * 0.25; B(-1, 0, 0.6, 5.4, 3.6, 1.7, 'fur'); B(-8.6, Math.sin(a) * 1.2, 0.2, 3.8, 2.2, 0.35, 'dark'); B(5, 0, 1.2 + w2, 2.9, 2.7, 2, 'fur'); B(7.4, 0, 0.9 + w2, 1.4, 1.3, 0.9, 'pale'); B(8.5, 0, 1 + w2, 0.55, 0.55, 0.45, 'dark'); for (const s of [-1, 1]) { B(5.9, s * 1.9, 2.4 + w2, 0.45, 0.45, 0.45, 'dark'); B(4, s * 2.2, 2.8 + w2, 0.75, 0.6, 0.6, 'fur'); } return p; }
+    if (up) { const t2 = Math.sin(a * 2) * 0.35; B(-1, 0, 3.8, 4.4, 4.2, 3.8, 'fur'); B(0.4, 0, 6.8, 3.6, 3.6, 3.6, 'fur'); B(1.2, 0, 5.4, 2.6, 2.8, 3.2, 'pale'); B(-7, 0, 0.6, 4.2, 2.6, 0.4, 'dark');
+      const hz = 10.6 + t2; B(1.6, 0, hz, 2.9, 2.8, 2.5, 'fur'); B(4, 0, hz - 0.7, 1.5, 1.4, 1.1, 'pale'); B(5.1, 0, hz - 0.5, 0.55, 0.55, 0.45, 'dark'); B(4.6, 0, hz - 1.7, 0.5, 0.7, 0.6, 'tooth');
+      for (const s of [-1, 1]) { B(2.6, s * 1.9, hz + 0.8, 0.45, 0.45, 0.45, 'dark'); B(0.6, s * 2.2, hz + 2, 0.8, 0.6, 0.75, 'fur'); B(3.2, s * 1.4, 6.6 + t2, 1, 0.7, 0.7, 'dark'); B(1.6, s * 3.2, 0.8, 1.9, 1.2, 0.8, 'dark'); } return p; }
+    const bob = walk ? Math.abs(Math.sin(a)) * 0.45 : Math.sin(a) * 0.12, tz = slap ? 0.6 + Math.max(0, Math.sin(a * 2)) * 4.2 : 0.6;
+    B(-2.8, 0, 3.6 + bob, 4.6, 4.2, 3.6, 'fur'); B(1.2, 0, 3.6 + bob, 5, 4, 3.4, 'fur'); B(1, 0, 2.2 + bob, 4.6, 3.2, 1.8, 'pale');
+    B(-8.6, walk ? Math.sin(a) * 0.7 : 0, tz, 4.2, 2.6, 0.45, 'dark');
+    const hz = 4.2 + bob; B(5.6, 0, hz, 2.9, 2.7, 2.4, 'fur'); B(8, 0, hz - 0.7, 1.5, 1.4, 1.05, 'pale'); B(9.1, 0, hz - 0.5, 0.55, 0.55, 0.45, 'dark'); B(8.6, 0, hz - 1.6, 0.45, 0.6, 0.5, 'tooth');
+    for (const s of [-1, 1]) { B(6.5, s * 1.9, hz + 0.9, 0.45, 0.45, 0.45, 'dark'); B(4.5, s * 2.2, hz + 1.9, 0.8, 0.6, 0.75, 'fur'); }
+    legs(B, walk, a, [[3.6, 2.8, 0], [-3.8, -2.9, 0], [3.6, -2.8, 0.5], [-3.8, 2.9, 0.5]], 1.5, 0.9, [1.3, 1.2, 1.6, 'fur'], [1.5, 1.2, 0.8, 'dark', 0.4]);
+    return p;
+  } };
+// An otter: long, sleek, never still. 'talk' stands it up; 'slide' is flat on its belly; 'swim' is a head and a wake.
+function otter(pup) {
+  return (pose, ph) => {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', hs = pup ? 1.3 : 1;
+    if (pose === 'swim') { const w2 = Math.sin(a * 2) * 0.3; B(-1.5, 0, 0.5, 5.6, 2.2, 1.2, 'fur'); B(-8.5, Math.sin(a) * 1.4, 0.3, 3.6, 0.9, 0.6, 'fur'); B(4.6, 0, 1.2 + w2, 2.2 * hs, 2 * hs, 1.6 * hs, 'fur'); B(6.4 * hs, 0, 0.9 + w2, 1.2, 1.2, 0.8, 'pale'); B(7.3 * hs, 0, 1 + w2, 0.45, 0.45, 0.4, 'dark'); for (const s of [-1, 1]) { B(5.2, s * 1.4 * hs, 2.1 + w2, 0.42, 0.42, 0.42, 'dark'); B(3.6, s * 1.6 * hs, 2.2 + w2, 0.5, 0.45, 0.45, 'fur'); } return p; }
+    if (pose === 'talk') { const t2 = Math.sin(a * 2) * 0.4; B(-1, 0, 2.8, 2.8, 2.6, 2.8, 'fur'); B(0, 0, 6, 2.5, 2.4, 3.4, 'fur'); B(0.8, 0, 6, 1.7, 1.8, 3.2, 'pale'); B(-5.5, 0, 0.8, 4, 1, 0.7, 'fur');
+      const hz = 10.6 + t2; B(0.8, 0, hz, 2.2 * hs, 2.1 * hs, 1.9 * hs, 'fur'); B(2.7 * hs, 0, hz - 0.5, 1.2, 1.2, 0.9, 'pale'); B(3.6 * hs, 0, hz - 0.3, 0.45, 0.45, 0.4, 'dark');
+      for (const s of [-1, 1]) { B(1.6, s * 1.4 * hs, hz + 0.6, 0.42, 0.42, 0.42, 'dark'); B(0, s * 1.6 * hs, hz + 1.3 * hs, 0.5, 0.45, 0.5, 'fur'); B(2.2, s * 1.2, 6.8 + t2 + s * t2, 0.8, 0.6, 0.6, 'dark'); B(0.8, s * 2.2, 0.7, 1.5, 0.9, 0.7, 'dark'); } return p; }
+    const flat = pose === 'slide', bob = walk ? Math.sin(a * 2) * 0.7 : Math.sin(a) * 0.12, z = flat ? 1.7 : 3.1;
+    B(-3.2, 0, z + (walk ? -bob : 0), 3.6, 2.3, 2, 'fur'); B(0.8, 0, z + bob * 0.6 + (flat ? 0 : 0.5), 4, 2.3, 2, 'fur'); B(0.8, 0, z - 1, 3.6, 1.8, 1.1, 'pale');
+    B(-8.8, walk ? Math.sin(a) * 1.2 : 0, flat ? 1 : 1.6, 4.2, 1, 0.8, 'fur');
+    const hz = z + (flat ? 0.4 : 1.2) + bob * 0.5; B(5, 0, hz, 2.2 * hs, 2 * hs, 1.8 * hs, 'fur'); B(6.9 * hs, 0, hz - 0.5, 1.2, 1.2, 0.85, 'pale'); B(7.8 * hs, 0, hz - 0.3, 0.45, 0.45, 0.4, 'dark');
+    for (const s of [-1, 1]) { B(5.8, s * 1.4 * hs, hz + 0.6, 0.42, 0.42, 0.42, 'dark'); B(4.2, s * 1.6 * hs, hz + 1.3 * hs, 0.5, 0.45, 0.5, 'fur'); }
+    if (flat) for (const s of [-1, 1]) { B(4, s * 2.6, 0.7, 1.6, 0.8, 0.6, 'dark'); B(-5.6, s * 2.4, 0.7, 1.8, 0.8, 0.6, 'dark'); }
+    else legs(B, walk, a, [[3.2, 1.7, 0], [-4, -1.8, 0], [3.2, -1.7, 0.5], [-4, 1.8, 0.5]], 1.5, 1, [0.95, 0.9, 1.5, 'fur'], [1.1, 0.9, 0.7, 'dark', 0.4]);
+    return p;
+  };
+}
+const OTT = { fur: ['#24160e', '#3c2618', '#583a22', '#74502e', '#92683c'], pale: ['#8a6c4a', '#c0a070', '#e8d0a0'], dark: ['#100a08', '#1e1410', '#30201a'] };
+MODELS.otter = { box: [44, 34, 22, 27], out: '#1a100c', frames: 6, look: { scale: 1.25 }, ramps: OTT, build: otter(false) };
+MODELS.otterpup = { box: [44, 34, 22, 27], out: '#1a100c', frames: 6, look: { scale: 0.78 }, ramps: OTT, build: otter(true) };
+// A heron: all leg and neck, grey, patient. 'strike' drives the bill down at the water.
+MODELS.heron = { box: [40, 52, 20, 46], out: '#1a1c22', frames: 6, look: { scale: 1.15 },
+  ramps: { fur: ['#48525e', '#66727e', '#8a98a4', '#b0bcc6', '#d6dee4'], pale: ['#c8d0d6', '#eef2f4', '#ffffff'], dark: ['#14161c', '#22262e', '#343a44'], bill: ['#c89020', '#f0c040'] },
+  build(pose, ph) {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', st = pose === 'strike' ? Math.max(0, Math.sin(a)) : 0, sway = Math.sin(a) * 0.2;
+    for (const s of [-1, 1]) { const lf = walk ? Math.max(0, Math.sin(a + (s > 0 ? 0 : Math.PI))) * 2 : 0; B(-0.4 + (walk ? Math.cos(a + (s > 0 ? 0 : Math.PI)) * 1.6 : 0), s * 1.1, 4.2 + lf, 0.42, 0.42, 4.4, 'dark'); }
+    B(-0.6, 0, 11.2 + sway, 4.4, 2.6, 2.6, 'fur'); B(-4.6, 0, 10.2 + sway, 2.6, 1.6, 1.4, 'dark'); B(1.2, 0, 10.2 + sway, 2.6, 2, 1.8, 'pale');
+    const nx = 3 + st * 3.4, nz = 14.4 - st * 6.2 + sway; B(2.6 + st * 1.4, 0, 12.8 - st * 2.6 + sway, 1.1, 1, 2.3, 'pale'); B(nx, 0, nz + 1.6, 1, 0.95, 1.9, 'pale');
+    const hx = nx + 0.9 + st * 1.2, hz = nz + 3.6 - st * 2.2; B(hx, 0, hz, 1.5, 1.3, 1.25, 'pale'); B(hx - 1.3, 0, hz + 0.9, 1.6, 0.5, 0.45, 'dark');
+    B(hx + 2.6, 0, hz - 0.3 - st * 1.6, 2.4, 0.42, 0.4, 'bill'); for (const s of [-1, 1]) B(hx + 0.6, s * 1, hz + 0.3, 0.38, 0.38, 0.38, 'dark');
+    return p;
+  } };
+// A jay (blue, loud) and a woodpecker (black, white and a red cap): the same small bird, larger than the songbirds.
+MODELS.jay = Object.assign(birdM(['#1c3c7c', '#2a5eb6', '#4488e2', '#86bcf8'], ['#b8ac9c', '#e6dccc', '#fffaf0']), { look: { scale: 1.9 } });
+MODELS.woodpecker = Object.assign(birdM(['#141418', '#26262e', '#3e3e4a', '#f4f0e8'], ['#c0b8ac', '#ece6da', '#ffffff']), { look: { scale: 1.9 } });
+MODELS.woodpecker.ramps = Object.assign({}, MODELS.woodpecker.ramps, { bill: ['#b0201c', '#e83a2c'] });
+MODELS.foxkit = Object.assign({}, MODELS.fox, { look: { scale: 0.6 } });
+
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 
