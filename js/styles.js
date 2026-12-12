@@ -163,32 +163,33 @@ export const ALL = [
 // ----- the three looks still to come: the way down in autumn, the first snow, and the lake
 ALL.push(
   {
-    id: 'autumn', name: 'The Far Stream (autumn)', blurb: 'Red maples on dark trunks, the ground deep in leaves, cold blue water', mode: 'iso', mock: true,
+    id: 'autumn', name: 'The Far Stream (autumn)', blurb: 'The whole turn of the year: green, gold, orange and red on dark trunks, leaves on the grass, cold blue water', mode: 'iso', mock: true,
     ysc: 0.5, light: [0.62, -0.78], speckle: 0.6, dither: 0.4, seed: 131, leafRim: true,
-    swatch: ['#121622', '#a42420', '#e4541c', '#f8a23a', '#3e648a'],
+    swatch: ['#476a2c', '#f6c23c', '#f45e28', '#b82416', '#3e648a'],
     pal: {
-      // the ground is not grass any more: it is leaves, rust to orange, with the light on them
-      grass: ['#170c18', '#2a121c', '#48181c', '#70261a', '#9c401a', '#c46222', '#e48a34', '#fbbe5e'],
+      // grass that is starting to turn: still green in the shade, gold where the light is, and leaves lying on all of it
+      grass: ['#121c14', '#1e3020', '#2e4a26', '#476a2c', '#6c8832', '#98a43e', '#c8bc52', '#f0da78'],
       dirt: ['#2c1c1c', '#4a302c', '#6e4a40', '#946a58', '#ba9076', '#e0bc9a'],
       water: ['#0c1424', '#14223c', '#203a5c', '#345a80', '#5c86a6', '#a0c0d4', '#f2f6fa'],
       trunk: ['#07080e', '#0e111c', '#171c2a', '#232a3a', '#34384a', '#544c52', '#8c6a54'],
       birch: ['#1a1c26', '#4a4c58', '#8a8a90', '#c8c4c0', '#f6f0e6'],
-      leaves: [
+      leaves: [ // the whole turn of the year at once: green, yellow-green, gold, orange, red, crimson
         ['#2e0808', '#56100c', '#861810', '#b82416', '#de3a1c', '#f45e28', '#ff8a3c', '#ffc066'],
         ['#34100a', '#5e1c0c', '#8e2e10', '#c04a14', '#e46a1c', '#f88c2c', '#ffb048', '#ffdc80'],
-        ['#260612', '#480a18', '#72101e', '#a01a24', '#c82c2a', '#e84e34', '#f87a48', '#ffb070'],
         ['#3a1c08', '#66340c', '#965412', '#c47a18', '#e4a024', '#f6c23c', '#ffde68', '#fff4a8'],
-        ['#300c0a', '#5a140c', '#8c2010', '#c03418', '#e25020', '#f6742c', '#ff9c44', '#ffcc74'],
+        ['#0e2418', '#163a22', '#22562a', '#3a7830', '#5e9a38', '#90bc48', '#c4d862', '#ecf094'],
+        ['#1c2a0e', '#304614', '#4e681c', '#749026', '#a0b432', '#ccd448', '#ecec70', '#fdfcb0'],
+        ['#260612', '#480a18', '#72101e', '#a01a24', '#c82c2a', '#e84e34', '#f87a48', '#ffb070'],
       ],
       pine: ['#080e18', '#0e1a26', '#162834', '#203a40', '#2e524c', '#4a6e5c', '#7a9878'],
       rock: ['#141824', '#242a3a', '#3a4254', '#566070', '#7c8894', '#b0bcc4'],
-      flowers: ['#ffcc6e', '#f49a3c', '#fff0c0'], flowerCenter: '#ffe890',
+      flowers: ['#b47aff', '#fff6e8', '#ffd23a', '#e86aa8'], flowerCenter: '#ffe890',
       rim: '#ffb050', ray: '#ffe0a8', fog: '#ffd8a8', mote: '#fff0c8', bg: '#14080a',
       leafFall: ['#de3a1c', '#f45e28', '#b82416', '#ff8a3c', '#f6c23c', '#c82c2a'],
       shroom: { cap: ['#7a1c14', '#c0401a'], hi: '#fff2d8', stem: '#e8d8b0' },
     },
     world: {
-      w: 820, h: 1040, start: [400, 640], pathW: 10, streamW: 13, dapple: 0.5, trees: 0.7, tuft: 0.55, flowers: 0.05, litter: 1.6,
+      w: 820, h: 1040, start: [400, 640], pathW: 10, streamW: 13, dapple: 0.5, trees: 0.7, tuft: 0.6, flowers: 0.16, litter: 1.5,
       mix: { oak: 9, pine: 2, birch: 1, giant: 3 },
       streams: [[[560, 60], [520, 260], [600, 430], [520, 600], [430, 760], [470, 1000]]],
       paths: [[[520, 70], [480, 260], [555, 430], [478, 600], [388, 760], [428, 1000]]],
