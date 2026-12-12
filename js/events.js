@@ -286,7 +286,7 @@ const FAWN = {
     if ((E.state === 'approach' || E.state === 'free') && E.flags.shown && !E.flags.plz && b.moving && E.dist(T) > 96 && E.onScreen(doe) && !E.talking) { E.flags.plz = 1; E.say(doe, ['Please.']); } // walking away from it
     if (E.state === 'cry' || E.state === 'plead' || E.state === 'approach' || E.state === 'free') { // she cries; she pulls
       E.bleat -= dt;
-      if (E.bleat < 0 && E.dist(doe) < 255) { E.bleat = 4.5 + Math.random() * 3; E.strug = 0.9; G.sfx('squeak', { x: b.x + (T.x - b.x) * 0.3, y: b.y + (T.y - b.y) * 0.3, vol: E.near(f, 120) ? 0.55 : 0.32 }); }
+      if (E.bleat < 0 && E.dist(doe) < 255) { E.bleat = 4.5 + Math.random() * 3; E.strug = 0.9; G.sfx('bleat', { x: b.x + (T.x - b.x) * 0.3, y: b.y + (T.y - b.y) * 0.3, vol: E.near(f, 120) ? 0.55 : 0.32 }); }
       if (E.strug > 0) E.strug -= dt;
     }
   },
@@ -323,7 +323,7 @@ const FAWN = {
           if (E.panic <= 0 && b.run && b.moving) E.panic = 0.5;
           return;
         }
-        if (b.run && b.moving && d < 115 && d > 30) { E.panic = 2.6; E.G.sfx('squeak', { x: f.x, y: f.y }); E.say(doe, [E.once('p1') ? 'Slowly!' : "You're frightening her."]); return; }
+        if (b.run && b.moving && d < 115 && d > 30) { E.panic = 2.6; E.G.sfx('bleat', { x: f.x, y: f.y }); E.say(doe, [E.once('p1') ? 'Slowly!' : "You're frightening her."]); return; }
         if (!E.walk(doe, E.d2.x, E.d2.y, 30, dt)) { /* coming back */ } else E.face(doe, d < 70 ? b.x : T.x, d < 70 ? b.y : T.y, dt);
         if (d < 105 && !E.watch) E.watch = { x: b.x, y: b.y };
         FAWN.cubsBack(E, d < 115);
@@ -348,9 +348,9 @@ const FAWN = {
           if (!E.mine) { E.mine = true; b.lock = true; }
           b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((c.y - b.y) / w.ysc, c.x - b.x);
           const s0 = c.s; c.s += dt / 1.75 * (close ? 1.5 : 1);
-          if (s0 < CUE && c.s >= CUE) { G.sfx('squeak', { x: f.x, y: f.y, vol: 0.35 }); if (G.fx) G.fx.burst(f.x, f.y - 16, 'star', 2, 10); }
+          if (s0 < CUE && c.s >= CUE) { G.sfx('bleat', { x: f.x, y: f.y, vol: 0.35 }); if (G.fx) G.fx.burst(f.x, f.y - 16, 'star', 2, 10); }
           if (c.s >= 1) { // too far: she cries out, and the cane springs back
-            c.s = 0; E.yelp = 1.3; E.fails++; G.sfx('squeak', { x: f.x, y: f.y }); FAWN.let(E); E.cur = null;
+            c.s = 0; E.yelp = 1.3; E.fails++; G.sfx('bleat', { x: f.x, y: f.y }); FAWN.let(E); E.cur = null;
             if (!E.talking) E.say(doe, [E.fails === 1 ? 'Gently!' : E.fails === 2 ? "You're hurting her." : 'Let go sooner. Please.']);
           }
         } else if (E.press && !w.ptr.raw) { // let go

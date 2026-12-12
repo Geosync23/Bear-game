@@ -74,3 +74,6 @@ export const DEN_MEADOW = Object.assign(base('meadow'), {
   S.badger = [654, 887]; S.thicket = [900, 405]; S.doe = [928, 548];
   W.clear.push([654, 912, 66], [900, 432, 84], [928, 575, 60], [922, 612, 96]);
 }
+// the riffle is kept clear of reeds and bushes so the fish can be seen from the trail
+DEN_MEADOW.world.open = [[DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle[1], 46]];
+DEN_MEADOW.world.clear.push([DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle[1] + 40, 50]);

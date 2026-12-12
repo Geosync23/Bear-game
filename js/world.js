@@ -165,6 +165,7 @@ export class World {
     const sx0 = 9, sy0 = side ? 4 : 6;
     for (let gy = 0; gy * sy0 < BH; gy++) for (let gx = 0; gx * sx0 < BW; gx++) {
       const x = (gx + R()) * sx0, y = (gy + R()) * sy0, wb = wob(x, y), wd = waterD(x, y, wb), r = R();
+      if (M.open && M.open.some(o => Math.hypot(x - o[0], (y - o[1]) / ysc) < o[2])) continue; // kept bare so what is there can be seen
       if (wd > 0) { if (wd > 6 && r < 0.02) put(x, y, pk(lilies)); else if (wd < 5 && r < 0.12) put(x, y, pk(reeds)); continue; }
       if (shape) { const ins = inside(x, y); if (ins < 3 && ins > -50 && wd < -10 && hash2(gx, gy, 91) < (ins < -8 ? 0.2 : 0.1)) { put(x, y, hash2(gx, gy, 92) < 0.8 ? pk(bushes) : pk(ferns)); continue; } }
       if (wd > -8) { if (r < 0.5) put(x, y, pk(reeds)); else if (r < 0.6) put(x, y, pk(rocks.slice(0, 3))); continue; }
