@@ -413,6 +413,53 @@ Object.assign(MODELS, {
   bird_y: birdM(['#7a6a14', '#b8a01e', '#ecd034', '#fff07a'], ['#d8b82a', '#fff07a', '#ffffc8']),
 });
 
+// ----- encounter animals (events.js)
+// an old badger: low, wide, grey, with the striped face; 'sleep' lays him flat with his chin on the ground
+MODELS.badger = {
+  box: [46, 32, 23, 25], out: '#1c1410', frames: 6, look: { fur: 'noise', furAmt: 0.3, scale: 1.3 },
+  ramps: { fur: ['#3a3836', '#5a5856', '#807c78', '#a8a29a', '#c8c2b6'], white: ['#b8b2a6', '#e4decf', '#fffaf0'], dark: ['#120e0c', '#1e1814', '#2c2420'] },
+  build(pose, ph) {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', sleep = pose === 'sleep', talk = pose === 'talk';
+    const bob = walk ? Math.abs(Math.sin(a)) * 0.5 : sleep ? -1.1 + Math.sin(a) * 0.12 : Math.sin(a) * 0.1, sway = walk ? Math.sin(a) * 0.5 : 0;
+    B(-3.6, -sway, 4.5 + bob, 4.8, 4.4, 3.7, 'fur'); B(0.6, 0, 4.3 + bob, 6.4, 4.2, 3.5, 'fur'); B(4.2, sway, 4.1 + bob, 4, 3.7, 3.2, 'fur');
+    B(0.4, 0, 2.5 + bob, 6.6, 3.6, 1.9, 'dark');
+    B(-8.4, -sway, 4.6 + bob, 1.7, 1.4, 1.2, 'fur');
+    const hz = 3.9 + bob + (sleep ? -1.3 : talk ? 1.1 + Math.sin(a * 2) * 0.25 : walk ? -0.2 : 0.3), hx = 7.8;
+    B(hx, sway, hz, 3, 2.7, 2.4, 'white'); B(hx + 2.7, sway, hz - 0.6, 1.9, 1.4, 1.2, 'white'); B(hx + 4.4, sway, hz - 0.6, 0.75, 0.7, 0.65, 'dark');
+    for (const s of [-1, 1]) {
+      B(hx + 0.9, sway + s * 1.75, hz + 0.35, 3.1, 1.15, 1.7, 'dark'); // the stripe through each eye
+      B(hx - 1.5, sway + s * 2.3, hz + 2.1, 0.85, 0.85, 0.85, 'dark'); B(hx - 1.5, sway + s * 2.5, hz + 2.6, 0.45, 0.45, 0.45, 'white');
+    }
+    if (sleep) { for (const s of [-1, 1]) { B(5, s * 4, 0.7, 2, 1, 0.7, 'dark'); B(-5.4, s * 4.2, 0.7, 2, 1.1, 0.7, 'dark'); } return p; }
+    legs(B, walk, a, [[4.4, 2.6, 0], [-4.8, -2.7, 0], [4.4, -2.6, 0.5], [-4.8, 2.7, 0.5]], 1.8, 1.1, [1.5, 1.4, 1.9, 'dark'], [1.5, 1.3, 0.9, 'dark', 0.5]);
+    return p;
+  },
+};
+// a fawn, a few weeks old: all legs, ears and spots. 'pull' strains against something; 'flinch' shrinks from it
+MODELS.fawn = {
+  box: [34, 36, 17, 30], out: '#2a1a12', frames: 8,
+  ramps: { fur: ['#6a4022', '#96602e', '#c08a44', '#dcae62', '#f0cc88'], belly: ['#b89a70', '#e0c89c', '#f6e8c8'], dark: ['#1c1410', '#2a1c16', '#3a2a20'], white: ['#d8d2c4', '#f8f4e8', '#ffffff'] },
+  build(pose, ph) {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', pull = pose === 'pull', fl = pose === 'flinch';
+    const bob = walk ? Math.sin(a * 2) * 0.5 : pull ? Math.sin(a * 4) * 0.5 : 0, lean = pull ? 1.2 + Math.sin(a * 4) * 0.6 : 0, low = fl ? 1.4 : 0;
+    B(0.4 + lean * 0.5, 0, 8.4 + bob - low, 4.4, 2.4, 2.7, 'fur'); B(-2.2 + lean * 0.3, 0, 8.7 + bob - low, 3.2, 2.5, 2.8, 'fur'); B(0.4 + lean * 0.5, 0, 7.2 + bob - low, 3.6, 2, 1.8, 'belly');
+    B(-5.3 + lean * 0.2, 0, 9.6 + bob - low, 0.9, 0.9, 1.2, 'white');
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) B(-2.8 + i * 1.7 + lean * 0.4, s * (2.1 - (i & 1) * 0.35), 9.6 + bob - low + (i & 1) * 0.5, 0.5, 0.4, 0.45, 'white'); // spots
+    const hx = 6.2 + lean - low * 0.6, hz = 13.8 + bob - low * 2.6 + (pull ? 0.6 : 0);
+    B(4 + lean * 0.8, 0, 10.6 + bob - low * 1.4, 1.6, 1.5, 2.6, 'fur');
+    B(hx, 0, hz, 2.3, 1.8, 1.8, 'fur'); B(hx + 2, 0, hz - 0.7, 1.3, 1, 0.9, 'belly'); B(hx + 3.1, 0, hz - 0.6, 0.6, 0.6, 0.55, 'dark');
+    for (const s of [-1, 1]) {
+      B(hx + 0.7, s * 1.4, hz + 0.5, 0.75, 0.7, 0.75, 'dark');
+      if (fl) B(hx - 2.2, s * 1.9, hz + 0.6, 1.5, 0.8, 0.7, 'fur'); else B(hx - 1.4, s * 2.3, hz + 1.9, 0.9, 1.4, 1.4, 'fur'); // ears: up, or laid back
+    }
+    const amp = pull ? 0 : 2.2;
+    legs(B, walk, a, [[3.4, 1.4, 0], [-3.4, -1.4, 0], [3.4, -1.4, 0.5], [-3.4, 1.4, 0.5]], amp, 1.6, [1, 0.95, 3.6 - low * 0.4, 'fur'], [0.75, 0.75, 2.1 - low * 0.3, 'dark', 0.2]);
+    return p;
+  },
+};
+// a doe is the deer without his antlers
+MODELS.doe = Object.assign({}, MODELS.deer, { build: (pose, ph) => MODELS.deer.build(pose, ph).filter(q => q[6] !== 'antler') });
+
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 

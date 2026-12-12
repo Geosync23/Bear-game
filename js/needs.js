@@ -1,6 +1,10 @@
-// Needs: hunger, tiredness, cold and fear for the mother and both cubs, and the three small
-// faces that show them. No bars, no numbers: a face only appears when it has something to say.
-//   G.needs.get(who)            -> live state { hunger, tired, cold, fear } (each 0..1)
+// Needs: hunger, tiredness, cold, fear and health for the mother and both cubs, and the panel
+// that shows them: three small faces, each over three bars (health, food, comfort). Tap the
+// faces to open the panel with names and labels. A cub's face shrinks as the cub gets further
+// from her, and goes faint when the cub is out of sight.
+//   G.needs.get(who)            -> live state { hunger, tired, cold, fear, health } (each 0..1)
+//   G.needs.bars(who)           -> { health, food, comfort } (each 0..1, 1 is good)
+//   G.needs.hurt(who, amt)      -> knock health down (a fall, a scare that lands)
 //   G.needs.add(who, key, amt)  -> nudge one need (amt may be negative)
 //   G.needs.feed(who, amt)      -> lowers hunger; who = 'family' shares it, cubs first, mother last
 //   G.needs.worst(who)          -> 'hungry' | 'tired' | 'cold' | 'scared' | null
@@ -46,25 +50,41 @@ function face(C, state, fr) {
   return cv;
 }
 
+const BAR = [['health', '#e2506c', '#ffc2cc'], ['food', '#f0c84a', '#fff4b8'], ['comfort', '#58b8d8', '#d0f0ff']];
+const LABEL = { health: 'Health', food: 'Food', comfort: 'Comfort' }, WHO = ['Mother', 'Bramble', 'Moss'];
+const SAY = { hungry: 'hungry', tired: 'tired', cold: 'cold', scared: 'frightened' };
+const FONT = '"Pixelify Sans", ui-monospace, monospace';
+// 5x5 icons: a heart, a berry, a moon
+const ICON = {
+  health: ['.#.#.', '#####', '#####', '.###.', '..#..'],
+  food: ['..+..', '.###.', '#####', '#####', '.###.'],
+  comfort: ['.###.', '###..', '##...', '###..', '.###.'],
+};
+
 export function install(G) {
-  const world = G.world, b = world.bear, cubs = world.cubs;
+  const world = G.world, b = world.bear, cubs = world.cubs, ysc = world.ysc;
   const st = [
-    { hunger: 0.3, tired: 0.05, cold: 0, fear: 0 },
-    { hunger: 0.2, tired: 0.05, cold: 0, fear: 0 },
-    { hunger: 0.24, tired: 0.08, cold: 0, fear: 0 },
+    { hunger: 0.3, tired: 0.05, cold: 0, fear: 0, health: 1 },
+    { hunger: 0.2, tired: 0.05, cold: 0, fear: 0, health: 1 },
+    { hunger: 0.24, tired: 0.08, cold: 0, fear: 0, health: 1 },
   ];
   const ix = who => who === 'mother' || who === b ? 0 : who === 0 || who === 'bramble' || who === cubs[0] ? 1 : who === 1 || who === 'moss' || who === cubs[1] ? 2 : -1;
   const moods = [0, 1, 2].map(() => ({ lag: 0, sit: false, close: false }));
   const cache = new Map();
-  let alpha = 0, showT = 0;
+  const comfortOf = s => 1 - Math.max(s.cold, s.fear, s.tired * 0.85);
+  const target = (i, k) => k === 0 ? st[i].health : k === 1 ? 1 - st[i].hunger : comfortOf(st[i]);
+  // what is drawn: eased bar values, a flash when one jumps, how long things have been bad
+  const ui = [0, 1, 2].map(i => ({ v: [1, 1 - st[i].hunger, 1], last: [1, 1 - st[i].hunger, 1], fl: [0, 0, 0], low: 0, size: 1, a: 1, far: false, ang: 0 }));
+  const hud = { open: false, k: 0, in: 0, hq: 2, q: 2, x: 3, y: 23, w: 66, h: 30, pw: 130, ph: 106, key: '' };
 
   const N = G.needs = {
     TH, state: st,
     get(who) { return st[ix(who)]; },
-    add(who, key, amt) { const s = st[ix(who)]; if (s && key in s) { s[key] = clamp(s[key] + amt); showT = Math.max(showT, 2.5); } return s; },
+    add(who, key, amt) { const s = st[ix(who)]; if (s && key in s) s[key] = clamp(s[key] + amt); return s; },
+    hurt(who, amt) { const s = st[ix(who)]; if (s) s.health = clamp(s.health - amt); return s; },
+    bars(who) { const i = ix(who), s = st[i]; return s ? { health: s.health, food: 1 - s.hunger, comfort: comfortOf(s) } : null; },
     // food for one bear, or shared: the cubs take what they need first and the mother has what is left
     feed(who, amt) {
-      showT = Math.max(showT, 3.5);
       if (who !== 'family') { const s = st[ix(who)]; if (!s) return amt; const e = Math.min(s.hunger, amt); s.hunger -= e; return amt - e; }
       for (let pass = 0; pass < 2 && amt > 0.001; pass++) {
         const share = amt / 2;
@@ -80,40 +100,120 @@ export function install(G) {
       m.lag = clamp((v - 0.5) / 0.4); m.sit = v > 0.88; m.close = s.fear > 0.5 || s.cold > 0.6;
       return m;
     },
-    show(sec = 3) { showT = Math.max(showT, sec); },
-    reset() { const z = [[0.3, 0.05], [0.2, 0.05], [0.24, 0.08]]; st.forEach((q, i) => { q.hunger = z[i][0]; q.tired = z[i][1]; q.cold = 0; q.fear = 0; }); }, // a new morning
+    show() { /* the panel is always up now; kept so old callers still work */ },
+    reset() { const z = [[0.3, 0.05], [0.2, 0.05], [0.24, 0.08]]; st.forEach((q, i) => { q.hunger = z[i][0]; q.tired = z[i][1]; q.cold = 0; q.fear = 0; q.health = Math.min(1, q.health + 0.2); }); }, // a new morning
+    get open() { return hud.open; }, set open(v) { hud.open = !!v; },
+  };
+
+  // the panel is drawn in its own pixels, the size of an art pixel at normal zoom, so pinching the world does not resize it
+  const measure = (ctx, view) => {
+    const cv = ctx.canvas, key = cv.width + ':' + cv.height + ':' + innerWidth + ':' + innerHeight;
+    if (key !== hud.key) {
+      hud.key = key;
+      const css = Math.max(2, Math.round(Math.sqrt(innerWidth * innerHeight) / 330)), dpc = cv.width / (cv.clientWidth || cv.width);
+      hud.hq = Math.max(1, Math.round(css * dpc)); hud.HW = cv.width / hud.hq; hud.HH = cv.height / hud.hq;
+      const bar = document.getElementById('hud'), r = bar && bar.getBoundingClientRect();
+      hud.y = r && r.height ? Math.ceil(r.bottom / css) + 1 : 23;
+      hud.pw = Math.max(96, Math.min(132, Math.floor(hud.HW) - 6));
+    }
+    hud.q = view.q;
+  };
+  const faceOf = (i, fr) => {
+    const state = N.worst(i === 0 ? 'mother' : i - 1) || 'ok', key = i + state + (state === 'cold' ? fr : 0);
+    let c = cache.get(key); if (!c) { c = face(FUR[i], state, fr); cache.set(key, c); }
+    return c;
+  };
+  const icon = (ctx, k, x, y, col, hi) => { const rows = ICON[k]; for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = ch === '+' ? '#7fae36' : (i + j < 3 && ch === '#' ? hi : col); ctx.fillRect(x + i, y + j, 1, 1); } };
+  const bar = (ctx, u, k, x, y, w, h, t, alpha) => {
+    const v = clamp(u.v[k]), fw = Math.max(v > 0.02 ? 1 : 0, Math.round(w * v)), low = v < 0.3;
+    ctx.globalAlpha = alpha; ctx.fillStyle = '#120c0a'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = low && Math.sin(t * 6) > 0 ? '#5a1c22' : '#3a2a24'; ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = alpha * (low ? 0.7 + 0.3 * Math.sin(t * 6) : 1);
+    ctx.fillStyle = BAR[k][1]; ctx.fillRect(x, y, fw, h);
+    if (h > 1) { ctx.fillStyle = BAR[k][2]; ctx.fillRect(x, y, fw, 1); }
+    if (u.fl[k] > 0) { ctx.globalAlpha = alpha * Math.min(1, u.fl[k] * 2.2); ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, Math.max(fw, 2), h); }
+    ctx.globalAlpha = 1;
+  };
+  const card = (ctx, x, y, w, h, a) => {
+    ctx.globalAlpha = a; ctx.fillStyle = '#08120e'; ctx.fillRect(x + 1, y, w - 2, h); ctx.fillRect(x, y + 1, w, h - 2); ctx.globalAlpha = 1;
   };
 
   world.ext.push({
+    tap(wx, wy) {
+      if (G.intro || hud.in < 0.5) return false;
+      const k = hud.q / hud.hq, sx = (wx - world.cam.x) * k, sy = (wy - world.cam.y) * k;
+      if (hud.open) { hud.open = false; return true; } // anywhere closes it, and the tap goes no further
+      if (sx >= hud.x - 2 && sx <= hud.x + hud.w + 2 && sy >= hud.y - 2 && sy <= hud.y + hud.h + 2) { hud.open = true; G.sfx('bubble'); return true; }
+      return false;
+    },
     update(dt) {
       // hunger climbs all day: an unfed cub is plainly hungry about three minutes in
       st[0].hunger += dt * 0.0011; st[1].hunger += dt * 0.0023; st[2].hunger += dt * 0.0025;
       const rest = !b.moving && b.idle > 3;
       for (let i = 0; i < 3; i++) {
-        const s = st[i], e = i ? cubs[i - 1] : b, k = i ? 1 : 0.5;
+        const s = st[i], e = i ? cubs[i - 1] : b, k = i ? 1 : 0.5, u = ui[i];
         s.tired += dt * k * (rest ? -0.006 : b.moving ? (b.run ? 0.0034 : 0.0011) : 0);
         const wet = world.kindAt(e.x, e.y) === 2;
         s.cold += dt * (wet ? (i ? 0.045 : 0.008) : -0.02);
         s.fear -= dt * (rest ? 0.05 : 0.025);
         for (const q of KEYS) s[q] = s[q] < 0 ? 0 : s[q] > 1 ? 1 : s[q];
+        // health moves slowly: it only falls after food or comfort has been very low for a while
+        const food = 1 - s.hunger, comf = comfortOf(s);
+        if (food < 0.12 || comf < 0.12) u.low += dt; else u.low = Math.max(0, u.low - dt * 2);
+        if (u.low > 20) s.health -= dt * 0.0007; else if (food > 0.4 && comf > 0.4) s.health += dt * 0.0025;
+        s.health = s.health < 0 ? 0 : s.health > 1 ? 1 : s.health;
+        for (let j = 0; j < 3; j++) {
+          const tg = target(i, j);
+          if (Math.abs(tg - u.last[j]) > 0.045) u.fl[j] = 0.55;
+          u.last[j] = tg; u.v[j] += (tg - u.v[j]) * Math.min(1, dt * 3.5); if (u.fl[j] > 0) u.fl[j] -= dt;
+        }
+        // how far the cub is from her: its face shrinks with distance and fades when it is out of sight
+        if (i) {
+          const d = Math.hypot(e.x - b.x, (e.y - b.y) / ysc), off = e.x < world.cam.x - 4 || e.x > world.cam.x + world.W + 4 || e.y < world.cam.y - 2 || e.y > world.cam.y + world.H + 12;
+          const far = d > 260 || (off && d > 90), size = 1 - 0.42 * clamp((d - 40) / 180) ** 0.85;
+          u.far = far; u.ang = Math.atan2(e.y - b.y, e.x - b.x);
+          u.size += (size - u.size) * Math.min(1, dt * 4); u.a += ((far ? 0.38 : 1) - u.a) * Math.min(1, dt * 4);
+        }
       }
-      let any = false;
-      for (let i = 0; i < 3 && !any; i++) for (const q of KEYS) if (st[i][q] >= TH - 0.05) { any = true; break; }
-      showT -= dt;
-      alpha += ((any || showT > 0 ? 1 : 0) - alpha) * Math.min(1, dt * 2.5);
+      hud.in += ((G.intro ? 0 : 1) - hud.in) * Math.min(1, dt * 1.6);
+      hud.k += ((hud.open ? 1 : 0) - hud.k) * Math.min(1, dt * 12);
     },
     overlay(ctx, view) {
-      if (alpha < 0.03) return;
-      const fr = (view.t * 9) & 1, y0 = 22;
-      ctx.globalAlpha = alpha * 0.55; ctx.fillStyle = '#08120e';
-      ctx.fillRect(3, y0 + 1, 58, 18); ctx.fillRect(4, y0, 56, 20);
-      ctx.globalAlpha = alpha;
-      for (let i = 0; i < 3; i++) {
-        const state = N.worst(i === 0 ? 'mother' : i - 1) || 'ok', key = i + state + (state === 'cold' ? fr : 0);
-        let c = cache.get(key); if (!c) { c = face(FUR[i], state, fr); cache.set(key, c); }
-        ctx.drawImage(c, 4 + i * 19, y0 + 1);
+      if (hud.in < 0.03) return;
+      measure(ctx, view);
+      const hq = hud.hq, t = view.t, fr = (t * 9) & 1, x0 = hud.x, y0 = hud.y;
+      ctx.setTransform(hq, 0, 0, hq, 0, 0);
+      const A = hud.in, col = 1 - hud.k;
+      if (col > 0.03) { // collapsed: three faces, three bars under each
+        card(ctx, x0, y0, hud.w, hud.h, 0.6 * A * col);
+        for (let i = 0; i < 3; i++) {
+          const u = ui[i], c = faceOf(i, fr), sx = x0 + 2 + i * 21, s = i ? u.size : 1, w = Math.round(c.width * s), h = Math.round(c.height * s), al = A * col * u.a;
+          ctx.globalAlpha = al; ctx.drawImage(c, sx + ((19 - w) >> 1), y0 + 1 + (18 - h), w, h);
+          if (i && u.far) { ctx.fillStyle = '#f3ea78'; ctx.globalAlpha = A * col * (0.6 + 0.4 * Math.sin(t * 5)); ctx.fillRect(Math.round(sx + 9 + Math.cos(u.ang) * 9), Math.round(y0 + 10 + Math.sin(u.ang) * 8), 2, 2); }
+          for (let k = 0; k < 3; k++) bar(ctx, u, k, sx + 2, y0 + 20 + k * 3, 15, 2, t, A * col * (i && u.far ? 0.55 : 1));
+        }
       }
-      ctx.globalAlpha = 1;
+      if (hud.k > 0.03) { // open: a row each, with names and labels
+        const pw = hud.pw, rh = 33, ph = hud.ph = rh * 3 + 5, a = A * hud.k, px = x0, py = y0 - Math.round((1 - hud.k) * 4);
+        card(ctx, px, py, pw, ph, 0.9 * a);
+        ctx.globalAlpha = a; ctx.fillStyle = '#f3ea78'; ctx.fillRect(px + 1, py, pw - 2, 1);
+        ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+        for (let i = 0; i < 3; i++) {
+          const u = ui[i], ry = py + 4 + i * rh, c = faceOf(i, fr), s = st[i];
+          if (i) { ctx.globalAlpha = a * 0.25; ctx.fillStyle = '#e8f0d0'; ctx.fillRect(px + 4, ry - 2, pw - 8, 1); }
+          ctx.globalAlpha = a * (i ? Math.max(0.5, u.a) : 1); ctx.drawImage(c, px + 3, ry + 5);
+          ctx.globalAlpha = a; ctx.font = `600 8px ${FONT}`; ctx.fillStyle = '#f3ea78'; ctx.fillText(WHO[i], px + 25, ry);
+          const w0 = N.worst(i === 0 ? 'mother' : i - 1), say = i && u.far ? 'far away' : w0 ? SAY[w0] : s.health < 0.5 ? 'weak' : '';
+          if (say) { ctx.font = `7px ${FONT}`; ctx.fillStyle = say === 'far away' ? '#9cc08a' : '#ffb0a0'; ctx.textAlign = 'right'; ctx.fillText(say, px + pw - 5, ry + 1); ctx.textAlign = 'left'; }
+          for (let k = 0; k < 3; k++) {
+            const ly = ry + 10 + k * 7, key = BAR[k][0];
+            ctx.globalAlpha = a; icon(ctx, key, px + 25, ly + 1, BAR[k][1], BAR[k][2]);
+            ctx.font = `7px ${FONT}`; ctx.fillStyle = '#e8f0d0'; ctx.fillText(LABEL[key], px + 33, ly);
+            bar(ctx, u, k, px + 68, ly + 2, pw - 74, 3, t, a);
+          }
+        }
+      }
+      ctx.globalAlpha = 1; ctx.setTransform(view.q, 0, 0, view.q, 0, 0);
     },
   });
 }

@@ -94,7 +94,7 @@ class Life {
     // ----- the story, in other animals' mouths, staged up the trail from the den to the far end.
     // Each waits where a walker will pass, says its piece once, then goes back to being an animal.
     const stage = this.stage = []; this.hinted = {}; this.hintT = 3; this.live = 0; this.seenNotes = new Set(); this.fell = 0; this.fellT = 0;
-    const beat = (e, r, lines, after, delay) => { if (e) stage.push({ e, r, lines, after, delay: delay || 0, done: false, rel: 0 }); };
+    const beat = (e, r, lines, after, delay, reply) => { if (e) stage.push({ e, r, lines, after, delay: delay || 0, done: false, rel: 0, reply }); };
     this.along = along; this.tlen = tlen; this.trail = trail;
     if (sp.wake && tlen > 300) { // a songbird comes down by the den the moment the family is out: the first voice of the game
       const p = this.land(sp.wake[0] + 70, sp.wake[1] - 150, 30) || [sp.wake[0] + 60, sp.wake[1] - 120];
@@ -102,16 +102,16 @@ class Life {
     }
     if (tlen > 300) { // a rabbit beside the trail, a little way up
       const q = along(250), p = this.land(q[0] - 22, q[1] - 4, 9) || this.land(q[0], q[1], 30);
-      if (p) beat(add('rabbit', p[0], p[1], { state: 'staged', sh: 4, voice: 'rabbit' }), 96, ["Still down here? Best hurry.", "The lake won't wait."], 'critter');
+      if (p) beat(add('rabbit', p[0], p[1], { state: 'staged', sh: 4, voice: 'rabbit' }), 96, ["Still down here? Best hurry.", "The lake won't wait.", 'Mind my burrow, little ones.', "They're very... bouncy."], 'critter', 0, ['He says that to everyone.', 'He has never left this field.']);
     }
     { // a frog on the pond bank nearest the trail
       const pond = (w.S.world.ponds || [])[0]; let f = null, fd = 1e9;
       if (pond && tlen) for (const e of this.ents) if (e.kind === 'frog' && Math.abs(e.x - pond[0]) < pond[2] + 30 && Math.abs(e.y - pond[1]) < pond[3] + 30) { let m = 1e9; for (let s = 0; s < tlen; s += 30) { const q = along(s); m = Math.min(m, Math.hypot(q[0] - e.x, (q[1] - e.y) / w.ysc)); } if (m < fd) { fd = m; f = e; } }
-      if (f) { f.staged = true; beat(f, 92, ['Follow the water up.', "That's all there is to it."], 'sit'); }
+      if (f) { f.staged = true; beat(f, 92, ['Follow the water up.', "That's all there is to it.", "I'd come too. But. Legs.", 'Tell the lake I said hello.'], 'sit', 0, ['He says hello to the lake every year.', 'It has never answered.']); }
     }
     if (tlen > 600) { // a squirrel where the stream comes in under the trees
       const q = along(tlen - 95), p = this.land(q[0] - 16, q[1] + 6, 10) || this.land(q[0], q[1], 26);
-      if (p) beat(add('squirrel', p[0], p[1], { state: 'staged', sh: 4 }), 124, ["That's the way.", 'Tomorrow, though. Little legs.'], 'forage');
+      if (p) beat(add('squirrel', p[0], p[1], { state: 'staged', sh: 4 }), 124, ["That's the way.", 'Tomorrow, though. Little legs.', "Bears go up thin and come down round.", 'Sleep first. It is a long hill.'], 'forage', 0, ['She is right about the hill.']);
     }
 
     // the duck and her eleven
@@ -280,8 +280,10 @@ class Life {
       if (this.live < s.delay || e.hidden || this.dist(e, b) > s.r || !this.onScreen(e)) continue;
       if (D && (D.state === 'cross' || D.state === 'count')) continue;
       let at = 0; for (let i = 0; i < s.lines.length; i++) at = this.say(e, s.lines[i], { delay: at + (i ? 0.35 : 0) });
+      if (s.reply) { const rp = s.reply; this.after = this.after || []; this.after.push([w.t + at + 0.5, () => this.gossip(e, rp, { r: 120 })]); at += 1; } // someone nearby has an opinion about that
       s.done = true; s.rel = w.t + at + 1.2; this.quiet = Math.max(this.quiet, at + 6);
     }
+    if (this.after) for (let i = this.after.length - 1; i >= 0; i--) if (w.t > this.after[i][0]) { const f = this.after[i][1]; this.after.splice(i, 1); f(); }
     this.guiding(dt);
     // things an animal can say better than a tooltip: once each, when the family first comes near
     this.hintT -= dt;

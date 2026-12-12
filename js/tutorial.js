@@ -105,7 +105,7 @@ export function install(G) {
     C.t -= dt * (b.moving ? 1 : 0.5);
     if (C.t > 0) return;
     C.t = 4;
-    if (b.lock || F().act || F().nursing || T.cur && T.cur.id === 'walk' || G.day && (G.day.phase !== 'day' || G.day.t > 0.8)) return;
+    if (b.lock || (G.events && G.events.busy) || F().act || F().nursing || T.cur && T.cur.id === 'walk' || G.day && (G.day.phase !== 'day' || G.day.t > 0.8)) return;
     const order = R() < 0.5 ? [0, 1] : [1, 0];
     for (const i of order) {
       const c = w.cubs[i]; if (!c || c.lead || c.called > 0 || c.pose) continue;
@@ -138,13 +138,14 @@ export function install(G) {
       const night = G.day && G.day.phase === 'night';
       // retire whatever has been done, whether or not it was ever shown
       for (const t of T.tips) { if (!t.over && (t.done() || t.shown > t.max)) t.over = true; if (!t.over && t.when()) t.elig += dt; }
-      if (T.cur && (T.cur.over || night || !T.cur.when())) T.cur = null;
+      const busy = G.events && G.events.busy; // an encounter is talking: tips wait
+      if (T.cur && (T.cur.over || night || !T.cur.when() || (busy && T.cur.id !== 'walk'))) T.cur = null;
       // something more to the point has come up (she has reached a log while being told to stand)
       if (T.cur && T.cur.shown > 2.5) { const first = T.tips.find(t => !t.over && t.elig >= t.wait && t.when()); if (first && T.tips.indexOf(first) < T.tips.indexOf(T.cur)) T.cur = null; }
       if (T.cur) { T.a = Math.min(1, T.a + dt * 4); T.cur.shown += dt; T.txt = T.cur.text; T.gap = 1.4; }
       else {
         T.a = Math.max(0, T.a - dt * 5);
-        if (T.a <= 0) { T.gap -= dt; if (T.gap <= 0 && !night) T.cur = T.tips.find(t => !t.over && t.elig >= t.wait && t.when()) || null; }
+        if (T.a <= 0) { T.gap -= dt; if (T.gap <= 0 && !night && !busy) T.cur = T.tips.find(t => !t.over && t.elig >= t.wait && t.when()) || null; }
       }
       // strayed from the water for a while: a glint on the stream's side of the screen
       const ns = nearestOn(streams, b.x, b.y);

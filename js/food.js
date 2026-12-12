@@ -7,6 +7,7 @@ const TAU = Math.PI * 2;
 export function install(G) {
   const world = G.world, b = world.bear, cubs = world.cubs, spots = G.spots, ysc = world.ysc, R = world.R, N = G.needs, props = world.props;
   const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, (ay - by) / ysc);
+  const HL = [255, 168, 196], DK = [124, 26, 62]; // highlight and shade of a berry
   const near = (o, r) => dist(b.x, b.y, o.x, o.y) < r;
 
   // ---------- shared bits: one current action, one walk-up, our own lock / pose / cub leads
@@ -93,16 +94,31 @@ export function install(G) {
 
   // ---------- berries
   const berries = ['berry1', 'berry2'].map(id => props[id]).filter(Boolean).map(p => ({ p, it: p.item, x: p.x, y: p.y, bites: 0, r: p.r || 12, col: p.dots }));
-  for (const B of berries) for (let i = 0; i < 3; i++) world.birds.push({ x: B.x + (i - 1) * 7, y: B.y + 2, z: 8 + (i & 1) * 5, vx: 0, vy: 0, t: R() * 3, fly: false, ph: R() * 9, col: ['#e05a3a', '#5a9ae0', '#f0c040'][i] });
+  for (const B of berries) { fatten(B); B.birds = []; B.fl = 2 + R() * 4; B.gl = R() * 3; }
+  for (const B of berries) for (let i = 0; i < 3; i++) world.birds.push(B.birds[i] = { x: B.x + (i - 1) * 7, y: B.y + 2, z: 8 + (i & 1) * 5, vx: 0, vy: 0, t: R() * 3, fly: false, ph: R() * 9, col: ['#e05a3a', '#5a9ae0', '#f0c040'][i] });
+  function fatten(B) { // each single berry dot becomes a small lit cluster, so a full bush reads from across the meadow
+    const s = B.it.s, col = parseInt(B.col.slice(1), 16), cr = col >> 16, cg = (col >> 8) & 255, cb = col & 255;
+    const f = s.f.map(src => {
+      const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0);
+      const im = x.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height, dots = [];
+      for (let i = 0; i < d.length; i += 4) if (d[i] === cr && d[i + 1] === cg && d[i + 2] === cb) dots.push(i >> 2);
+      const put = (px, py, r, g, bl) => { if (px < 0 || py < 0 || px >= w || py >= h) return; const j = (px + py * w) * 4; if (d[j + 3] < 200) return; d[j] = r; d[j + 1] = g; d[j + 2] = bl; };
+      for (const p of dots) {
+        const px = p % w, py = (p / w) | 0;
+        put(px + 1, py, cr, cg, cb); put(px, py + 1, cr, cg, cb); put(px + 1, py + 1, DK[0], DK[1], DK[2]); put(px, py, HL[0], HL[1], HL[2]);
+        if (hash2(px, py, 6) < 0.4) { put(px - 1, py + 1, cr, cg, cb); put(px - 1, py + 2, DK[0], DK[1], DK[2]); put(px, py + 2, cr, cg, cb); }
+      }
+      x.putImageData(im, 0, 0); return c;
+    });
+    B.it.s = Object.assign({}, s, { f });
+  }
+  const isBerry = (d, i, cr, cg, cb) => (d[i] === cr && d[i + 1] === cg && d[i + 2] === cb) || (d[i] === HL[0] && d[i + 1] === HL[1] && d[i + 2] === HL[2]) || (d[i] === DK[0] && d[i + 1] === DK[1] && d[i + 2] === DK[2]);
   function pickBerries(B) { // repaint some of the berry dots as leaf
     const s = B.it.s, col = parseInt(B.col.slice(1), 16), cr = col >> 16, cg = (col >> 8) & 255, cb = col & 255, all = B.bites >= 4;
     const f = s.f.map(src => {
       const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0);
       const im = x.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width;
-      for (let i = 0; i < d.length; i += 4) if (d[i] === cr && d[i + 1] === cg && d[i + 2] === cb && (all || hash2((i >> 2) % w >> 1, ((i >> 2) / w) | 0, B.bites) < 0.4)) {
-        const j = i >= w * 4 ? i - w * 4 : i + w * 4; d[i] = d[j]; d[i + 1] = d[j + 1]; d[i + 2] = d[j + 2];
-        if (d[i] === cr && d[i + 1] === cg) { d[i] = 42; d[i + 1] = 126; d[i + 2] = 66; }
-      }
+      for (let i = 0; i < d.length; i += 4) if (isBerry(d, i, cr, cg, cb) && (all || hash2((i >> 2) % w >> 2, (((i >> 2) / w) | 0) >> 1, B.bites) < 0.4)) { d[i] = 42 + ((i >> 2) & 1) * 14; d[i + 1] = 126; d[i + 2] = 66; }
       x.putImageData(im, 0, 0); return c;
     });
     B.it.s = Object.assign({}, s, { f });
@@ -131,6 +147,19 @@ export function install(G) {
     const ph = (act.t % BEAT) / BEAT;
     if (ph < 0.32 || ph > 0.68) { act.good++; heart(b.x, b.y, 22); }
     else puff(b.x, b.y, 20, 0, 0, 6, 0.5, '#e8f0d0');
+  }
+
+  // ---------- hints: a soft sparkle over the nearest source of some kind of food, for an animal to point at
+  const hints = [];
+  function hint(kind) {
+    const list = kind === 'berries' ? berries.filter(B => B.bites < 4).map(B => ({ x: B.x, y: B.y - B.r * 0.7, r: B.r + 2 }))
+      : kind === 'logs' ? logs.filter(L => !L.flipped).map(L => ({ x: L.x, y: L.y - 4, r: L.len * 0.5 }))
+      : kind === 'digs' ? digs.filter(D => !D.dug).map(D => ({ x: D.x, y: D.y, r: 7 }))
+      : kind === 'fish' && rif ? [{ x: rif.x, y: rif.y, r: 14 }] : [];
+    let best = null, m = 1e9; for (const o of list) { const d = dist(b.x, b.y, o.x, o.y); if (d < m) { m = d; best = o; } }
+    if (!best) return null;
+    best.t = 0; best.kind = kind; hints.push(best); if (hints.length > 4) hints.shift();
+    return best;
   }
 
   // ---------- nursing
@@ -182,8 +211,8 @@ export function install(G) {
           if (L.prog >= 1) flipLog(L);
         } else {
           if (L.prog > 0) L.prog = Math.max(0, L.prog - dt * 0.8);
-          L.tw -= dt; if (L.tw < 0) { L.tw = 3.5 + R() * 5; L.twT = 0.4; }
-          if (L.twT > 0) { L.twT -= dt; L.it.x = L.x0 + (((t * 18) | 0) & 1); if (L.twT <= 0) L.it.x = L.x0; }
+          L.tw -= dt; if (L.tw < 0) { L.tw = 2.6 + R() * 3.6; L.twT = 0.75; if (near(L, 130)) { sfx('rustle', L.x, L.y, 0.35); puff(L.x + (R() - 0.5) * L.len * 0.7, L.y, 2, (R() - 0.5) * 12, 0, 16, 0.45, '#5e3a22'); } }
+          if (L.twT > 0) { L.twT -= dt; const k = ((t * 14) | 0) & 3; L.it.x = L.x0 + (k === 1 ? 1 : k === 3 ? -1 : 0); L.it.y = L.y - (k & 1); if (L.twT <= 0) { L.it.x = L.x0; L.it.y = L.y; } }
           else if (L.it.x !== L.x0 && L.prog <= 0) L.it.x = L.x0;
         }
       }
@@ -238,11 +267,22 @@ export function install(G) {
         }
       }
 
+      // ----- ripe bushes: the birds on them flutter and drop a berry; a berry catches the light
+      for (const B of berries) {
+        if (B.bites >= 4 || !near(B, 240)) continue;
+        B.fl -= dt; B.gl -= dt; if (B.gl < -0.35) B.gl = 1.4 + R() * 2.2;
+        if (B.fl < 0) { B.fl = 3 + R() * 5; const bd = B.birds[(R() * 3) | 0]; if (bd && !bd.fly && bd.z > 2 && Math.abs(bd.x - B.x) < 16) { bd.hop = 0.5; bd.z0 = bd.z0 === undefined ? bd.z : bd.z0; puff(bd.x, bd.y, bd.z0, (R() - 0.5) * 8, 0, 4, 0.9, B.col, 2, 60); sfx('chirp', B.x, B.y, 0.35); } }
+        for (const bd of B.birds) if (bd && bd.hop > 0) { if (bd.fly) { bd.hop = 0; continue; } bd.hop -= dt; bd.z = bd.z0 + (bd.hop > 0 ? Math.abs(Math.sin(bd.hop * 19)) * 3 : 0); }
+      }
+      for (let i = hints.length - 1; i >= 0; i--) { hints[i].t += dt; if (hints[i].t > 6) hints.splice(i, 1); }
+
       // ----- fish
       if (spook > 0) spook -= dt;
       for (const f of fish) {
         if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0 && spook > 0) f.wait = 1; continue; }
-        f.s += dt * (f.burst > 0 ? 75 : 13); if (f.burst > 0) f.burst -= dt;
+        if (f.jump > 0) { f.jump -= dt; if (f.jump <= 0) { splash(f.x, f.y, 7); sfx('plop', f.x, f.y, 0.7); f.jcool = 5 + R() * 7; } }
+        else if (spook <= 0 && f.burst <= 0 && (f.jcool = (f.jcool === undefined ? 2 + R() * 6 : f.jcool) - dt) < 0 && near(f, 190) && world.kindAt(f.x, f.y) === 2) { f.jump = 0.6; sfx('plop', f.x, f.y, 0.4); if (G.fx) G.fx.ripple(f.x, f.y, 0.5); }
+        f.s += dt * (f.burst > 0 ? 75 : f.jump > 0 ? 26 : 13); if (f.burst > 0) f.burst -= dt;
         if (f.s > ftot) { f.s = 0; f.wait = 2 + R() * 7; f.burst = 0; }
         fishPos(f);
       }
@@ -323,8 +363,11 @@ export function install(G) {
       for (const f of fish) {
         if (f.wait > 0 || !on(f.x, f.y) || world.kindAt(f.x, f.y) !== 2) continue;
         const X = Math.round(f.x) - vcx, Y = Math.round(f.y) - vcy, s = f.dx < 0 ? -1 : 1, wg = Math.sin(t * 9 + f.ph) > 0 ? 1 : 0;
-        ctx.globalAlpha = 0.62; ctx.fillRect(X - 3, Y, 7, 2); ctx.fillRect(X - 2, Y - 1, 5, 1); ctx.fillRect(X - 1, Y + 2, 3, 1);
-        ctx.globalAlpha = 0.45; ctx.fillRect(X - s * 5, Y + wg - 1, 2, 2); ctx.fillRect(X - s * 6, Y + wg * 2 - 1, 1, 1);
+        if (f.jump > 0) continue;
+        ctx.fillStyle = '#050c26'; ctx.globalAlpha = 0.9; ctx.fillRect(X - 4, Y, 9, 2); ctx.fillRect(X - 3, Y - 1, 7, 1); ctx.fillRect(X - 2, Y + 2, 5, 1);
+        ctx.fillRect(X - s * 6, Y + wg - 1, 2, 2); ctx.fillRect(X - s * 7, Y + wg * 2 - 1, 1, 2);
+        ctx.fillStyle = '#7fb8e8'; ctx.globalAlpha = 0.75; ctx.fillRect(X - 2, Y, 5, 1); // a paler back, so the shape reads against the water
+        if (Math.sin(t * 2.3 + f.ph * 3) > 0.6) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.95; ctx.fillRect(X - 1 + s, Y - 1, 3, 1); ctx.fillRect(X + s * 2, Y, 1, 1); } // and now and then it catches the light
       }
       ctx.globalAlpha = 1;
       for (const g of grubs) if (on(g.x, g.y)) {
@@ -366,6 +409,24 @@ export function install(G) {
         }
         ctx.globalAlpha = 1;
       }
+      for (const f of fish) if (f.jump > 0 && on(f.x, f.y, 20)) { // a fish clear of the water
+        const u = 1 - f.jump / 0.6, z = Math.sin(u * Math.PI) * 11, X = Math.round(f.x) - vcx, Y = Math.round(f.y - z) - vcy, s = f.dx < 0 ? -1 : 1, up = u < 0.5 ? -1 : 1;
+        ctx.fillStyle = '#16264e'; ctx.fillRect(X - 3, Y, 7, 3); ctx.fillRect(X - s * 5, Y - up, 2, 3);
+        ctx.fillStyle = '#c8dcf0'; ctx.fillRect(X - 2, Y + 1, 5, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillStyle = '#16264e'; ctx.fillRect(X + s * 2, Y + 1, 1, 1);
+      }
+      for (const B of berries) if (B.bites < 4 && B.gl < 0 && on(B.x, B.y, 20)) { // a glint on a ripe berry
+        const X = Math.round(B.x + (hash2(B.x, (t / 3) | 0, 3) - 0.5) * B.r * 1.3) - vcx, Y = Math.round(B.y - B.r * (0.5 + hash2(B.y, (t / 3) | 0, 4) * 0.8)) - vcy;
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.9; ctx.fillRect(X, Y - 1, 1, 3); ctx.fillRect(X - 1, Y, 3, 1); ctx.globalAlpha = 1;
+      }
+      for (const hn of hints) if (on(hn.x, hn.y, 30)) { // someone pointed this out
+        const a = Math.min(1, hn.t * 2) * Math.min(1, (6 - hn.t) * 0.8); ctx.fillStyle = '#fff2a0';
+        for (let i = 0; i < 10; i++) {
+          const ph = t * 0.7 + i * 0.63, an = i * 2.4 + t * 0.4, rr = hn.r * (0.5 + (i % 3) * 0.3), X = Math.round(hn.x + Math.cos(an) * rr) - vcx, Y = Math.round(hn.y + Math.sin(an) * rr * ysc - ((ph * 6) % 10)) - vcy;
+          ctx.globalAlpha = a * (0.3 + 0.6 * Math.max(0, Math.sin(ph * 3 + i)));
+          ctx.fillRect(X, Y, 1, 1); if (i % 4 === 0) { ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 3); }
+        }
+        ctx.globalAlpha = 1;
+      }
       for (const p of parts) {
         const X = Math.round(p.x) - vcx, Y = Math.round(p.y - p.z) - vcy;
         if (X < -6 || Y < -6 || X > vW + 6 || Y > vH + 6) continue;
@@ -379,5 +440,5 @@ export function install(G) {
   const layers = [under, over], layersS = sap ? [under, over, sap] : layers;
 
   world.ext.push(ext);
-  G.food = { logs, digs, berries, fish, rubTree, get act() { return act; }, get nursing() { return !!nurse; }, get scent() { return scentT && { a: scentA, d: scentD, x: scentT.x, y: scentT.y }; }, cancel };
+  G.food = { logs, digs, berries, fish, rubTree, get act() { return act; }, get nursing() { return !!nurse; }, get scent() { return scentT && { a: scentA, d: scentD, x: scentT.x, y: scentT.y }; }, cancel, hint };
 }

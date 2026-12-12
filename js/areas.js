@@ -69,4 +69,8 @@ export const DEN_MEADOW = Object.assign(base('meadow'), {
   S.camps.find(c => c.id === 'den').y = 1158;
   // open sky where the duck waits and counts, and where the first songbird sits by the den
   W.clear.push([1125, 540, 74], [1150, 610, 60], [592, 1150, 40], [1575, 470, 64]);
+  // encounters (events.js): the old badger sunning himself on the trail; the bramble thicket in the
+  // north hollow where the fawn is caught; and the spur path where the doe paces
+  S.badger = [654, 887]; S.thicket = [900, 405]; S.doe = [928, 548];
+  W.clear.push([654, 912, 66], [900, 432, 84], [928, 575, 60], [922, 612, 96]);
 }
