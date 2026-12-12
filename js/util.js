@@ -60,7 +60,8 @@ export function tone(r, v, x, y, dither) {
   const n = r.length;
   let f = clamp(v) * (n - 1);
   let i = Math.floor(f);
-  if (dither) { if (f - i > bayer(x, y)) i++; } else if (f - i >= 0.5) i++;
+  // `dither` is the width of the blended band between two tones (true = full ordered dither)
+  if (dither) { if (f - i > 0.5 + (bayer(x, y) - 0.5) * (dither === true ? 1 : dither)) i++; } else if (f - i >= 0.5) i++;
   return r[i > n - 1 ? n - 1 : i];
 }
 
@@ -129,7 +130,7 @@ export function ditherLayer(w, h, fn, color, levels = 4, maxA = 110) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const a = clamp(fn(x, y)) * levels;
     let l = Math.floor(a);
-    if (a - l > bayer(x, y)) l++;
+    if (a - l > 0.5 + (bayer(x, y) - 0.5) * 0.45) l++;
     if (!l) continue;
     const i = (x + y * w) * 4;
     p[i] = r; p[i + 1] = g; p[i + 2] = b; p[i + 3] = l / levels * maxA;

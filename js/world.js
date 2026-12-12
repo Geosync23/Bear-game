@@ -2,7 +2,7 @@
 // then animates wind, light, particles and wildlife around a click-to-walk bear.
 import { rng, hash2, vnoise, fbm, bayer, clamp, smooth, rgb, css, mix, tone, makeCanvas, ditherLayer } from './util.js';
 import * as SP from './sprites.js';
-import { Creature, DIRS } from './creatures.js';
+import { Creature, DIRS, WALKS, setBear } from './creatures.js';
 
 const TAU = Math.PI * 2;
 
@@ -20,11 +20,12 @@ function buildPal(p, f = c => c) {
 const CR = {
   deer: { speed: 15, flee: 62, fleeSpeed: 62, fleeDist: 150, stride: 22, shadow: 9 },
   rabbit: { speed: 26, flee: 34, fleeSpeed: 78, fleeDist: 90, stride: 13, shadow: 4 },
+  cub0: { shadow: 5 }, cub1: { shadow: 5 },
   fox: { speed: 24, flee: 48, fleeSpeed: 66, fleeDist: 130, stride: 18, shadow: 7 },
 };
 
 export class World {
-  constructor(S, W, H) {
+  constructor(S, W, H, q) {
     this.S = S; this.t = 0;
     const P = this.P = buildPal(S.pal), R = this.R = rng(S.seed), M = S.world, ysc = this.ysc = S.ysc, seed = S.seed * 101;
     const side = this.side = S.mode === 'side', BW = this.BW = M.w, BH = this.BH = M.h, L = S.light;
@@ -109,11 +110,11 @@ export class World {
         const pd = pathD(x, y, wb), lt = light(x, y) - sd;
         if (pd > 0 && !(pd < 3 && bayer(x, y) > pd / 3)) {
           kd = 1;
-          let v = 0.3 + lt * 0.75 + (hash2(x >> 1, y, seed + 8) - 0.5) * (flat ? 0.05 : 0.14) - (pd < 2 ? 0.12 : 0);
+          let v = 0.3 + lt * 0.75 + (hash2(x >> 1, y, seed + 8) - 0.5) * (flat ? 0.05 : 0.09) - (pd < 2 ? 0.12 : 0);
           c = tone(P.dirt, v, x, y, dth);
           if (hash2(x >> 1, y >> 1, seed + 9) < 0.012) c = P.rock[Math.min(P.rock.length - 1, 2 + ((hash2(x, y, 3) * 3) | 0))];
         } else {
-          let v = lt + (hash2(x, y >> 1, seed + 10) - 0.5) * (flat ? 0.04 : 0.15);
+          let v = lt + (hash2(x, y >> 1, seed + 10) - 0.5) * (flat ? 0.04 : 0.1);
           if (!flat && hash2(x, y >> 2, seed + 11) < 0.07) v += 0.12;
           if (flat && hash2(x >> 1, y >> 2, seed + 11) < 0.03) v += 0.2;
           c = tone(G, v, x, y, dth);
@@ -168,10 +169,11 @@ export class World {
     if (side) for (let x = 0; x < BW; x += 9 + R() * 12) put(x, 2 + R() * 5, R() < 0.6 ? pk(bushes) : pk(ferns)); // hide the horizon seam
 
     // ---------- inhabitants
-    this.bearC = new Creature('bear', S);
+    this.setBear();
     this.bear = { x: M.start[0], y: M.start[1], tx: M.start[0], ty: M.start[1], go: false, moving: false, yaw: 0.6, ph: 0, idle: 0, blink: 2, wet: false, run: false, k: 2 };
     this.ptr = { down: false, x: 0, y: 0 };
-    this.critters = []; this.kinds = {};
+    this.critters = []; this.kinds = { cub0: new Creature('cub0', S), cub1: new Creature('cub1', S) };
+    this.cubs = [0, 1].map(i => ({ k: 2, cub: true, kind: 'cub' + i, x: M.start[0] - 14 - i * 9, y: M.start[1] + (i ? -5 : 6), yaw: 0.6, state: 'idle', ph: R(), t: R() * 3, side: i ? 1 : -1, heart: 0, px: 0, py: 0 }));
     const spot = (near) => {
       for (let i = 0; i < 60; i++) {
         const x = this.bounds[0] + R() * (this.bounds[2] - this.bounds[0]), y = this.bounds[1] + R() * (this.bounds[3] - this.bounds[1]);
@@ -195,18 +197,23 @@ export class World {
     for (let i = 0; i < (S.critters.butterfly || 0); i++) { const [x, y] = spot(i < 5 ? 150 : 0); this.flies.push({ hx: x, hy: y, x, y, z: 8, ph: R() * 99, col: pk(bcol) }); }
     this.leaves = []; this.motes = []; this.fire = []; this.ripples = []; this.emotes = [];
     this.cam = { x: 0, y: 0 }; this.seen = 0; this.dots = new Map();
-    this.resize(W, H);
+    this.resize(W, H, q);
     this.cam.x = this.camTX(); this.cam.y = this.camTY();
-    this.bearC.sprite(0, 'idle', 0);
   }
 
-  setBear() { this.bearC = new Creature('bear', this.S); this.dots = new Map(); }
+  // the mother: level-back storybook bear with all four walks; she trots when running
+  // and otherwise drifts between the three walking gaits every so often
+  setBear() {
+    this.bearCs = {}; for (const w of WALKS) { setBear('level', w.id); this.bearCs[w.id] = new Creature('bear', this.S); }
+    this.bearC = this.bearCs.snappy; this.walkT = 0; this.walkI = 0; this.dots = new Map();
+  }
+  snap(v) { return Math.round(v * this.q) / this.q; }
   kindAt(x, y) { return this.kind[clamp(x >> 1, 0, this.kw - 1) + clamp(y >> 1, 0, this.kh - 1) * this.kw]; }
   gust(x, y, t) { return 0.3 + 0.7 * Math.max(0, Math.sin(t * 0.35 + x * 0.004 - y * 0.003)) ** 2; }
   wind(x, y, t) { const g = this.gust(x, y, t); return (Math.sin(t * 2.3 + x * 0.05 + y * 0.07) * 0.55 + Math.sin(t * 0.9 + x * 0.013) * 0.45 + 0.35) * g; }
 
-  resize(W, H) {
-    this.W = W; this.H = H;
+  resize(W, H, q) {
+    this.W = W; this.H = H; this.q = q || this.q || 1;
     const S = this.S, P = this.P, fx = S.fx, R = rng(S.seed + 5), L = S.light;
     this.horizon = H - this.BH;
     // light shafts
@@ -246,7 +253,7 @@ export class World {
     const cv = this.sky = makeCanvas(W, H), ctx = cv.getContext('2d'), im = ctx.createImageData(W, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const g = 1 - Math.hypot((x / W - 0.5) * 1.3, (y - this.horizon * 0.72) / H * 1.5);
-      const c = tone(skyR, clamp(g * 0.9 + 0.08), x, y, true), i = (x + y * W) * 4;
+      const c = tone(skyR, clamp(g * 0.9 + 0.08), x, y, 0.5), i = (x + y * W) * 4;
       im.data[i] = c >> 16; im.data[i + 1] = (c >> 8) & 255; im.data[i + 2] = c & 255; im.data[i + 3] = 255;
     }
     ctx.putImageData(im, 0, 0);
@@ -299,6 +306,8 @@ export class World {
     let dx = b.tx - b.x, dy = (b.ty - b.y) / ysc, d = Math.hypot(dx, dy);
     b.wet = this.kindAt(b.x, b.y) === 2;
     if (b.go && d > 2) {
+      this.walkT += dt; if (this.walkT > 11) { this.walkT = 0; this.walkI = (this.walkI + 1) % 3; }
+      this.bearC = this.bearCs[b.run ? 'trot' : ['snappy', 'lumber', 'amble'][this.walkI]];
       b.run = d > (b.run ? 40 : 75);
       const gait = this.bearC.gait; let sp = (b.run ? 66 : 36) * gait.speed; if (b.wet) sp *= 0.6;
       const st = Math.min(d, sp * dt);
@@ -320,6 +329,22 @@ export class World {
     this.cam.x += (this.camTX() - this.cam.x) * k; this.cam.y += (this.camTY() - this.cam.y) * k;
 
     for (const c of this.critters) this.updateCritter(c, dt);
+    // cubs trail behind their mother, play when she rests, and tuck in when she stays put
+    const hx = Math.cos(b.yaw), hy = Math.sin(b.yaw);
+    this.cubs.forEach((c, i) => {
+      c.t -= dt; c.heart -= dt;
+      let tx, ty;
+      if (b.moving || b.idle < 1.5) { const back = 17 + i * 10; tx = b.x - hx * back - hy * c.side * 8; ty = b.y + (-hy * back + hx * c.side * 8) * ysc; c.px = c.py = 0; }
+      else if (b.idle > 7) { tx = b.x + c.side * 9 - 3; ty = b.y + 3 + i; }
+      else { if (c.t <= 0) { c.t = 1.5 + R() * 3; const a = R() * TAU, l = R() * 30; c.px = Math.cos(a) * l; c.py = Math.sin(a) * l * ysc; } tx = b.x + c.px; ty = b.y + c.py; }
+      const ex = tx - c.x, ey = (ty - c.y) / ysc, ed = Math.hypot(ex, ey);
+      if (ed > (c.state === 'walk' ? 2.5 : 7)) {
+        const sp = Math.min(84, 22 + ed * 2.4), st = Math.min(ed, sp * dt);
+        c.x += ex / ed * st; c.y += ey / ed * st * ysc; c.state = 'walk';
+        let da = Math.atan2(ey, ex) - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -dt * 11, dt * 11);
+        c.ph = (c.ph + dt * sp / 13) % 1;
+      } else { c.state = 'idle'; c.ph = (c.ph + dt * 0.45) % 1; if (b.idle > 7 && c.heart < 0) { c.heart = 9; this.emotes.push({ c, t: 0 }); } }
+    });
     for (const bd of this.birds) {
       if (bd.fly) {
         bd.x += bd.vx * dt; bd.y += bd.vy * dt; bd.z += 46 * dt; bd.ph += dt * 14;
@@ -397,19 +422,26 @@ export class World {
   // ---------- rendering
   draw(ctx) {
     const { W, H, S, P, t, ysc } = this, b = this.bear;
-    const cx = Math.round(this.cam.x), cy = this.side ? -this.horizon : Math.round(this.cam.y);
+    // The scene is drawn at whole art-pixels, but the camera offset and the animals are placed
+    // on the finer output grid (q device pixels per art pixel), so motion is smooth, not steppy.
+    const q = this.q, cx = Math.floor(this.cam.x), cy = this.side ? -this.horizon : Math.floor(this.cam.y);
+    const fx = Math.round((this.cam.x - cx) * q), fy = this.side ? 0 : Math.round((this.cam.y - cy) * q), camX = cx + fx / q, camY = cy + fy / q;
+    const SCR = () => ctx.setTransform(q, 0, 0, q, 0, 0), WLD = () => ctx.setTransform(q, 0, 0, q, -fx, -fy);
+    const fine = (wx, wy) => [(Math.round((wx - camX) * q) + fx) / q, (Math.round((wy - camY) * q) + fy) / q];
+    SCR(); ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     if (this.side) {
       ctx.drawImage(this.sky, 0, 0);
       this.layers.forEach((l, i) => {
-        const ox = -(((cx * l.par) % this.LW) + this.LW) % this.LW;
-        for (let x = ox; x < W; x += this.LW) ctx.drawImage(l.c, Math.round(x), this.horizon - this.LH + 3);
-        const mo = -(((cx * l.par * 1.15 + t * (3 + i * 2) + i * 230) % this.LW) + this.LW) % this.LW;
+        const ox = -(((camX * l.par) % this.LW) + this.LW) % this.LW;
+        for (let x = ox; x < W; x += this.LW) ctx.drawImage(l.c, this.snap(x), this.horizon - this.LH + 3);
+        const mo = -(((camX * l.par * 1.15 + t * (3 + i * 2) + i * 230) % this.LW) + this.LW) % this.LW;
         ctx.globalAlpha = 0.9 - i * 0.14;
-        for (let x = mo; x < W; x += this.LW) ctx.drawImage(this.mist, Math.round(x), this.horizon - 84 + i * 6);
+        for (let x = mo; x < W; x += this.LW) ctx.drawImage(this.mist, this.snap(x), this.horizon - 84 + i * 6);
         ctx.globalAlpha = 1;
       });
-    } else { ctx.fillStyle = css(P.bg); ctx.fillRect(0, 0, W, H); }
+    } else { ctx.fillStyle = css(P.bg); ctx.fillRect(0, 0, W + 1, H + 1); }
+    WLD();
     ctx.drawImage(this.ground, -cx, -cy);
 
     // water life
@@ -448,6 +480,7 @@ export class World {
       vis.push(tr);
     }
     for (const c of this.critters) if (c.x > cx - 30 && c.x < cx + W + 30) vis.push(c);
+    for (const c of this.cubs) vis.push(c);
     vis.push(b);
     vis.sort((p, q) => p.y - q.y);
     for (const it of vis) {
@@ -459,13 +492,12 @@ export class World {
         else if (s.f.length === 2) f = Math.sin(t * 4 + it.ph * 3) > 1 - this.gust(it.x, it.y, t) * 1.2 ? 1 : 0;
         ctx.drawImage(s.f[f], sx - s.ax, sy - s.ay + (s.flat ? Math.round(Math.sin(t * 1.5 + it.ph) * 0.6) : 0));
       } else if (it.k === 1) this.drawTree(ctx, it.s, sx, sy, it.x, it.y, it.ph, it.a);
-      else if (it === b) this.drawBear(ctx, sx, sy);
-      else this.drawCritter(ctx, it, sx, sy);
+      else { const [ax, ay] = fine(it.x, it.y); if (it === b) this.drawBear(ctx, ax, ay); else this.drawCritter(ctx, it, ax, ay); }
     }
     ctx.globalAlpha = 1;
     // behind a tree the bear shows through as a dotted version of itself
     this.seen += ((hidden ? 1 : 0) - this.seen) * 0.2;
-    if (this.seen > 0.05) { ctx.globalAlpha = Math.min(1, this.seen * 1.2); this.drawBear(ctx, Math.round(b.x) - cx, Math.round(b.y) - cy, true); ctx.globalAlpha = 1; }
+    if (this.seen > 0.05) { ctx.globalAlpha = Math.min(1, this.seen * 1.2); const [ax, ay] = fine(b.x, b.y); this.drawBear(ctx, ax, ay, true); ctx.globalAlpha = 1; }
 
     // birds, butterflies, falling leaves
     for (const bd of this.birds) {
@@ -493,12 +525,12 @@ export class World {
       ctx.fillStyle = l.col; ctx.fillRect(sx, sy, k === 0 ? 2 : 1, k === 1 ? 2 : 1); if (k === 2) ctx.fillRect(sx + 1, sy + 1, 1, 1);
     }
     for (const e of this.emotes) {
-      const sx = Math.round(e.c.x) - cx - 2, sy = Math.round(e.c.y - this.kinds[e.c.kind].ay - 2 - e.t * 6) - cy;
+      const sx = Math.round(e.c.x) - cx - 2, sy = Math.round(e.c.y - (e.c.cub ? 15 : this.kinds[e.c.kind].ay) - 2 - e.t * 6) - cy;
       ctx.fillStyle = '#ff5a80'; ctx.fillRect(sx, sy, 2, 2); ctx.fillRect(sx + 3, sy, 2, 2); ctx.fillRect(sx, sy + 1, 5, 2); ctx.fillRect(sx + 1, sy + 3, 3, 1); ctx.fillRect(sx + 2, sy + 4, 1, 1);
       ctx.fillStyle = '#ffc0d0'; ctx.fillRect(sx, sy, 1, 1);
     }
 
-    if (this.side) this.drawSideFG(ctx, cx);
+    if (this.side) { SCR(); this.drawSideFG(ctx, camX); WLD(); }
     // glow + light
     ctx.globalCompositeOperation = 'lighter';
     if (this.glows.length) {
@@ -519,14 +551,15 @@ export class World {
       ctx.globalAlpha = a * 0.3; ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
       ctx.globalAlpha = a * 0.1; ctx.fillRect(sx - 2, sy - 1, 5, 3); ctx.fillRect(sx - 1, sy - 2, 3, 5);
     }
+    SCR();
     for (let i = 0; i < this.rays.length; i++) {
       const r = this.rays[i], span = W + r.w;
       ctx.globalAlpha = S.fx.rayA * (0.55 + 0.45 * Math.sin(t * 0.4 + r.ph));
-      ctx.drawImage(r.cv, Math.round((((r.f * span - cx * 0.2) % span) + span) % span - r.w), 0);
+      ctx.drawImage(r.cv, this.snap((((r.f * span - camX * 0.2) % span) + span) % span - r.w), 0);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     if (this.fog) ctx.drawImage(this.fog, 0, 0);
-    if (S.fx.grade) { ctx.globalCompositeOperation = S.fx.grade[0]; ctx.globalAlpha = S.fx.grade[2]; ctx.fillStyle = S.fx.grade[1]; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (S.fx.grade) { ctx.globalCompositeOperation = S.fx.grade[0]; ctx.globalAlpha = S.fx.grade[2]; ctx.fillStyle = S.fx.grade[1]; ctx.fillRect(0, 0, W + 1, H + 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (this.frame) {
       const r = this.frameR;
       this.frame.forEach((s, i) => this.drawTree(ctx, s, i ? W - (r * 0.2 | 0) : (r * 0.2 | 0), s.ay - s.cTop + (r * 1.15 | 0), i * 400, 0, i * 2, 1, true));
@@ -568,22 +601,22 @@ export class World {
       spr = m;
     }
     if (b.wet) ctx.drawImage(spr, 0, 0, C.w, C.ay - 3, sx - C.ax, sy - C.ay + 3, C.w, C.ay - 3);
-    else { if (!dotted) this.shadow(ctx, sx, sy, 12); ctx.drawImage(spr, sx - C.ax, sy - C.ay); }
+    else { if (!dotted) this.shadow(ctx, Math.round(sx), Math.round(sy), 12); ctx.drawImage(spr, sx - C.ax, sy - C.ay); }
   }
   drawCritter(ctx, c, sx, sy) {
     const C = this.kinds[c.kind];
     const pose = c.state === 'flee' ? 'walk' : c.state === 'graze' && c.kind !== 'deer' ? 'idle' : c.state;
-    this.shadow(ctx, sx, sy, CR[c.kind].shadow);
+    this.shadow(ctx, Math.round(sx), Math.round(sy), CR[c.kind].shadow);
     ctx.drawImage(C.sprite(this.dirOf(c.yaw), pose, (c.ph * C.frames) | 0), sx - C.ax, sy - C.ay);
   }
 
   drawSideFG(ctx, cx) {
     const { W, H, t } = this;
     const ox = -(((cx * 1.25) % this.LW) + this.LW) % this.LW;
-    for (let x = ox; x < W; x += this.LW) ctx.drawImage(this.fgStrip, Math.round(x), H - 40);
+    for (let x = ox; x < W; x += this.LW) ctx.drawImage(this.fgStrip, this.snap(x), H - 40);
     for (let i = Math.floor((cx * 1.5 - 200) / 560); i * 560 < cx * 1.5 + W + 200; i++) {
       const s = this.fgTree[((i % 2) + 2) % 2], wx = i * 560 + hash2(i, 4) * 200;
-      this.drawTree(ctx, s, Math.round(wx - cx * 1.5), H + 26, wx, 0, i, 1);
+      this.drawTree(ctx, s, this.snap(wx - cx * 1.5), H + 26, wx, 0, i, 1);
     }
   }
 }

@@ -242,6 +242,14 @@ const MODELS = {
   },
 };
 
+// Two cubs built from the mother's design: shorter, big-headed, bouncy.
+const cubD = (fur, furD) => Object.assign({}, BASE, { id: 'cub', body: 'level', len: 0.74, head: 1.24, ear: 1.4, leg: 0.82, bulk: 0.92, snout: 0.8, eye: 1.1,
+  look: Object.assign({}, BASE.look, { scale: 0.64 }), ramps: Object.assign({}, BASE.ramps, { fur, furD }),
+  gait: Object.assign({}, GAIT, { frames: 6, hop: 2.2, bob: 0, swing: 1.2, lift: 1.3, stride: 13, step: true, breathe: 1.5 }) });
+[cubD(BASE.ramps.fur, BASE.ramps.furD), cubD(['#7e4c28', '#aa6c36', '#cf8e4c'], ['#5c3619', '#7e4c28', '#aa6c36'])].forEach((D, i) => {
+  MODELS['cub' + i] = { box: MODELS.bear.box, frames: D.gait.frames, out: D.out, ramps: D.ramps, look: D.look, gait: D.gait, design: D, build: (pose, ph, blink, d = D) => stdBear(d, pose, ph, blink) };
+});
+
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 

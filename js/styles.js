@@ -1,10 +1,10 @@
 // The six looks. Ramps run dark -> light.
 const FLOWERS = ['#e8402a', '#ff8a1f', '#ffd23a', '#ff7ab0', '#9a5ae0', '#fff6e8', '#5aa0ff'];
 
-export const STYLES = [
+const ALL = [
   {
     id: 'golden', name: 'Golden Hour Grove', blurb: 'Warm sun shafts, rim-lit trunks, drifting pollen', mode: 'iso',
-    ysc: 0.5, light: [0.62, -0.78], speckle: 0.5, dither: true, seed: 11, leafRim: true,
+    ysc: 0.5, light: [0.62, -0.78], speckle: 0.5, dither: 0.4, seed: 11, leafRim: true,
     swatch: ['#12301f', '#2f6a2c', '#7fae36', '#f0e66b', '#e59a3a'],
     pal: {
       grass: ['#10291d', '#173d24', '#23562a', '#3a752d', '#5f9632', '#92b83c', '#c9d552', '#f3ea78'],
@@ -34,7 +34,7 @@ export const STYLES = [
   },
   {
     id: 'misty', name: 'Misty Hollow', blurb: 'Side-on parallax through teal fog and tall trunks', mode: 'side',
-    ysc: 0.4, light: [-0.55, -0.83], speckle: 0.55, dither: true, seed: 23, creatureTint: [0.86, 0.96, 1],
+    ysc: 0.4, light: [-0.55, -0.83], speckle: 0.55, dither: 0.4, seed: 23, creatureTint: [0.86, 0.96, 1],
     swatch: ['#0d2430', '#1b5545', '#58974b', '#a9dbd0', '#e0ec8a'],
     pal: {
       grass: ['#0b202b', '#103338', '#184a40', '#276646', '#42854a', '#70a852', '#aecd62', '#e6ee92'],
@@ -64,7 +64,7 @@ export const STYLES = [
   },
   {
     id: 'meadow', name: 'Wildflower Pond', blurb: 'Saturated meadow, lily pond, a riot of blossoms', mode: 'iso',
-    ysc: 0.5, light: [-0.6, -0.8], speckle: 0.5, dither: true, seed: 37,
+    ysc: 0.5, light: [-0.6, -0.8], speckle: 0.5, dither: 0.4, seed: 37,
     swatch: ['#18562f', '#7cc543', '#2e8cd8', '#e8402a', '#ffd23a'],
     pal: {
       grass: ['#0d3327', '#144a2c', '#1f6831', '#348a37', '#55ab3e', '#82c947', '#b6e257', '#e8f884'],
@@ -94,7 +94,7 @@ export const STYLES = [
     critters: { deer: 2, rabbit: 6, fox: 1, butterfly: 22, bird: 10 },
   },
   {
-    id: 'olive', name: 'Olive Storybook', blurb: 'Limited muted palette, bold outlines, flat shapes', mode: 'iso',
+    off: true, id: 'olive', name: 'Olive Storybook', blurb: 'Limited muted palette, bold outlines, flat shapes', mode: 'iso',
     ysc: 0.5, light: [-0.6, -0.8], speckle: 0.22, dither: false, flat: true, outline: true, seed: 51, creatureTint: [0.92, 0.95, 0.8],
     swatch: ['#1c2b1a', '#3d5a28', '#84a83c', '#c9d88e', '#7d5a30'],
     pal: {
@@ -125,7 +125,7 @@ export const STYLES = [
   },
   {
     id: 'moon', name: 'Moonlit Emerald', blurb: 'Deep night greens, ember-lit bark, fireflies, glowing stream', mode: 'iso',
-    ysc: 0.5, light: [0.55, -0.83], speckle: 0.42, dither: true, seed: 67, creatureTint: [0.6, 0.78, 0.82],
+    ysc: 0.5, light: [0.55, -0.83], speckle: 0.42, dither: 0.4, seed: 67, creatureTint: [0.6, 0.78, 0.82],
     swatch: ['#04131a', '#0b3a38', '#1f7d55', '#f08a3a', '#6ff5e0'],
     pal: {
       grass: ['#030f16', '#051a22', '#082a2e', '#0c3e3a', '#125648', '#1c7452', '#32985a', '#62c466'],
@@ -154,7 +154,9 @@ export const STYLES = [
     critters: { deer: 2, rabbit: 3, fox: 3, butterfly: 0, bird: 0 },
   },
   {
-    id: 'diorama', name: 'Diorama 3D', blurb: 'Real-time 3D, lit and shadowed, filtered down to pixel art', mode: '3d',
+    off: true, id: 'diorama', name: 'Diorama 3D', blurb: 'Real-time 3D, lit and shadowed, filtered down to pixel art', mode: '3d',
     swatch: ['#1b3a2c', '#4c9a3e', '#b9dc5a', '#3aa0d0', '#f0a040'],
   },
 ];
+// Olive Storybook and Diorama 3D are parked: the game uses the other four.
+export const STYLES = ALL.filter(s => !s.off);
