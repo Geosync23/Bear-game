@@ -263,5 +263,36 @@ ALL.push(
     fx: { rays: 4, rayA: 0.55, motes: 40, leaves: 36, fireflies: 0, fog: 0.16, vig: 0.3, grade: ['soft-light', '#fff0b0', 0.14], frame: true },
     critters: { deer: 4, rabbit: 6, fox: 0, butterfly: 44, bird: 16 },
   },
+  {
+    id: 'approach', name: 'Coming up to the lake (side-on)', blurb: 'The last walk, seen from the side: the peak, and the lake under it', mode: 'side', mock: true, vista: true,
+    ysc: 0.4, light: [-0.55, -0.83], speckle: 0.5, dither: 0.4, seed: 173,
+    swatch: ['#2f7ad0', '#f0f6fc', '#6478a0', '#3cc4cc', '#4cae3e'],
+    pal: {
+      grass: ['#0c3028', '#12482c', '#1c6630', '#2e8a36', '#4cae3e', '#78cc48', '#aee45c', '#e4f88c'],
+      dirt: ['#4a3a28', '#6e5838', '#94784c', '#b89a62', '#d8bc80', '#f2dca4'],
+      water: ['#0a2c5a', '#0e4a86', '#1470a8', '#1c9cc0', '#3cc4cc', '#86e4d8', '#d8fff0', '#ffffff'],
+      trunk: ['#1a1214', '#2e1e1c', '#482c24', '#683e2a', '#8e5830', '#bc7c3c', '#e4a658'],
+      birch: ['#3a2c3a', '#8a7880', '#c4b4b0', '#eadcd0', '#fff8ec'],
+      leaves: [
+        ['#0c2a22', '#124030', '#1a5c38', '#2a8040', '#48a648', '#7cca54', '#b8e86c', '#ecffa4'],
+        ['#1a2c12', '#2a481a', '#427022', '#62962c', '#8cba3c', '#bada58', '#e4f284', '#fbffc0'],
+      ],
+      pine: ['#06201c', '#0a3226', '#104a30', '#1a6a3a', '#2e8c42', '#5cb050', '#a0d86c'],
+      rock: ['#3a3e4a', '#565c68', '#787e88', '#9ea4a8', '#c8ccc8', '#eef0e6'],
+      flowers: FLOWERS, flowerCenter: '#ffe860',
+      ray: '#fffbd0', fog: '#e4f6ff', mote: '#ffffff', bg: '#0b2620', sky: ['#2f7ad0', '#7cc0ec', '#e8f6ff'],
+      vista: { cloud: ['#cfe6f8', '#e8f4fc', '#ffffff'], snow: ['#8ea6d4', '#b4c8e8', '#d6e4f6', '#f0f6fc', '#ffffff'], rock: ['#3c4a78', '#4e5e8c', '#6478a0', '#8296b6', '#a6b8cc'], pine: ['#12382c', '#1c5038'], lake: ['#0e4a86', '#1470a8', '#1c9cc0', '#3cc4cc', '#86e4d8', '#d8fff0', '#ffffff'] },
+      leafFall: ['#ff7ab0', '#fff6e8', '#ffd23a', '#b47aff'],
+      shroom: { cap: ['#b8281e', '#f04a34'], hi: '#ffffff', stem: '#f4e8d0' },
+    },
+    world: {
+      w: 2300, h: 110, start: [300, 52], pathW: 8, dapple: 0.25, trees: 0.3, tuft: 0.75, flowers: 1.0,
+      mix: { oak: 1, pine: 7, birch: 2, giant: 0 },
+      paths: [[[0, 52], [300, 44], [640, 58], [1000, 46], [1400, 56], [1800, 44], [2300, 52]]],
+      ponds: [], streams: [],
+    },
+    fx: { rays: 4, rayA: 0.5, motes: 40, leaves: 30, fireflies: 0, fog: 0.0, vig: 0.28, grade: ['soft-light', '#fff0b0', 0.12] },
+    critters: { deer: 4, rabbit: 6, fox: 0, butterfly: 44, bird: 16 },
+  },
 );
 export const STYLES = ALL.filter(s => !s.off);

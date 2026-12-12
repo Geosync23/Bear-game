@@ -291,16 +291,37 @@ export class World {
   buildSide(W, H, Pd, Sd) {
     const S = this.S, P = this.P, R = rng(S.seed + 9), fog = rgb(S.pal.fog);
     const sky = S.pal.sky.map(rgb), skyR = [sky[0], mix(sky[0], sky[1], 0.5), sky[1], mix(sky[1], sky[2], 0.5), sky[2]];
+    // a far view behind the trees: the peak, and the lake lying under it
+    const hz = this.horizon, V = S.vista && S.pal.vista ? buildPal(S.pal.vista) : null;
+    const ridge = x => hz * 0.6 - hz * 0.5 * Math.max(0, 1 - Math.abs(x - W * 0.6) / (W * 0.46)) ** 1.3 - hz * 0.2 * Math.max(0, 1 - Math.abs(x - W * 0.14) / (W * 0.4)) ** 1.2 - (fbm(x * 0.045, 3, 7, 3) - 0.5) * 20;
+    const shore = x => hz * 0.69 + Math.sin(x * 0.03) * 1.5 + (fbm(x * 0.02, 5, 9, 2) - 0.5) * 6;
+    const vista = !V ? null : (x, y, c) => {
+      const top = ridge(x), ly = shore(x);
+      if (y < top) { const cl = fbm(x * 0.022, y * 0.06, 21, 3) + (1 - y / hz) * 0.12; return cl > 0.66 ? tone(V.cloud, (cl - 0.66) * 4 + 0.2, x, y, 0.5) : c; } // sky, with a few high clouds
+      if (y < ly - 3) { // the mountain: snow above, blue rock below, paler toward its foot
+        const lit = ridge(x + 2) - ridge(x - 2) > 0 ? 1 : 0, f = vnoise(x * 0.08 + y * 0.05, y * 0.1, 12) - 0.5, d = y - top;
+        if (d < hz * 0.16 + f * 26 || vnoise(x * 0.12, y * 0.2, 10) > 0.7) return tone(V.snow, 0.4 + lit * 0.38 + f * 0.5, x, y, 0.4);
+        return tone(V.rock, 0.3 + lit * 0.3 + f * 0.4 + (y - top) / (ly - top) * 0.34, x, y, 0.4);
+      }
+      if (y < ly) return (hash2(x >> 1, 3, 5) > 0.45 || y > ly - 2) ? V.pine[1] : tone(V.rock, 0.9, x, y, 0.3); // pines along the far shore
+      const u = (y - ly) / Math.max(1, hz - ly); // the lake: pale and bright far off, deep close to
+      let v = 0.86 - u * 0.62 + (vnoise(x * 0.03, y * 0.5, 31) - 0.5) * 0.16;
+      if (Math.abs(x - W * 0.6) < W * 0.13 * (1 - u * 0.5) && vnoise(x * 0.2, y * 0.9, 33) > 0.42) v += 0.12; // the peak, lying on the water
+      if (hash2(x, y, 35) > 0.988 - u * 0.006) v = 1;
+      return tone(V.lake, v, x, y, 0.4);
+    };
     const cv = this.sky = makeCanvas(W, H), ctx = cv.getContext('2d'), im = ctx.createImageData(W, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const g = 1 - Math.hypot((x / W - 0.5) * 1.3, (y - this.horizon * 0.72) / H * 1.5);
-      const c = tone(skyR, clamp(g * 0.9 + 0.08), x, y, 0.5), i = (x + y * W) * 4;
+      let c = tone(skyR, clamp(g * 0.9 + 0.08), x, y, 0.5); if (vista) c = vista(x, y, c);
+      const i = (x + y * W) * 4;
       im.data[i] = c >> 16; im.data[i + 1] = (c >> 8) & 255; im.data[i + 2] = c & 255; im.data[i + 3] = 255;
     }
     ctx.putImageData(im, 0, 0);
     if (!this.layers) {
       const LW = this.LW = 800, LH = this.LH = 400;
-      const defs = [[0.8, 0.1, 14, 80, 4, 30], [0.6, 0.25, 20, 100, 6, 22], [0.38, 0.45, 27, 120, 9, 15], [0.16, 0.72, 34, 140, 12, 10]];
+      const defs = S.vista ? [[0.5, 0.22, 16, 70, 4, 5], [0.3, 0.45, 22, 96, 7, 5], [0.12, 0.72, 30, 124, 11, 4]] // open, so the lake shows between the trunks
+        : [[0.8, 0.1, 14, 80, 4, 30], [0.6, 0.25, 20, 100, 6, 22], [0.38, 0.45, 27, 120, 9, 15], [0.16, 0.72, 34, 140, 12, 10]];
       this.layers = defs.map(([f, par, cr, th, tw, n]) => {
         const Pf = buildPal(S.pal, c => mix(c, fog, f)), lc = makeCanvas(LW, LH), lx = lc.getContext('2d');
         const vs = [0, 1, 2, 3].map(i => {
