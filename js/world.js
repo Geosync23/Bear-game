@@ -3,6 +3,7 @@
 import { rng, hash2, vnoise, fbm, bayer, clamp, smooth, rgb, css, mix, tone, makeCanvas, ditherLayer } from './util.js';
 import * as SP from './sprites.js';
 import { Creature, DIRS, WALKS, setBear } from './creatures.js';
+import { stepBear, stepCub, drawPosed } from './anim.js';
 
 const TAU = Math.PI * 2;
 
@@ -342,7 +343,7 @@ export class World {
       this.walkT += dt; if (this.walkT > 11) { this.walkT = 0; this.walkI = (this.walkI + 1) % 3; }
       this.bearC = this.bearCs[b.run ? 'trot' : ['snappy', 'lumber', 'amble'][this.walkI]];
       b.run = d > (b.run ? 40 : 75);
-      const gait = this.bearC.gait; let sp = (b.run ? 66 : 36) * gait.speed; if (b.wet) sp *= 0.6;
+      const gait = this.bearC.gait; let sp = (b.run ? 66 : 36) * gait.speed; if (b.wet) sp *= b.swim ? 0.5 : 0.62;
       const st = Math.min(d, sp * dt);
       b.x += dx / d * st; b.y += dy / d * st * ysc;
       let da = Math.atan2(dy, dx) - b.yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -363,36 +364,15 @@ export class World {
         if (this.inside(b.x, oy) >= -5) b.y = oy; else if (this.inside(ox, b.y) >= -5) b.x = ox; else { b.x = ox; b.y = oy; }
         if (Math.hypot(b.x - ox, b.y - oy) < sp * dt * 0.2) { b.stuck = (b.stuck || 0) + dt; if (b.stuck > 0.4) { b.go = false; b.stuck = 0; } } else b.stuck = 0;
       }
-      if (b.wet && R() < dt * 5) this.ripples.push({ x: b.x + (R() - 0.5) * 10, y: b.y + 1, t: 0 });
-    } else { b.go = false; b.moving = false; b.idle += dt; b.ph = (b.ph + dt * 0.3 * this.bearC.gait.idleRate) % 1; if (b.wet && R() < dt * 0.8) this.ripples.push({ x: b.x, y: b.y + 1, t: 0 }); }
+    } else { b.go = false; b.moving = false; b.idle += dt; b.ph = (b.ph + dt * 0.3 * this.bearC.gait.idleRate) % 1; }
     b.blink -= dt; if (b.blink < -0.14) b.blink = 2 + R() * 4;
+    stepBear(this, dt); // pose, water, idle habits (anim.js)
     const k = 1 - Math.exp(-dt * 4);
     this.cam.x += (this.camTX() - this.cam.x) * k; this.cam.y += (this.camTY() - this.cam.y) * k;
 
     for (const c of this.critters) this.updateCritter(c, dt);
-    // cubs trail behind their mother, play when she rests, and tuck in when she stays put
-    const hx = Math.cos(b.yaw), hy = Math.sin(b.yaw);
-    this.cubs.forEach((c, i) => {
-      c.t -= dt; c.heart -= dt;
-      let tx, ty;
-      if (c.lead) { tx = c.lead.x; ty = c.lead.y; }
-      else if (b.moving || b.idle < 1.5 || c.called > 0) { c.called = (c.called || 0) - dt;
-        // cubs do not march: they trail, overtake, and veer off to look at things, then gallop back
-        if (c.t <= 0 || c.fa === undefined) { c.t = 1.2 + R() * 2.6; const ahead = b.moving && R() < (i ? 0.22 : 0.42); c.fa = ahead ? 10 + R() * 30 : -(13 + i * 6 + R() * 22); c.fs = (R() - 0.5) * (ahead ? 80 : 56); }
-        if (c.called > 0 || !b.moving) { c.fa = -(15 + i * 9); c.fs = c.side * 8; }
-        tx = b.x + hx * c.fa - hy * c.fs; ty = b.y + (hy * c.fa + hx * c.fs) * ysc; c.px = c.py = 0;
-        if (this.inside(tx, ty) < 6 || this.kindAt(tx, ty) === 2) { tx = b.x - hx * 16; ty = b.y - hy * 16 * ysc; }
-      }
-      else if (b.idle > 7) { tx = b.x + c.side * 9 - 3; ty = b.y + 3 + i; }
-      else { if (c.t <= 0) { c.t = 1.5 + R() * 3; const a = R() * TAU, l = R() * 30; c.px = Math.cos(a) * l; c.py = Math.sin(a) * l * ysc; } tx = b.x + c.px; ty = b.y + c.py; }
-      const ex = tx - c.x, ey = (ty - c.y) / ysc, ed = Math.hypot(ex, ey);
-      if (ed > (c.state === 'walk' ? 2.5 : 7)) {
-        const sp = Math.min(84, 22 + ed * 2.4), st = Math.min(ed, sp * dt);
-        c.x += ex / ed * st; c.y += ey / ed * st * ysc; c.state = 'walk';
-        let da = Math.atan2(ey, ex) - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -dt * 11, dt * 11);
-        c.ph = (c.ph + dt * sp / 13) % 1;
-      } else { c.state = 'idle'; c.ph = (c.ph + dt * 0.45) % 1; if (b.idle > 7 && c.heart < 0) { c.heart = 9; this.emotes.push({ c, t: 0 }); } }
-    });
+    // the cubs: following, hesitating at water, playing, piling in (anim.js)
+    for (let i = 0; i < this.cubs.length; i++) stepCub(this, this.cubs[i], i, dt);
     for (const bd of this.birds) {
       if (bd.fly) {
         bd.x += bd.vx * dt; bd.y += bd.vy * dt; bd.z += 46 * dt; bd.ph += dt * 14;
@@ -404,13 +384,14 @@ export class World {
     }
     for (const f of this.flies) {
       f.ph += dt;
+      if (f.hold) { const k = Math.min(1, dt * 5); f.x += (f.hold.x - f.x) * k; f.y += (f.hold.y - f.y) * k; f.z += (f.hold.z - f.z) * k; f.hx = f.x; f.hy = f.y; continue; } // settled on a nose
       f.x = f.hx + Math.sin(f.ph * 0.7) * 26 + Math.sin(f.ph * 2.3) * 6;
       f.y = f.hy + Math.cos(f.ph * 0.5) * 12 + Math.sin(f.ph * 1.9) * 3;
       f.z = 9 + Math.sin(f.ph * 1.3) * 5 + Math.sin(f.ph * 4.1) * 2;
     }
     for (const r of this.ripples) r.t += dt;
     if (this.ripples.length && this.ripples[0].t > 1.4) this.ripples.shift();
-    if (this.glints.length && R() < dt * 0.6) { const g = this.glints[(R() * this.glints.length) | 0]; this.ripples.push({ x: g[0], y: g[1], t: 0 }); }
+    if (this.glints.length && R() < dt * 0.6) { const g = this.glints[(R() * this.glints.length) | 0]; this.ripples.push({ x: g[0], y: g[1], t: 0, g: 1 }); }
     for (const e of this.ext) if (e.update) e.update(dt);
     for (const e of this.emotes) e.t += dt;
     if (this.emotes.length && this.emotes[0].t > 1.8) this.emotes.shift();
@@ -642,25 +623,21 @@ export class World {
   }
   dirOf(yaw) { return ((Math.round(yaw / TAU * DIRS) % DIRS) + DIRS) % DIRS; }
 
-  drawBear(ctx, sx, sy, dotted) {
-    const b = this.bear, C = this.bearC;
-    let spr = C.sprite(this.dirOf(b.yaw), b.moving ? 'walk' : b.pose || 'idle', (b.ph * C.frames) | 0, b.blink < 0);
-    if (dotted) {
-      let m = this.dots.get(spr);
-      if (!m) {
-        m = makeCanvas(spr.width, spr.height); const x = m.getContext('2d');
-        x.drawImage(spr, 0, 0); x.globalCompositeOperation = 'destination-out';
-        for (let j = 0; j < m.height; j++) for (let i = (j & 1); i < m.width; i += 2) x.fillRect(i, j, 1, 1);
-        this.dots.set(spr, m);
-      }
-      spr = m;
+  dotsOf(spr) { // a see-through, dotted copy of a sprite, for a bear behind a tree
+    let m = this.dots.get(spr);
+    if (!m) {
+      m = makeCanvas(spr.width, spr.height); const x = m.getContext('2d');
+      x.drawImage(spr, 0, 0); x.globalCompositeOperation = 'destination-out';
+      for (let j = 0; j < m.height; j++) for (let i = (j & 1); i < m.width; i += 2) x.fillRect(i, j, 1, 1);
+      this.dots.set(spr, m);
     }
-    if (b.wet) ctx.drawImage(spr, 0, 0, C.w, C.ay - 3, sx - C.ax, sy - C.ay + 3, C.w, C.ay - 3);
-    else { if (!dotted) this.shadow(ctx, Math.round(sx), Math.round(sy), 12); ctx.drawImage(spr, sx - C.ax, sy - C.ay); }
+    return m;
   }
+  drawBear(ctx, sx, sy, dotted) { drawPosed(this, ctx, this.bear, this.bearCs.snappy, this.bearC, sx, sy, 12, dotted); }
   drawCritter(ctx, c, sx, sy) {
     const C = this.kinds[c.kind];
-    const pose = c.cub && c.pose && c.state !== 'walk' ? c.pose : c.state === 'flee' ? 'walk' : c.state === 'graze' && c.kind !== 'deer' ? 'idle' : c.state;
+    if (c.cub) return drawPosed(this, ctx, c, C, C, sx, sy, CR[c.kind].shadow, false);
+    const pose = c.state === 'flee' ? 'walk' : c.state === 'graze' && c.kind !== 'deer' ? 'idle' : c.state;
     this.shadow(ctx, Math.round(sx), Math.round(sy), CR[c.kind].shadow);
     ctx.drawImage(C.sprite(this.dirOf(c.yaw), pose, (c.ph * C.frames) | 0, c.asleep), sx - C.ax, sy - C.ay);
   }

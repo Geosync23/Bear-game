@@ -3,6 +3,7 @@
 // comes in ten art styles: each changes proportions, how the ray-cast result is
 // turned into pixels (outline, tones, texture, pixel size) and how it moves.
 import { Buf, ramp, rgb, tint, clamp, bayer, hash2 } from './util.js';
+import { bearParts, mixParts, poseFrames } from './rig.js';
 
 const TAU = Math.PI * 2;
 
@@ -19,6 +20,7 @@ const GAIT = { frames: 8, swing: 1, lift: 1, bob: 1, head: 1, roll: 0, hop: 0, b
 const INK = ['#140d0b', '#1c1210', '#2c1e1a'];
 
 function stdBear(D, pose, ph, blink) {
+  if (D.body === 'level') return bearParts(D, pose, ph, blink); // the game's bears: every pose lives in rig.js
   const G = D.gait, p = [], B = (...v) => p.push(v), walk = pose === 'walk', a = ph * TAU;
   const k = D.bulk, L = D.len, hs = D.head, sl = D.snout, es = D.ear, lg = D.leg, ey = D.eye || 1, up = (lg - 1) * 5;
   const hop = walk && G.hop ? Math.abs(Math.sin(a)) * G.hop : 0;
@@ -124,7 +126,7 @@ export const BEARS = [
   { id: 'outline', name: 'Storybook Outline', blurb: 'Bold dark outline, three flat tones. Snappy four-frame walk.', ref: 'your side-view bear',
     bulk: 1.04, len: 1, head: 1, snout: 1, ear: 1.1, leg: 1, out: '#1a0e08',
     look: { outline: 'full', dither: 0 }, gait: { frames: 4, swing: 1.15, bob: 1.1, step: true },
-    ramps: { fur: ['#6a3a1c', '#96552a', '#b87038'], furD: ['#4a260f', '#6a3a1c', '#96552a'], snout: ['#b87038', '#dca060'], dark: ['#1a0e08'] } },
+    ramps: { fur: ['#6a3a1c', '#96552a', '#b87038'], furD: ['#4a260f', '#6a3a1c', '#96552a'], snout: ['#b87038', '#dca060'], dark: ['#1a0e08'], tongue: ['#c04a62', '#e8788c'] } },
   { id: 'mini', name: 'Mini Flat', blurb: 'Tiny, flat colour blocks, no shading. Two-frame patter.', ref: 'your tiny flat bear',
     bulk: 1.05, len: 0.95, head: 1.05, snout: 1.05, ear: 1, leg: 1.05, out: '#3a2420', saddle: true, darkLegs: true,
     look: { outline: 'none', flat: true, scale: 0.62, crease: false, dither: 0 }, gait: { frames: 2, stride: 11, bob: 1.6, swing: 1.2, step: true, idleRate: 0.6 },
@@ -191,6 +193,7 @@ const MODELS = {
     get gait() { return BEAR.gait; },
     get design() { return BEAR; },
     build(pose, ph, blink, D = BEAR) { return (D.build || stdBear)(D, pose, ph, blink); },
+    mix(from, to, t, blink, D = BEAR) { return mixParts(D, from, to, t, blink); },
   },
   deer: {
     box: [46, 50, 23, 42], out: '#2a1a12', frames: 8,
@@ -282,7 +285,7 @@ const cubD = (fur, furD) => Object.assign({}, BASE, { id: 'cub', body: 'level', 
   look: Object.assign({}, BASE.look, { scale: 0.64 }), ramps: Object.assign({}, BASE.ramps, { fur, furD }),
   gait: Object.assign({}, GAIT, { frames: 6, hop: 2.2, bob: 0, swing: 1.2, lift: 1.3, stride: 13, step: true, breathe: 1.5 }) });
 [cubD(BASE.ramps.fur, BASE.ramps.furD), cubD(['#7e4c28', '#aa6c36', '#cf8e4c'], ['#5c3619', '#7e4c28', '#aa6c36'])].forEach((D, i) => {
-  MODELS['cub' + i] = { box: MODELS.bear.box, frames: D.gait.frames, out: D.out, ramps: D.ramps, look: D.look, gait: D.gait, design: D, build: (pose, ph, blink, d = D) => stdBear(d, pose, ph, blink) };
+  MODELS['cub' + i] = { box: MODELS.bear.box, frames: D.gait.frames, out: D.out, ramps: D.ramps, look: D.look, gait: D.gait, design: D, build: (pose, ph, blink, d = D) => stdBear(d, pose, ph, blink), mix: (from, to, t, blink, d = D) => mixParts(d, from, to, t, blink) };
 });
 
 // ----- small meadow life (life.js): ducks, squirrels, frogs, songbirds, a hedgehog
@@ -430,8 +433,25 @@ export class Creature {
     if (!s) { s = this.render(dir / DIRS * TAU, pose, frame / this.frames, blink, frame); this.cache.set(key, s); }
     return s;
   }
-  render(yaw, pose, ph, blink, frame = 0) {
-    const parts = this.m.build(pose, ph, blink, this.D), S = this.S, K = this.look;
+  // a named pose from the rig at phase u (0..1), quantised to that pose's own frame count
+  pose(dir, name, u, blink = false) {
+    const n = poseFrames(name) || this.frames;
+    let f = Math.floor(u * n); if (f >= n) f = n - 1; else if (f < 0) f = 0;
+    const key = dir + '|' + name + '|' + f + (blink ? 'b' : '');
+    let s = this.cache.get(key);
+    if (!s) { s = this.render(dir / DIRS * TAU, name, f / n, blink, f); this.cache.set(key, s); }
+    return s;
+  }
+  // one of three in-between frames from one pose to another (step 1..3)
+  mix(dir, from, to, step, blink = false) {
+    if (!this.m.mix) return this.pose(dir, to, 0, blink);
+    const mc = this.mixes || (this.mixes = new Map()), key = dir + from + '>' + to + step + (blink ? 'b' : '');
+    let s = mc.get(key);
+    if (!s) { if (mc.size > 260) mc.clear(); s = this.render(dir / DIRS * TAU, to, 0, blink, 0, this.m.mix(from, to, step / 4, blink, this.D)); mc.set(key, s); }
+    return s;
+  }
+  render(yaw, pose, ph, blink, frame = 0, pre = null) {
+    const parts = pre || this.m.build(pose, ph, blink, this.D), S = this.S, K = this.look;
     const q = K.px || 1, sc = (K.scale || 1) / q, w = Math.ceil(this.w / q), h = Math.ceil(this.h / q), ax = this.ax / q, ay = this.ay / q;
     const c = Math.cos(yaw), s = Math.sin(yaw), sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
     const Dx = cp * s, Dy = cp * c, Dz = sp; // toward the camera, in model space

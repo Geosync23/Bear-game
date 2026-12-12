@@ -64,9 +64,9 @@ export const DEN_MEADOW = Object.assign(base('meadow'), {
   const W = DEN_MEADOW.world, S = DEN_MEADOW.spots;
   W.props[0].y = 1118; S.den = [520, 1118]; S.wake = W.start = [552, 1164];
   W.shape[0] = [545, 1125, 200, 105]; W.clear[0] = [545, 1130, 78];
-  W.streams[0].unshift([640, 1215], [700, 1300]); W.streams[0].reverse(); // on down the mountain, into the trees
+  W.streams[0].unshift([700, 1300], [640, 1215]); W.streams[0].reverse(); // on down the mountain, into the trees
   W.paths[0][0] = [556, 1150];
   S.camps.find(c => c.id === 'den').y = 1158;
   // open sky where the duck waits and counts, and where the first songbird sits by the den
-  W.clear.push([1125, 540, 74], [1150, 610, 60], [592, 1150, 40]);
+  W.clear.push([1125, 540, 74], [1150, 610, 60], [592, 1150, 40], [1575, 470, 64]);
 }

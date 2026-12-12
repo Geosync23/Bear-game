@@ -21,7 +21,7 @@ const BH = { squirrel: 20, frog: 9, bird: 11, duck: 21, duckling: 10, hedgehog: 
 // ----- what they say. Short, dry, kind. Nobody explains anything.
 const SOLO = {
   bird: ['Bears. Late ones.', 'Oh. A big one.', 'Mind the nest!', 'Still down here?', 'Look at their feet.', 'Spring is half gone, you know.', 'Everyone else went up.'],
-  squirrel: ['Mine. All of this. Mine.', 'Two cubs.', 'Do not dig there.', 'Not scared. Busy.', 'Big. Very big.', 'I buried that.'],
+  squirrel: ['Mine. All of this. Mine.', 'Do not dig there.', 'Not scared. Busy.', 'Big. Very big.', 'I buried that.'],
   rabbit: ['So loud.', 'They squeak.', 'Is it looking at me?', 'Stay still. Stay still.', 'The small one sneezed.'],
   frog: ['Splashers.', 'Too many feet.', 'It was quiet.', 'Wet enough for you?'],
   hedgehog: ['No.', 'I am a rock.', 'Hm.'],
@@ -30,7 +30,6 @@ const SOLO = {
 // [kindA, kindB, [who, line] ...]; `after` = seconds into the day before it may play
 const CONVOS = [
   ['bird', 'squirrel', [0, 'Bears.'], [1, 'Late ones.'], [0, 'Very.']],
-  ['bird', 'bird', [0, 'I counted th—'], [1, 'Two.'], [0, 'Two. Yes. Two.'], { after: 75 }],
   ['squirrel', 'bird', [0, 'The small one is watching me.'], [1, 'He watches everything.']],
   ['rabbit', 'rabbit', [0, 'The loud one fell over.'], [1, 'Again?'], [0, 'Again.']],
   ['frog', 'frog', [0, 'Bear.'], [1, 'Bear.'], [0, '…Bear.']],
@@ -64,7 +63,7 @@ class Life {
     for (const id in w.props) { const p = w.props[id]; if (p.type === 'log' || p.type === 'rock') perch.push([p.x, p.y + 5]); }
 
     const add = (kind, x, y, o) => { const e = Object.assign({ k: 3, kind, x, y, yaw: R() * TAU, ph: R(), t: R() * 3, z: 0, state: 'idle', voice: kind.slice(0, 4) === 'bird' ? 'bird' : kind, far: 0, draw: drawEnt }, o); e.bh = BH[e.voice]; this.ents.push(e); return e; };
-    for (let i = 0; i < 13; i++) { const p = this.land(); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
+    for (let i = 0; i < 9; i++) { const p = this.land(); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
     for (let i = 0; i < 3; i++) { const p = this.land(); if (p) add('hedgehog', p[0], p[1], { state: 'walk', sh: 5, roam: true }); }
     for (let i = 0; i < 20; i++) {
       const q = perch.length ? perch[(R() * perch.length) | 0] : null, p = q && i % 3 ? this.land(q[0], q[1], 26) : this.land();
@@ -88,21 +87,22 @@ class Life {
     for (let i = 0; i < trail.length - 1; i++) { const l = Math.hypot(trail[i + 1][0] - trail[i][0], (trail[i + 1][1] - trail[i][1]) / w.ysc); seg.push([tlen, l]); tlen += l; }
     const along = s => { s = clamp(s, 0, tlen - 0.01); for (let i = 0; i < seg.length; i++) if (s < seg[i][0] + seg[i][1]) { const u = (s - seg[i][0]) / seg[i][1]; return [trail[i][0] + (trail[i + 1][0] - trail[i][0]) * u, trail[i][1] + (trail[i + 1][1] - trail[i][1]) * u]; } return trail[trail.length - 1]; };
     if (tlen > 0) {
-      for (let i = 0; i < 7; i++) { const q = along((i + 0.3 + R() * 0.5) / 7 * tlen), p = this.land(q[0], q[1], 46); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
+      for (let i = 0; i < 5; i++) { const q = along((i + 0.3 + R() * 0.5) / 5 * tlen), p = this.land(q[0], q[1], 46); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
       if (w.kinds.rabbit) for (let i = 0; i < 7; i++) { const q = along((i + 0.2 + R() * 0.6) / 7 * tlen), p = this.land(q[0], q[1], 52); if (p) w.critters.push({ k: 2, kind: 'rabbit', x: p[0], y: p[1], tx: p[0], ty: p[1], yaw: R() * TAU, state: 'idle', t: R() * 4, ph: R(), heart: 0 }); }
     }
 
     // ----- the story, in other animals' mouths, staged up the trail from the den to the far end.
     // Each waits where a walker will pass, says its piece once, then goes back to being an animal.
-    const stage = this.stage = []; this.live = 0; this.seenNotes = new Set(); this.fell = 0; this.fellT = 0;
+    const stage = this.stage = []; this.hinted = {}; this.hintT = 3; this.live = 0; this.seenNotes = new Set(); this.fell = 0; this.fellT = 0;
     const beat = (e, r, lines, after, delay) => { if (e) stage.push({ e, r, lines, after, delay: delay || 0, done: false, rel: 0 }); };
-    if (sp.wake) { // a songbird by the den, the first voice of the game
-      const p = this.land(sp.wake[0] + 40, sp.wake[1] - 44, 10) || this.land(sp.wake[0], sp.wake[1] - 40, 40);
-      if (p) beat(add('bird_r', p[0], p[1], { state: 'staged', sh: 2 }), 190, ["Oh! Someone's still here.", 'The snow sat on that den a long time.'], 'ground', 1.8);
+    this.along = along; this.tlen = tlen; this.trail = trail;
+    if (sp.wake && tlen > 300) { // a songbird comes down by the den the moment the family is out: the first voice of the game
+      const p = this.land(sp.wake[0] + 70, sp.wake[1] - 150, 30) || [sp.wake[0] + 60, sp.wake[1] - 120];
+      this.guide = { e: add('bird_y', p[0], p[1], { state: 'staged', sh: 2 }), state: 'wait', t: 0, s: 0, s0: 0, nag: 0, at: [sp.wake[0] + 30, sp.wake[1] - 30] };
     }
     if (tlen > 300) { // a rabbit beside the trail, a little way up
       const q = along(250), p = this.land(q[0] - 22, q[1] - 4, 9) || this.land(q[0], q[1], 30);
-      if (p) beat(add('rabbit', p[0], p[1], { state: 'staged', sh: 4, voice: 'rabbit' }), 96, ["Everyone's gone up. Weeks ago.", 'Up the stream. To the lake.'], 'critter');
+      if (p) beat(add('rabbit', p[0], p[1], { state: 'staged', sh: 4, voice: 'rabbit' }), 96, ["Still down here? Best hurry.", "The lake won't wait."], 'critter');
     }
     { // a frog on the pond bank nearest the trail
       const pond = (w.S.world.ponds || [])[0]; let f = null, fd = 1e9;
@@ -110,7 +110,7 @@ class Life {
       if (f) { f.staged = true; beat(f, 92, ['Follow the water up.', "That's all there is to it."], 'sit'); }
     }
     if (tlen > 600) { // a squirrel where the stream comes in under the trees
-      const q = along(tlen - 60), p = this.land(q[0], q[1], 22);
+      const q = along(tlen - 95), p = this.land(q[0] - 16, q[1] + 6, 10) || this.land(q[0], q[1], 26);
       if (p) beat(add('squirrel', p[0], p[1], { state: 'staged', sh: 4 }), 124, ["That's the way.", 'Tomorrow, though. Little legs.'], 'forage');
     }
 
@@ -229,11 +229,42 @@ class Life {
     this.quiet = Math.max(this.quiet, at + 4);
     return true;
   }
+  // the songbird by the den: says what the day is about, then shows the way a few hops at a time
+  guiding(dt) {
+    const g = this.guide; if (!g || g.state === 'done') return;
+    const w = this.w, b = w.bear, e = g.e, G = this.G;
+    const prog = () => { let best = 0, bd = 1e9; for (let s = 0; s <= this.tlen; s += 12) { const q = this.along(s), d = Math.hypot(q[0] - b.x, (q[1] - b.y) / w.ysc); if (d < bd) { bd = d; best = s; } } return [best, bd]; };
+    const flyTo = (x, y) => { const dd = Math.hypot(x - e.x, (y - e.y) / w.ysc); e.state = 'fly'; e.u = 0; e.fx = e.x; e.fy = e.y; e.gx = x; e.gy = y; e.T = 0.35 + dd / 150; e.zh = 10 + dd * 0.12; e.tx = undefined; e.yaw = Math.atan2((y - e.y) / w.ysc, x - e.x); G.sfx('chirp', { x: e.x, y: e.y, vol: 0.5 }); };
+    if (e.state === 'ground') e.state = 'staged'; // landed: she waits, and is not scared off
+    if (e.state === 'staged') this.face(e, b.x, b.y, dt);
+    g.t += dt;
+    if (g.state === 'wait') { if (this.live > 0.7) { flyTo(g.at[0], g.at[1]); g.state = 'come'; g.t = 0; } }
+    else if (g.state === 'come') {
+      if (e.state !== 'staged') return;
+      let at = this.say(e, "Oh! Someone's still here.", { delay: 0.2, dur: 2.2 });
+      at = this.say(e, 'Hard winter. Your den opened late.', { delay: at + 0.25, dur: 2.9 });
+      at = this.say(e, "Everyone's gone up to the lake.", { delay: at + 0.25, dur: 2.7 });
+      at = this.say(e, 'Follow the stream up. Come on!', { delay: at + 0.25, dur: 2.7 });
+      g.state = 'talk'; g.t = 0; g.end = at; this.quiet = Math.max(this.quiet, at + 8); g.s0 = prog()[0];
+    } else if (g.state === 'talk') {
+      // she starts to lead as she finishes, or at once if the family is already on its way
+      if (g.t > g.end - 1.2 || prog()[0] > g.s0 + 34) { g.state = 'lead'; g.s = g.s0; g.t = 9; }
+    } else if (g.state === 'lead') {
+      if (e.state !== 'staged') return;
+      const [ps, pd] = prog();
+      if (ps > g.s0 + 270 && pd < 90) { this.say(e, "That's it. Keep to the water."); g.state = 'done'; this.stageOut = w.t + 4; return; }
+      // hop on ahead whenever she has nearly caught up (or straight away, the first time)
+      if (g.t > 8.5 || ps > g.s - 34 && pd < 70) { g.s = Math.max(g.s, ps) + 62; const q = this.along(g.s); flyTo(q[0] + 9, q[1] - 2); g.t = 0; g.nag += 0; }
+      else if (g.t > 7 && g.nag < 2 && ps < g.s - 50) { g.nag++; g.t = 0; this.say(e, g.nag === 1 ? 'This way!' : 'Up the stream. Come on.'); }
+      if (this.live > 150) { g.state = 'done'; this.stageOut = w.t + 1; }
+    }
+  }
   onScreen(e) { const w = this.w; return e.x > w.cam.x + 12 && e.x < w.cam.x + w.W - 12 && e.y > w.cam.y + 30 && e.y < w.cam.y + w.H - 8; }
   // the staged voices of day one, and the small remarks that follow things the family does
   story(dt) {
     const w = this.w, G = this.G, b = w.bear, D = this.duck;
     this.live += dt;
+    if (this.stageOut && w.t > this.stageOut) { this.stageOut = 0; if (this.guide.e.state === 'staged') { this.guide.e.state = 'ground'; this.guide.e.t = 1; this.guide.e.roam = true; } }
     for (const s of this.stage) {
       const e = s.e;
       if (s.done) {
@@ -244,12 +275,26 @@ class Life {
         }
         continue;
       }
-      if (e.state === 'staged' && e.kind !== 'bird_r') this.face(e, b.x, b.y, dt);
+      if (e.state === 'staged') this.face(e, b.x, b.y, dt);
       if (e.kind === 'squirrel' && e.state === 'staged') e.pose = 'alert';
       if (this.live < s.delay || e.hidden || this.dist(e, b) > s.r || !this.onScreen(e)) continue;
       if (D && (D.state === 'cross' || D.state === 'count')) continue;
       let at = 0; for (let i = 0; i < s.lines.length; i++) at = this.say(e, s.lines[i], { delay: at + (i ? 0.35 : 0) });
       s.done = true; s.rel = w.t + at + 1.2; this.quiet = Math.max(this.quiet, at + 6);
+    }
+    this.guiding(dt);
+    // things an animal can say better than a tooltip: once each, when the family first comes near
+    this.hintT -= dt;
+    if (this.hintT <= 0 && !(D && (D.state === 'cross' || D.state === 'count')) && !(this.guide && this.guide.state === 'talk')) {
+      this.hintT = 1.5;
+      const f = G.food || {}, noted = id => G.notes.some(n => n.id === id), sp = G.spots || {}, near = (list, ok) => { for (const o of list || []) if (ok(o) && this.dist(o, b) < 74) return o; return null; };
+      const H = this.hinted, tryIt = (id, o, lines) => { if (!H[id] && o && this.gossip(o, lines, { delay: 0.5, r: 150 })) H[id] = w.t; };
+      if (!noted('logs')) tryIt('log', near(f.logs, L => !L.flipped), ["There's grubs under that.", "If you're strong."]);
+      if (!noted('berries')) tryIt('berry', near(f.berries, B => B.bites < 4), ['Ripe, those. Go on.']);
+      if (!noted('fish') && sp.riffle) tryIt('fish', near([{ x: sp.riffle[0], y: sp.riffle[1] }], () => true), ['Fish come up through there.', 'Stand in the shallows. Be quick.']);
+      if (!noted('rub') && f.rubTree) tryIt('rub', near([f.rubTree], () => true), ['Good scratching tree, that.']);
+      const sc = f.scent; if (!noted('dig') && sc && sc.a > 0.5 && sc.d < 130) tryIt('dig', { x: sc.x, y: sc.y }, ["Something's buried there.", 'Follow your nose.']);
+      if (G.day && G.day.phase === 'day' && G.day.t > 0.67) tryIt('sleep', b, ["Light's going.", 'Find somewhere soft.']);
     }
     // remarks
     for (const n of G.notes) {
@@ -277,7 +322,9 @@ class Life {
       if (!e.mv && e.state !== 'duck') e.ph = (e.ph + dt * (e.kind === 'frog' ? 0.22 : e.kind === 'squirrel' ? 0.5 : 0.55)) % 1;
       // far from the family and doing nothing: slip round to somewhere the player will soon be
       if (e.roam) {
-        if (this.dist(e, b) > Math.max(w.W, w.H / w.ysc) * 0.62 + 190 && (e.state === 'forage' || e.state === 'ground' || e.state === 'walk')) { e.far += dt; if (e.far > 5 + (e.x % 7)) { const p = this.ring(); if (p) { e.x = p[0]; e.y = p[1]; e.tx = undefined; } e.far = 0; } }
+        if (this.dist(e, b) > Math.max(w.W, w.H / w.ysc) * 0.62 + 190 && (e.state === 'forage' || e.state === 'ground' || e.state === 'walk')) { e.far += dt; if (e.far > 5 + (e.x % 7)) { // only if the family's surroundings are short of its kind
+            let n = 0; for (const o of this.ents) if (o.kind === e.kind && !o.hidden && this.dist(o, b) < 230) n++;
+            const p = n < (e.voice === 'bird' ? 5 : 3) ? this.ring() : null; if (p) { e.x = p[0]; e.y = p[1]; e.tx = undefined; } e.far = 0; } }
         else e.far = 0;
       }
     }
@@ -410,11 +457,12 @@ class Life {
       if (D.said === 1 || !D.said && D.t > 9) {
         D.said = 2;
         let at = this.say(m, 'Nine, ten, eleven. Good.', { delay: 0.3 });
-        at = this.say(m, 'Only just out?', { delay: at + 0.5 });
+        at = this.say(m, 'There were twelve eggs.', { delay: at + 0.9, dur: 2.6 }); // her own loss; nobody remarks on it
+        at = this.say(m, 'Only just out?', { delay: at + 1.1 });
         at = this.say(m, 'Everyone went up weeks ago, dear. Weeks.', { delay: at + 0.2, dur: 4.2 });
         D.end = D.t + at + 0.4; D.cubT = at + 5; G.note('duck', 'The duck and her eleven'); G.hush(at + 10);
       }
-      if (D.said === 2) { if (D.t > D.end - 6.2) this.face(m, b.x, b.y, dt * 2); if (D.t > D.end) { D.state = 'go'; D.leg = 1; D.t = 0; } }
+      if (D.said === 2) { if (D.t > D.end - 6.6) this.face(m, b.x, b.y, dt * 2); if (D.t > D.end) { D.state = 'go'; D.leg = 1; D.t = 0; } }
     } else if (D.state === 'go') {
       const p = D.leg < D.route.length ? D.route[D.leg] : D.pond;
       if (!p) { // somewhere out on the nearest water
