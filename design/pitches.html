@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bear: story and scenario pitches</title>
+<meta name="claude:search" content="Story and scenario pitches for Bear, a pixel art game about a mother bear walking two cubs up a mountain stream to an alpine lake and back down another way. It offers four ideas for the heart of the story, the reason for the different route home, the list of areas, cub names, and about fifty stumbled-into scenarios to tick, then copies the choices out as text for the design document.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: one reading column; pitches as a 2-up grid; sticky answer bar at the foot */
+    --night: #0c1712; --moss: #14251b; --fern: #26402c; --lichen: #9cc08a; --birch: #e8f0d0; --sun: #f3ea78; --berry: #ff8a6a;
+    --display: 'Pixelify Sans', ui-monospace, Menlo, monospace; --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--night); color: var(--birch); font: 400 16px/1.55 var(--body); }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 150px; }
+  h1 { font: 700 40px/1.05 var(--display); color: var(--sun); margin: 0 0 8px; text-wrap: balance; letter-spacing: 1px; }
+  h2 { font: 700 24px/1.2 var(--display); color: var(--sun); margin: 44px 0 6px; text-wrap: balance; }
+  h3 { font: 700 17px/1.3 var(--body); margin: 0 0 4px; }
+  p { margin: 0 0 12px; max-width: 66ch; }
+  .lede { color: var(--lichen); font-size: 17px; }
+  .fixed { background: var(--moss); border-left: 4px solid var(--fern); padding: 14px 16px; margin: 18px 0; }
+  .fixed ul { margin: 6px 0 0; padding-left: 20px; color: var(--lichen); }
+  .fixed li { margin: 2px 0; }
+  .pitches { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 14px 0; }
+  .q { margin: 26px 0 0; padding-top: 18px; border-top: 2px solid var(--moss); }
+  .q > p { color: var(--lichen); font-size: 15px; }
+  .opts { display: grid; gap: 8px; margin-top: 10px; }
+  .opts.multi { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  label.o { display: block; position: relative; background: var(--moss); border: 2px solid var(--fern); padding: 10px 12px 10px 40px; cursor: pointer; }
+  label.o:hover { border-color: var(--lichen); }
+  label.o input { position: absolute; left: 12px; top: 13px; width: 18px; height: 18px; margin: 0; accent-color: var(--sun); }
+  label.o:has(input:checked) { border-color: var(--sun); background: #1c3424; }
+  label.o:has(input:focus-visible) { outline: 2px solid var(--sun); outline-offset: 2px; }
+  label.o b { display: block; font-weight: 700; }
+  label.o span { display: block; color: var(--lichen); font-size: 14.5px; }
+  label.o em { font-style: normal; font: 500 12px var(--display); color: var(--night); background: var(--sun); padding: 1px 6px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+  label.o .beats { margin: 6px 0 0; padding-left: 18px; color: var(--birch); font-size: 14.5px; }
+  textarea, input[type=text] { width: 100%; margin-top: 8px; background: var(--moss); color: var(--birch); border: 2px solid var(--fern); padding: 10px 12px; font: inherit; }
+  textarea:focus-visible, input[type=text]:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  textarea { min-height: 70px; resize: vertical; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #0f1e16; border-top: 2px solid var(--fern); padding: 10px 18px; }
+  #bar .in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #count { flex: 1; min-width: 150px; color: var(--lichen); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  button { font: 700 16px var(--display); background: var(--sun); color: var(--night); border: 0; padding: 10px 16px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--lichen); border: 2px solid var(--fern); }
+  button:focus-visible { outline: 2px solid var(--birch); outline-offset: 2px; }
+  #out { display: none; margin-top: 12px; }
+  #out textarea { min-height: 0; height: 22vh; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  .note { color: var(--lichen); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>What happens on the way</h1>
+  <p class="lede">First the heart of the story: why this walk matters. Then the scenarios you stumble into along the stream. Options marked <b style="color:var(--sun)">my pick</b> are what I would build. Tick freely, then copy your answers and paste them back to me. The full design document comes next.</p>
+
+  <div class="fixed">
+    <h3>Settled, from your answers</h3>
+    <ul>
+      <li>The game is called Bear. Up the mountain stream to the lake in spring and summer, then down a different stream in autumn, into the first snow. The lake is the midpoint.</li>
+      <li>Five or six areas, one day each, 15 to 30 minutes. The way down is new ground, narrower and quicker. The cubs grow.</li>
+      <li>The stream is the guide. No map, no markers, almost no interface. Things are stumbled into, not started.</li>
+      <li>The bears never speak. Other animals do, briefly.</li>
+      <li>No game over, but mistakes cost you. Tender, with real hard moments.</li>
+      <li>Every night: choose the spot, the cuddle, a line from the owl, a dream, the sky, the day in small pictures.</li>
+      <li>It ends in a new den, the three of them, then time passing until they are grown.</li>
+    </ul>
+  </div>
+
+  <div id="form"></div>
+</main>
+
+<div id="bar"><div class="in">
+  <div id="count"></div>
+  <button class="ghost" id="reset" type="button">Clear all</button>
+  <button id="copy" type="button">Copy my answers</button>
+</div>
+<div class="in" id="out"><textarea id="outText" readonly aria-label="Your answers as text"></textarea></div></div>
+
+<script>
+const Q = [
+  { h: 'The heart of the story' },
+  { id: 'heart', t: 'Why are they walking, and what makes it ache?', p: 'Everyone goes to the lake in summer: that is simply what you do. The question is what is different about this year. The bears never speak, so each of these is told through what other animals say and what the mother does.', type: 'one', big: true, o: [
+    ['empty-place', '1. The Empty Place', 'The old bear who always led the walk to the lake died in the winter. She was the mother\'s own mother. Every animal you meet asks after her: "Where is the old one? She is always first." The mother has only ever followed. This year she leads.', ['The trail is the old bear\'s rub marks on the trees, fading. You find them by scent and add your own on top', 'At the lake her fishing rock stands empty. Nobody takes it. The climax is the mother wading out to it', 'On the way down she marks trees for her cubs. In the time-lapse ending, a grown cub rubs the same tree', 'Dreams at night are the same walk, years ago, with the mother as the cub'], 1],
+    ['third-cub', '2. The Third Cub', 'There were three cubs in the den. Two walked out. Nothing is ever said; you see three hollows in the bedding, and she counts three before she counts two.', ['Animals who expected three go quiet', 'She is over-careful: the call button matters more, and the game notices when a cub is out of sight', 'At the lake she finally lets them go off on their own. The saddest option, and the quietest']],
+    ['late-year', '3. The Late Year', 'The thaw came late and they are the last ones up the mountain. The others left weeks ago. Every area shows what you missed: flattened grass, old tracks, picked-over berries.', ['Strong drive: animals coming the other way say "you had better hurry"', 'The lake at its peak is brief. You arrive for the last golden days of it', 'Less sad, more urgent. Good as a clock inside another pitch']],
+    ['small-one', '4. The Small One', 'One cub is too small. The otters say it, the fox says it, the owl says it kindly. The lake is where a cub gets fat enough to see a winter. The whole walk is for that cub.', ['You watch the small one all game: last across the river, first to tire', 'The turn: on the way down, the small one does the brave thing', 'The time-lapse ending lands hardest on this cub, grown huge']],
+  ] },
+  { id: 'heartMix', t: 'Add a second thread?', p: 'My suggestion is The Empty Place as the spine, with these two inside it.', type: 'many', o: [
+    ['clock', 'A clock: summer is short', 'The lake is only rich for a few weeks. Animals mention it. It keeps you moving without a timer.', null, 1],
+    ['runt', 'A cub arc: the careful cub is the small one', 'Gives the cubs different stakes and a payoff on the way down.', null, 1],
+    ['third', 'A trace of the third cub', 'One image in the den and one line from the owl. Never explained.'],
+    ['none', 'No, keep it to one idea'],
+  ] },
+  { id: 'down', t: 'Why do they take a different stream down?', p: 'You wanted an animal to tell them something happened on the way they came.', type: 'one', o: [
+    ['slide', 'The gorge has slid', 'Late-summer storms brought the rock down across the gorge you climbed. The fox brings the news. The other stream is longer and nobody at the lake has walked it.'],
+    ['her-way', 'The old one\'s other way', 'The elk matriarch says the old bear never went home the way she came. Her marks lead down the far stream, to the den where the mother was born. That becomes the new den.', null, 1],
+    ['both', 'Both', 'The slide closes the old way; the old bear\'s marks are what make the new way possible.'],
+    ['beaver', 'The water changed', 'The beavers dammed the lower valley and the crossing is a lake now. Lighter, a little funny.'],
+  ] },
+  { id: 'areas', t: 'The areas', p: 'One area is one day, 15 to 30 minutes, ending in a night camp. The stream runs through every one of them.', type: 'one', o: [
+    ['six', 'Six: four up, two down', 'Up: 1 The Den and the thaw. 2 The old forest. 3 The gorge and the falls. 4 The lake. Down: 5 The far stream in full autumn. 6 First snow and the old den.', ['Up is spring into high summer and takes about two thirds of the game', 'The two autumn areas are narrower and faster, with the cubs visibly bigger', 'Short side-on set pieces between areas: a log bridge, a ridge at sunset, the falls'], 1],
+    ['five', 'Five: three up, two down', 'Drop the gorge as its own area and make it a set piece. Shorter game, around 90 minutes.'],
+    ['seven', 'Seven: add a second day at the lake', 'The lake gets a day of pure play before the story turns. Longer, and the lake is the most expensive area to build.'],
+  ] },
+  { id: 'names', t: 'The cubs', p: 'One bold, one careful. The names are never shown as dialogue; other animals use them.', type: 'one', o: [
+    ['bramble-moss', 'Bramble and Moss', 'Bramble runs at everything. Moss watches first, and is the small one.', null, 1],
+    ['juniper-wren', 'Juniper and Wren'],
+    ['pip-fern', 'Pip and Fern'],
+    ['unnamed', 'No names', 'Animals call them "the loud one" and "the little one".'],
+  ] },
+  { id: 'namesOwn', t: 'Or your own names', type: 'text', ph: 'Two names, and which one is bold' },
+  { id: 'ui', t: 'Needs on screen', p: 'You ticked "no meters" but also mentioned basic needs in the corner. These are the ways I can see to do both.', type: 'one', o: [
+    ['faces', 'Three small pixel faces in the corner', 'Mother and both cubs, in the title-screen style. A face droops when hungry, shivers when cold, sleeps when tired. No bars, no numbers. They fade out when everyone is fine.', null, 1],
+    ['bodies', 'Nothing on screen at all', 'Only the bears themselves: a cub sits down, lags, whines.'],
+    ['strips', 'Colour strips', 'The palette strip from the title screen, one per bear, draining from the right.'],
+  ] },
+
+  { h: 'Scenarios: finding food' },
+  { id: 'food', t: 'Tick the ones you want', p: 'None of these are marked anywhere. You smell them, hear them or walk into them. Each one plays differently so the game is not all walking. Counting every scenario on this page there are 53, so the title screen can be telling the truth.', type: 'many', o: [
+    ['fish', 'First fish', 'Stand in the riffle. Shadows come upstream; swipe as one crosses your paws. The cubs copy you from the bank and miss, and by the lake one of them does not.', null, 1],
+    ['honey', 'The honey tree', 'Climb by alternating taps, tear the hollow open, then the bees come: run for the stream with both cubs and sit in it up to your noses.', null, 1],
+    ['logs', 'Turning logs', 'Hold to heave a rotten log over. Grubs scatter and the cubs pounce on them. Sometimes there is a salamander, and nobody eats the salamander.', null, 1],
+    ['berries', 'The berry thicket', 'Pull branches down so the cubs can reach. Birds are stripping the same bushes; the longer you dawdle on the trail, the less is left.', null, 1],
+    ['dig', 'Digging by nose', 'Hold still to scent. A faint trail of wind leads to roots or a ground squirrel store; dig where it is strongest.', null, 1],
+    ['carcass', 'The winter kill', 'An elk the snow took. The old wolf is already there. Bluff him off, wait your turn, or eat side by side, which he remembers.', null, 1],
+    ['ants', 'The anthill', 'A feast that bites back: eat until a cub starts dancing, then stop.'],
+    ['moths', 'Moths under the scree', 'High up, flip flat rocks for clusters of sleeping moths. Real bear food, and beautiful when they all lift at once.'],
+    ['spawn', 'The spawning shallows', 'At the lake, fish so thick you cannot miss. The one place in the game where there is plenty.', null, 1],
+    ['nuts', 'The squirrel\'s cache', 'Autumn only. Pine nuts buried under a tree, and a furious squirrel who follows you for the rest of the area.'],
+  ] },
+  { h: 'Scenarios: danger' },
+  { id: 'danger', t: 'Tick the ones you want', p: 'No game over. A bad outcome costs a meal, a day, a wet cold night, or a cub who will not leave your side for a while.', type: 'many', o: [
+    ['eagle', 'The shadow', 'A shadow circles in open meadow. Call the cubs and get under trees, or stand over them. If you are slow the eagle lifts Moss a few feet and drops him: he is fine, and silent for the rest of the day.', null, 1],
+    ['crossing', 'The crossing', 'Read the water and pick a line. The cubs follow your exact path. Bramble jumps in; Moss will not, and you go back and carry him by the scruff.', null, 1],
+    ['storm', 'Late snow', 'A whiteout on the pass. The screen closes in, the cubs\' calls are how you find them, and you dig a hollow and cover them with your body.', null, 1],
+    ['rockfall', 'Rockfall', 'The gorge trail. Pebbles tick before stone falls: stop, go, stop.', null, 1],
+    ['lost', 'Lost at dusk', 'Bramble chased something. Follow scent as the light goes, calling, and hearing nothing, and then hearing something.', null, 1],
+    ['ice', 'Thin ice', 'A tarn still skinned with ice in the morning. It creaks under you but holds a cub. Spread out and go slow.'],
+    ['hunger', 'The thin day', 'An area where the food has simply failed. The cubs lag and sit down. You find something small and give it all to them.', null, 1],
+    ['flood', 'The stream rises', 'Rain upstream turns your camp spot into the river at night. Move two sleepy cubs uphill in the dark.'],
+  ] },
+  { h: 'Scenarios: who you meet' },
+  { id: 'meet', t: 'Tick the ones you want', p: 'These are the scripted ones, placed so that you wander into them. Each animal has two or three lines at most.', type: 'many', o: [
+    ['otters', 'The otter slide', 'A family of otters on a mud bank, taking turns. Bramble joins the queue. So can you. The otters are the first to ask where the old one is.', null, 1],
+    ['beaver', 'The beaver\'s dam', 'The only dry way across. He is mid-repair and anxious about your weight: carry three branches for him and he lets you over.', null, 1],
+    ['moose', 'The moose who will not move', 'Standing in the trail, in no hurry, bigger than you. Bluffing does nothing. Wait, or go round through the bog. When she moves you see the calf.', null, 1],
+    ['fox', 'The fox thief', 'Your fish goes missing. Chase her through the brush to a den with four kits in it. You can take it back.', null, 1],
+    ['elk', 'The herd crossing', 'Hundreds of elk fording the river in evening light, a side-on set piece. You wait with the cubs between your legs. The matriarch stops and looks at you for a long time: she knew your mother.', null, 1],
+    ['wolf', 'The old wolf', 'He follows a day behind, alone, too old for his pack. Never a threat. Each night he sits a little closer to camp. On the last night he is not there.', null, 1],
+    ['owl', 'The owl', 'One line at every camp, about the day you actually had. The only voice that seems to know how it ends.', null, 1],
+    ['porcupine', 'The porcupine', 'Bramble learns exactly once. Then you hold him down and pull the quills, one tap each, while he yells.', null, 1],
+    ['marmots', 'The whistlers', 'Marmots on the scree pass a whistle up the slope ahead of you, so the whole mountain knows a bear is coming. The cubs try to catch one. They never do.'],
+    ['fawn', 'The hidden fawn', 'Curled in the ferns, perfectly still. Moss finds it. They look at each other. You can call him away, or just wait.', null, 1],
+    ['goat', 'The goat on the ledge', 'Shows you the way up the falls by walking it. Says nothing. Deeply unimpressed.'],
+    ['ducks', 'The duck and her eleven', 'A mother duck crossing the trail with her line of ducklings. Two mothers, counting.', null, 1],
+    ['bear', 'Another bear, far off', 'Across the lake, a big male. No fight. Everyone at the lake goes quiet, you move the cubs along the shore, and he lets you.'],
+  ] },
+  { h: 'Scenarios: being a bear' },
+  { id: 'bear', t: 'Tick the ones you want', p: 'Small, optional, often silly. This is where the cuteness lives, and where the cubs learn the things they do on their own by the end.', type: 'many', o: [
+    ['rub', 'The rub tree', 'Stand and scratch your back on a marked tree: a little rhythm game. The cubs copy you on a sapling and fall over. This is also how you follow, and leave, the trail.', null, 1],
+    ['stand', 'Standing up', 'Hold to stand: you see further, the view lifts over the brush. The cubs try it and topple.', null, 1],
+    ['wrestle', 'Wrestling', 'If you sit, the cubs fight each other, then you. You can let them win.', null, 1],
+    ['slide', 'The snow patch', 'A leftover drift on a north slope. Everyone slides down it. There is no reason to do this more than once and you will do it five times.', null, 1],
+    ['climb', 'Up the tree', 'Teach the cubs to climb: later, sending them up a tree is how you keep them safe.', null, 1],
+    ['swim', 'First swim', 'The cubs will not go in. You go in. They cry on the bank. Then one is on your back.', null, 1],
+    ['echo', 'The echo', 'A canyon wall. Roar, and it comes back. The cubs roar: two squeaks come back.', null, 1],
+    ['roll', 'Dust bath', 'A dry wallow. Roll in it. Everyone comes out a different colour for a while.'],
+    ['nurse', 'Nursing', 'Early game, when the cubs flag: sit down against a tree and let them feed. Costs you, restores them. It stops being offered on the way down.', null, 1],
+    ['bluff', 'Teaching the bluff', 'Bramble charges a butterfly, then a grouse, then, unwisely, the moose.'],
+  ] },
+  { h: 'Scenarios: sitting still' },
+  { id: 'still', t: 'Tick the ones you want', p: 'Things that only happen if you stop. The game never tells you to.', type: 'many', o: [
+    ['rain', 'First rain', 'The cubs have never seen it. They snap at drops, then press under you.', null, 1],
+    ['tarn', 'The reflection', 'A still pool. Moss stares at the cub in the water. Bramble hits it.', null, 1],
+    ['stars', 'Falling stars', 'A clear night at the lake. If you chose to sleep in the open, the sky does something.', null, 1],
+    ['fireflies', 'Fireflies', 'In the old forest at dusk, they gather on a bear that does not move.', null, 1],
+    ['snow', 'First snow', 'On the way down. The cubs are big now and do not snap at it. One of them looks at you.', null, 1],
+    ['dawn', 'The lake at dawn', 'Wake before the cubs. Mist on the water, the empty rock, every animal still asleep.', null, 1],
+    ['geese', 'The geese leaving', 'Autumn. They go over in long lines, loud, for a full minute. Everything on the ground looks up.'],
+  ] },
+  { h: 'Scenarios: traces of people' },
+  { id: 'people', t: 'Tick the ones you want', p: 'Never a person. Only what they left.', type: 'many', o: [
+    ['cabin', 'The empty cabin', 'Door ajar. Inside, a cub gets a pot stuck on its head and runs into things until you get it off.', null, 1],
+    ['scarf', 'The red scarf', 'Snagged on a fence. Bramble takes it and wears it for the rest of the game. It is in the time-lapse.', null, 1],
+    ['road', 'The road at night', 'A strip of flat black stone. Lights pass, enormous, with a sound like wind. Wait for the gap and cross.', null, 1],
+    ['fence', 'The wire', 'A tuft of old grey fur on a barb: hers. One of the marks on the trail.'],
+    ['boat', 'The upturned boat', 'On the lake shore. A dry place to sleep, and it smells of fish.'],
+  ] },
+  { h: 'More small lives' },
+  { id: 'critters', t: 'Background creatures', p: 'No lines, no stories, just a forest that is full. Tick any you especially want.', type: 'many', o: [
+    ['frogs', 'Frogs that stop singing when you come close'], ['hare', 'A snowshoe hare, brown going up, white coming down'], ['pika', 'Pikas carrying flowers to their haystacks'], ['bats', 'Bats at dusk'], ['dragon', 'Dragonflies over the lake'], ['wood', 'A woodpecker you hear long before you see'], ['grouse', 'A grouse that explodes out of the brush and scares everyone'], ['jay', 'A jay that steals from your camp'], ['snail', 'A snail a cub watches for far too long'], ['trout', 'Trout shadows in every pool'], ['heron', 'A heron who is better at fishing than you'], ['chip', 'Chipmunks'],
+  ] },
+  { id: 'more', t: 'Anything to add, change or throw out?', type: 'text', ph: 'A scenario of your own, a beat that feels wrong, an animal that is missing', area: true },
+];
+
+const KEY = 'bear-pitch-answers-v1';
+let A = {};
+try { A = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { A = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch (e) { /* answers still live on the page */ } };
+const form = document.getElementById('form'), esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render() {
+  let html = '';
+  for (const q of Q) {
+    if (q.h) { html += `<h2>${q.h}</h2>`; continue; }
+    html += `<section class="q" aria-labelledby="t-${q.id}"><h3 id="t-${q.id}">${q.t}</h3>${q.p ? `<p>${q.p}</p>` : ''}`;
+    if (q.type === 'text') {
+      const v = esc(A[q.id] || '');
+      html += q.area ? `<textarea id="f-${q.id}" data-q="${q.id}" placeholder="${esc(q.ph)}" aria-labelledby="t-${q.id}">${v}</textarea>` : `<input type="text" id="f-${q.id}" data-q="${q.id}" value="${v}" placeholder="${esc(q.ph)}" aria-labelledby="t-${q.id}">`;
+    } else {
+      const many = q.type === 'many';
+      html += `<div class="opts ${q.big ? 'pitches' : many ? 'multi' : ''}">`;
+      for (const [val, name, desc, beats, rec] of q.o) {
+        const on = many ? (A[q.id] || []).includes(val) : A[q.id] === val;
+        html += `<label class="o"><input type="${many ? 'checkbox' : 'radio'}" name="${q.id}" id="f-${q.id}-${val.replace(/\W/g, '')}" value="${esc(val)}" data-q="${q.id}" ${on ? 'checked' : ''}><b>${name}${rec ? '<em>my pick</em>' : ''}</b>${desc ? `<span>${desc}</span>` : ''}${beats ? `<ul class="beats">${beats.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}</label>`;
+      }
+      html += '</div>';
+    }
+    html += '</section>';
+  }
+  form.innerHTML = html;
+  status();
+}
+
+function status() {
+  const qs = Q.filter(q => q.id && q.type !== 'text'), done = qs.filter(q => q.type === 'many' ? (A[q.id] || []).length : A[q.id]).length;
+  document.getElementById('count').textContent = `${done} of ${qs.length} answered. Saved in this browser as you go.`;
+}
+
+form.addEventListener('input', e => {
+  const el = e.target, id = el.dataset.q; if (!id) return;
+  if (el.type === 'checkbox') A[id] = [...form.querySelectorAll(`input[name="${id}"]:checked`)].map(i => i.value);
+  else A[id] = el.value;
+  save(); status();
+  if (document.getElementById('out').style.display === 'block') document.getElementById('outText').value = summary();
+});
+
+function summary() {
+  const lines = ['BEAR: story and scenario choices', ''];
+  for (const q of Q) {
+    if (q.h) { lines.push('## ' + q.h); continue; }
+    const a = A[q.id];
+    if (q.type === 'text') { if (a && a.trim()) lines.push(`${q.t}\n  > ${a.trim()}`); continue; }
+    const name = v => (q.o.find(o => o[0] === v) || [0, v])[1];
+    if (q.type === 'many') lines.push(`${q.t}\n  > ${(a && a.length) ? a.map(name).join('; ') : '(no answer)'}`);
+    else lines.push(`${q.t}\n  > ${a ? name(a) : '(no answer)'}`);
+  }
+  return lines.join('\n');
+}
+
+document.getElementById('copy').addEventListener('click', async () => {
+  const text = summary(), box = document.getElementById('out'), ta = document.getElementById('outText'), btn = document.getElementById('copy');
+  box.style.display = 'block'; ta.value = text;
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied. Paste it in the chat'; }
+  catch (e) { ta.focus(); ta.select(); btn.textContent = 'Select the text below and copy it'; }
+});
+let armed = 0;
+document.getElementById('reset').addEventListener('click', e => {
+  if (Date.now() - armed > 4000) { armed = Date.now(); e.target.textContent = 'Tap again to clear'; return; }
+  A = {}; save(); armed = 0; e.target.textContent = 'Clear all'; document.getElementById('out').style.display = 'none'; render();
+});
+render();
+</script>
+</body>
+</html>
