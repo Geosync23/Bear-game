@@ -25,6 +25,12 @@ function measure() {
   ctx.imageSmoothingEnabled = false;
 }
 
+AREAS.forEach((a, i) => { // straight to a day, for a look
+  const b = document.createElement('button'); b.className = 'card';
+  b.innerHTML = `<div class="sw">${a.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>Day ${i + 1}. ${a.title || a.name}</b><span>Play from here</span><small>the game</small>`;
+  b.onclick = () => { audio.unlock(); areaIdx = i; fromSplash = false; show('play'); };
+  $('grid').appendChild(b);
+});
 STYLES.forEach((s, i) => {
   const b = document.createElement('button');
   b.className = 'card';

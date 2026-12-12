@@ -46,6 +46,7 @@ export function install(G, opts) {
       return false;
     },
     update(dt) {
+      if (NIGHT && !D.dark && G.needs && G.needs.add) { D.dark = true; G.needs.add('bramble', 'fear', 0.3); G.needs.add('moss', 'fear', 0.42); G.needs.add('moss', 'cold', 0.2); G.needs.add('bramble', 'cold', 0.12); } // the dark is new, and they do not like it
       if (D.phase === 'day') {
         D.t = NIGHT ? 0.3 : Math.min(1, D.t + dt / D.len);
         if (D.going) { if (Math.hypot(b.x - D.going.x, (b.y - D.going.y) / ysc) < 12 || !b.go) { if (Math.hypot(b.x - D.going.x, (b.y - D.going.y) / ysc) < 40) sleep(D.going); else D.going = null; } }

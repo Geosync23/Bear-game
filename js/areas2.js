@@ -98,6 +98,8 @@ export const NIGHT_CLIMB = Object.assign(base('moon'), {
   cubs: { indep: [0.12, 0.4] },
 });
 NIGHT_CLIMB.world.open = [[606, 655, 40]];
+// keep tall crowns off the places where things happen
+for (const [x, y] of [[270, 1480], [1000, 1960], [880, 1930], [810, 950], [1060, 900], [530, 1590], [700, 1290], [330, 520]]) NIGHT_CLIMB.world.clear.push([x, y + 62, 84]);
 NIGHT_CLIMB.world.glowSpots = [[1000, 1955, 85, 46], [285, 1500, 46, 14], [600, 1690, 36, 9], [820, 1060, 30, 7], [330, 525, 40, 10], [700, 2250, 30, 7]];
 
 // where the family walks in at the south end, keep the tall trees back so they can be seen
