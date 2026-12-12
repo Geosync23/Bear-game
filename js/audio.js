@@ -1,3 +1,151 @@
-// audio system: see game.js for the extension interface.
+// Sound. Everything is synthesized: a felt-piano voice and a soft string pad for the family's
+// theme, a stream that gets louder as you near it, birdsong, and small noises for small things.
+// Music is rare on purpose; the forest is the soundtrack.
+let AC = null, master = null, wet = null, noiseBuf = null, muted = false;
+try { muted = localStorage.getItem('bear-mute') === '1'; } catch (e) { /* no storage: sound stays on */ }
+
+export function unlock() { // call from a tap: browsers only let sound start inside one
+  try {
+    if (!AC) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      AC = new C();
+      master = AC.createGain(); master.gain.value = muted ? 0 : 0.9;
+      const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+      // a little room: two feedback delays
+      wet = AC.createGain(); wet.gain.value = 0.26;
+      for (const [t, fb] of [[0.19, 0.42], [0.31, 0.36]]) {
+        const d = AC.createDelay(1), g = AC.createGain(), lp = AC.createBiquadFilter();
+        d.delayTime.value = t; g.gain.value = fb; lp.type = 'lowpass'; lp.frequency.value = 2200;
+        wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(master);
+      }
+      noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+      const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    }
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { AC = null; }
+  return AC;
+}
+export function setMuted(m) { muted = m; try { localStorage.setItem('bear-mute', m ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, AC.currentTime, 0.05); }
+export const isMuted = () => muted;
+
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+const out = (node, send = 0.5) => { node.connect(master); if (send) { const s = AC.createGain(); s.gain.value = send; node.connect(s); s.connect(wet); } };
+
+function piano(n, when, vol = 0.2, len = 2.6) {
+  const g = AC.createGain(), lp = AC.createBiquadFilter(), f = hz(n);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(Math.min(5200, f * 6), when); lp.frequency.exponentialRampToValueAtTime(Math.max(400, f * 1.6), when + len * 0.7);
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + 0.012); g.gain.exponentialRampToValueAtTime(vol * 0.35, when + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+  for (const [m, a, type] of [[1, 1, 'triangle'], [2, 0.32, 'sine'], [3, 0.12, 'sine'], [1.003, 0.5, 'sine']]) {
+    const o = AC.createOscillator(), og = AC.createGain(); o.type = type; o.frequency.value = f * m; og.gain.value = a; o.connect(og); og.connect(lp); o.start(when); o.stop(when + len + 0.1);
+  }
+  lp.connect(g); out(g, 0.7);
+}
+function pad(notes, when, len, vol = 0.05) {
+  const g = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.4;
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + len * 0.35); g.gain.setValueAtTime(vol, when + len * 0.6); g.gain.linearRampToValueAtTime(0.0001, when + len);
+  for (const n of notes) for (const det of [-5, 4]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = det; o.connect(lp); o.start(when); o.stop(when + len + 0.1); }
+  lp.connect(g); out(g, 0.8);
+}
+function noise(when, len, type, f0, f1, vol, q = 1, send = 0.3) {
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; s.loop = true; s.loopStart = Math.random(); fl.type = type; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f0, when); fl.frequency.exponentialRampToValueAtTime(Math.max(30, f1), when + len);
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + Math.min(0.02, len * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+  s.connect(fl); fl.connect(g); out(g, send); s.start(when, Math.random() * 1.5); s.stop(when + len + 0.05);
+}
+function tone(when, len, f0, f1, vol, type = 'sine', send = 0.3) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), when + len);
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + Math.min(0.015, len * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+  o.connect(g); out(g, send); o.start(when); o.stop(when + len + 0.05);
+}
+
+// ----- small sounds. v = volume after distance, t = now
+const SFX = {
+  splash: (t, v) => { noise(t, 0.5, 'bandpass', 2600, 500, 0.5 * v, 0.7); noise(t + 0.04, 0.9, 'highpass', 3800, 1500, 0.14 * v, 0.5); tone(t, 0.16, 190, 70, 0.3 * v); },
+  plop: (t, v) => { tone(t, 0.14, 520, 150, 0.3 * v); noise(t, 0.2, 'bandpass', 1900, 700, 0.2 * v, 1.2); },
+  shake: (t, v) => { for (let i = 0; i < 6; i++) noise(t + i * 0.06, 0.09, 'highpass', 3000, 5200, 0.14 * v, 0.6); },
+  huff: (t, v) => { noise(t, 0.4, 'lowpass', 520, 170, 0.6 * v, 0.8); tone(t, 0.38, 104, 72, 0.34 * v, 'triangle'); },
+  yawn: (t, v) => { tone(t, 0.9, 150, 96, 0.16 * v, 'triangle'); noise(t, 0.9, 'bandpass', 620, 380, 0.14 * v, 2); },
+  squeak: (t, v) => { tone(t, 0.11, 820, 1250, 0.2 * v); tone(t + 0.13, 0.15, 1050, 760, 0.16 * v); },
+  sneeze: (t, v) => { noise(t, 0.14, 'highpass', 2200, 4200, 0.3 * v, 0.6); tone(t, 0.1, 880, 1300, 0.1 * v); },
+  thump: (t, v) => { tone(t, 0.2, 120, 46, 0.5 * v); noise(t, 0.12, 'lowpass', 400, 120, 0.3 * v); },
+  chirp: (t, v) => { const f = 2300 + Math.random() * 1700, n = 2 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) tone(t + i * 0.085, 0.06, f * (0.9 + Math.random() * 0.3), f * (1.15 + Math.random() * 0.4), 0.055 * v, 'sine', 0.6); },
+  quack: (t, v) => { for (let i = 0; i < 2; i++) { const o = t + i * 0.17; tone(o, 0.12, 470, 320, 0.12 * v, 'sawtooth'); noise(o, 0.11, 'bandpass', 1300, 900, 0.14 * v, 4); } },
+  peep: (t, v) => tone(t, 0.07, 2700, 3400, 0.08 * v),
+  frog: (t, v) => { for (let i = 0; i < 3; i++) tone(t + i * 0.07, 0.06, 170, 135, 0.18 * v, 'square'); },
+  dig: (t, v) => { noise(t, 0.22, 'lowpass', 900, 260, 0.42 * v, 0.7); noise(t + 0.12, 0.2, 'bandpass', 1500, 600, 0.14 * v, 0.8); },
+  munch: (t, v) => { for (let i = 0; i < 2; i++) noise(t + i * 0.15, 0.08, 'bandpass', 1100, 650, 0.26 * v, 2.5); },
+  rustle: (t, v) => noise(t, 0.34, 'highpass', 2600, 4600, 0.13 * v, 0.5),
+  bubble: (t, v) => tone(t, 0.07, 620, 940, 0.08 * v),
+  heart: (t, v) => { piano(81, t, 0.07 * v, 1.2); piano(85, t + 0.11, 0.06 * v, 1.4); },
+  step: (t, v) => noise(t, 0.06, 'lowpass', 520, 200, 0.1 * v),
+};
+
+// ----- the family's theme: four notes, in D
+const THEME = [66, 69, 64, 62]; // F#  A  E  D
+const CUES = {
+  // title of the tale: the theme, once, alone
+  winter(t) { pad([38, 45], t, 16, 0.045); piano(66, t + 2.5, 0.14, 4); piano(69, t + 5.2, 0.12, 4); pad([36, 43, 52], t + 13, 14, 0.04); piano(64, t + 14, 0.13, 4); piano(57, t + 17.5, 0.1, 5); },
+  thaw(t) { pad([38, 45, 54], t, 9, 0.05); THEME.forEach((n, i) => piano(n, t + 0.6 + i * 1.15, 0.16, 3.4)); piano(50, t + 0.6, 0.1, 5); },
+  emerge(t) { pad([43, 50, 59], t, 9, 0.055); pad([45, 52, 61], t + 8, 9, 0.055); pad([38, 45, 54, 57], t + 16, 12, 0.06);
+    [[74, 0.5], [78, 1.3], [81, 2.1], [76, 3.4], [74, 4.6], [73, 8.4], [76, 9.2], [81, 10], [78, 11.4], [76, 12.6], [66, 16.4], [69, 17.4], [64, 18.5], [62, 19.9], [74, 21.6]].forEach(([n, o]) => piano(n, t + o, 0.15, 3.2));
+    [[43, 0], [45, 8], [38, 16]].forEach(([n, o]) => piano(n, t + o, 0.13, 6)); },
+  beds(t) { tone(t, 9, 73.4, 73.4, 0.07, 'sine', 0.8); piano(81, t + 2.2, 0.07, 6); piano(78, t + 5.4, 0.05, 6); },
+  begin(t) { pad([38, 45, 54], t, 8, 0.04); THEME.forEach((n, i) => piano(n + 12, t + 0.3 + i * 0.9, 0.11, 3)); piano(50, t + 4.2, 0.12, 5); },
+  night(t) { pad([38, 45, 50], t, 18, 0.04); [[66, 1], [69, 3.2], [64, 5.4], [62, 8], [57, 11], [62, 14]].forEach(([n, o]) => piano(n, t + o, 0.1, 5)); },
+  nod(t) { piano(74, t, 0.06, 2); piano(78, t + 0.16, 0.05, 2.4); },
+};
+
 export function install(G) {
+  const w = G.world, b = w.bear, ysc = w.ysc, streams = w.S.world.streams || [];
+  const st = { stream: null, sg: null, wind: null, wg: null, bird: 2, tick: 0, night: false, stepPh: 0 };
+  const ready = () => AC && AC.state === 'running';
+  G.sfx = (name, o) => {
+    if (!ready() || muted || !SFX[name]) return;
+    let v = (o && o.vol) || 1;
+    if (o && o.x !== undefined) { const d = Math.hypot(o.x - b.x, (o.y - b.y) / ysc); if (d > 260) return; v *= 1 - d / 280; }
+    SFX[name](AC.currentTime + 0.005, v);
+  };
+  G.music = name => { if (ready() && CUES[name]) CUES[name](AC.currentTime + 0.05); };
+  G.audio = { unlock, setMuted, isMuted, quiet: 0 }; // quiet > 0 hushes the forest (cutscenes)
+  const loop = (type, freq, q) => {
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+    s.connect(f); f.connect(g); g.connect(master); s.start();
+    return [s, g, f];
+  };
+  const streamDist = () => {
+    let m = 1e9;
+    for (const l of streams) for (let i = 0; i < l.length - 1; i++) {
+      const a = l[i], c = l[i + 1], px = b.x - a[0], py = (b.y - a[1]) / ysc, vx = c[0] - a[0], vy = (c[1] - a[1]) / ysc;
+      const u = Math.max(0, Math.min(1, (px * vx + py * vy) / (vx * vx + vy * vy))), d = Math.hypot(px - vx * u, py - vy * u);
+      if (d < m) m = d;
+    }
+    return m;
+  };
+  w.ext.push({
+    dispose() { for (const k of ['stream', 'wind']) if (st[k]) { try { st[k].stop(); } catch (e) { /* already stopped */ } st[k] = null; } },
+    update(dt) {
+      if (!ready()) return;
+      if (!st.stream) { let f; [st.stream, st.sg, f] = loop('bandpass', 1500, 0.5); [st.wind, st.wg] = loop('lowpass', 380, 0.3); st.sf = f; }
+      st.tick -= dt;
+      const hush = G.audio.quiet > 0 ? 0 : 1, night = G.day && G.day.phase === 'night', late = G.day ? G.day.t : 0;
+      if (st.tick <= 0) {
+        st.tick = 0.25;
+        const d = streamDist(), near = Math.max(0, 1 - d / 330) ** 1.6;
+        st.sg.gain.setTargetAtTime((0.02 + 0.2 * near) * hush, AC.currentTime, 0.3);
+        st.sf.frequency.setTargetAtTime(1100 + near * 900, AC.currentTime, 0.3);
+        st.wg.gain.setTargetAtTime((0.035 + 0.03 * w.gust(b.x, b.y, w.t)) * (hush ? 1 : 2.2), AC.currentTime, 0.6);
+        G.audio.streamDist = d;
+      }
+      st.bird -= dt;
+      if (st.bird <= 0 && hush) { // birdsong thins toward dusk; crickets take the night
+        st.bird = late > 0.9 ? 0.25 + Math.random() * 0.4 : 0.5 + Math.random() * (2 + late * 5);
+        if (late > 0.9) tone(AC.currentTime, 0.04, 4300, 4300, 0.012, 'sine', 0.5); else SFX.chirp(AC.currentTime, 0.5 + Math.random() * 0.7);
+      }
+      if (night && !st.night) { st.night = true; setTimeout(() => G.music('night'), 3500); } else if (!night) st.night = false;
+      if (b.moving && hush) { const p = b.ph % 0.5; if (p < st.stepPh) SFX[b.wet ? 'plop' : 'step'](AC.currentTime, b.wet ? 0.28 : 0.6); st.stepPh = p; }
+    },
+  });
 }

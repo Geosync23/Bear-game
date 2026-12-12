@@ -2,6 +2,7 @@ import { STYLES } from './styles.js';
 import { World } from './world.js';
 import { DEN_MEADOW } from './areas.js';
 import { attach } from './game.js';
+import * as audio from './audio.js';
 import { Creature, setBear } from './creatures.js';
 
 const $ = id => document.getElementById(id);
@@ -35,6 +36,7 @@ async function show(i) {
   const play = i === 'play';
   if (!play) i = (i + STYLES.length) % STYLES.length;
   const S = play ? DEN_MEADOW : STYLES[i];
+  if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = play ? -2 : i;
   menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex';
@@ -66,6 +68,7 @@ async function show(i) {
 
 function home() {
   token++;
+  if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = -1;
   menu.style.display = 'block'; hud.style.display = 'none'; load.style.display = 'none';
@@ -77,7 +80,7 @@ $('prev').onclick = () => show(cur < 0 ? 0 : cur - 1);
 $('next').onclick = () => show(cur < 0 ? 0 : cur + 1);
 
 const pt = e => [e.clientX / scale, e.clientY / scale];
-stage.addEventListener('pointerdown', e => { if (!scene) return; stage.setPointerCapture(e.pointerId); const [x, y] = pt(e); scene.pointer(x, y, true); hint.style.opacity = 0; });
+stage.addEventListener('pointerdown', e => { audio.unlock(); if (!scene) return; stage.setPointerCapture(e.pointerId); const [x, y] = pt(e); scene.pointer(x, y, true); hint.style.opacity = 0; });
 stage.addEventListener('pointermove', e => { if (!scene) return; const [x, y] = pt(e); scene.pointer(x, y); });
 for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => { if (!scene) return; const [x, y] = pt(e); scene.pointer(x, y, false); });
 stage.addEventListener('contextmenu', e => e.preventDefault());
@@ -116,7 +119,11 @@ function drawSplash(now) {
   for (const [, x, y, , , ] of fam) for (let j = -4; j <= 4; j++) { const w = (x === 132 ? 56 : 26) * Math.sqrt(1 - (j / 4.5) ** 2); fctx.fillRect(Math.round(x - w), y + j, Math.round(w * 2), 1); }
   for (const [C, x, y, dir, off] of fam) fctx.drawImage(C.sprite(dir, 'idle', Math.floor((now / 1000 * 0.32 + off) * C.frames) % C.frames, (now / 1000 + off * 7) % 4.2 < 0.15), x - C.ax, y - C.ay);
 }
-splash.onclick = () => { splash.style.display = 'none'; fromSplash = true; show('play'); };
+splash.onclick = () => { audio.unlock(); splash.style.display = 'none'; fromSplash = true; show('play'); };
+const mute = $('mute');
+const muteLabel = () => { mute.textContent = audio.isMuted() ? 'sound off' : 'sound on'; };
+mute.onclick = () => { audio.unlock(); audio.setMuted(!audio.isMuted()); muteLabel(); };
+muteLabel();
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
