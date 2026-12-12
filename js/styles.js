@@ -164,7 +164,7 @@ export const ALL = [
 ALL.push(
   {
     id: 'autumn', name: 'The Far Stream (autumn)', blurb: 'The whole turn of the year: green, gold, orange and red on dark trunks, leaves on the grass, cold blue water', mode: 'iso', mock: true,
-    ysc: 0.5, light: [0.62, -0.78], speckle: 0.6, dither: 0.4, seed: 131, leafRim: true,
+    ysc: 0.5, light: [0.62, -0.78], speckle: 0.6, dither: 0.4, seed: 131, leafRim: true, leafMix: 0.55,
     swatch: ['#476a2c', '#f6c23c', '#f45e28', '#b82416', '#3e648a'],
     pal: {
       // grass that is starting to turn: still green in the shade, gold where the light is, and leaves lying on all of it
@@ -173,12 +173,13 @@ ALL.push(
       water: ['#0c1424', '#14223c', '#203a5c', '#345a80', '#5c86a6', '#a0c0d4', '#f2f6fa'],
       trunk: ['#07080e', '#0e111c', '#171c2a', '#232a3a', '#34384a', '#544c52', '#8c6a54'],
       birch: ['#1a1c26', '#4a4c58', '#8a8a90', '#c8c4c0', '#f6f0e6'],
-      leaves: [ // the whole turn of the year at once: green, yellow-green, gold, orange, red, crimson
-        ['#2e0808', '#56100c', '#861810', '#b82416', '#de3a1c', '#f45e28', '#ff8a3c', '#ffc066'],
-        ['#34100a', '#5e1c0c', '#8e2e10', '#c04a14', '#e46a1c', '#f88c2c', '#ffb048', '#ffdc80'],
-        ['#3a1c08', '#66340c', '#965412', '#c47a18', '#e4a024', '#f6c23c', '#ffde68', '#fff4a8'],
-        ['#0e2418', '#163a22', '#22562a', '#3a7830', '#5e9a38', '#90bc48', '#c4d862', '#ecf094'],
+      leaves: [ // in order along the turn: yellow-green, yellow, gold, orange, scarlet, red, crimson. Clumps on one tree stray a step or two
         ['#1c2a0e', '#304614', '#4e681c', '#749026', '#a0b432', '#ccd448', '#ecec70', '#fdfcb0'],
+        ['#3a2a08', '#5e480c', '#8a6c12', '#b8941a', '#dcb826', '#f2d63e', '#fcec6c', '#fffab0'],
+        ['#3a1c08', '#66340c', '#965412', '#c47a18', '#e4a024', '#f6c23c', '#ffde68', '#fff4a8'],
+        ['#34100a', '#5e1c0c', '#8e2e10', '#c04a14', '#e46a1c', '#f88c2c', '#ffb048', '#ffdc80'],
+        ['#2e0808', '#56100c', '#861810', '#b82416', '#de3a1c', '#f45e28', '#ff8a3c', '#ffc066'],
+        ['#2a060a', '#500a10', '#7e1016', '#ae1a1c', '#d42c22', '#ee4c30', '#fc7844', '#ffae6c'],
         ['#260612', '#480a18', '#72101e', '#a01a24', '#c82c2a', '#e84e34', '#f87a48', '#ffb070'],
       ],
       pine: ['#080e18', '#0e1a26', '#162834', '#203a40', '#2e524c', '#4a6e5c', '#7a9878'],

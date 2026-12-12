@@ -89,7 +89,10 @@ export function genOak(R, S, P, o) {
   for (let k = 0; k < 3; k++) layers.push({ f: [new Buf(W, H), new Buf(W, H)], amp: 0.7 + (2 - k) * 0.55 });
   cl.forEach((c, i) => {
     const k = Math.min(2, (i * 3 / cl.length) | 0);
-    for (let fr = 0; fr < 2; fr++) blob(layers[k].f[fr], c.x, c.y, c.r, leaf, S, P, seed + i * 31, fr, ccy, cr);
+    // a turning tree is not one colour: each clump may sit a step or two along the palette from its neighbours
+    let lf = leaf;
+    if (S.leafMix && !o.leaf && R() < S.leafMix) { const li = P.leaves.indexOf(leaf), st = (R() < 0.5 ? -1 : 1) * (R() < 0.3 ? 2 : 1); lf = P.leaves[clamp(li + st, 0, P.leaves.length - 1)]; }
+    for (let fr = 0; fr < 2; fr++) blob(layers[k].f[fr], c.x, c.y, c.r, lf, S, P, seed + i * 31, fr, ccy, cr);
   });
   return finishTree(S, P, W, H, ax, ay, trunk, layers, { rad: o.tw / 2 + 2, sh: cr * 0.95, cTop: ay - (ccy - cr), cBot: ay - (ccy + cr * 0.8), cw: cr });
 }
