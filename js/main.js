@@ -8,16 +8,19 @@ import { Creature, setBear } from './creatures.js';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv2 = $('view'), cv3 = $('view3d'), ctx = cv2.getContext('2d');
 const menu = $('menu'), hud = $('hud'), load = $('load'), hint = $('hint');
-let lowQ = false, slow = 0;
+let lowQ = false, slow = 0, zoom = 1.2;
+try { const z = +localStorage.getItem('bear-zoom'); if (z >= 0.7 && z <= 2.6) zoom = z; } catch (e) { /* default zoom */ }
 let scene = null, cur = -1, W = 0, H = 0, scale = 1, q = 1, last = 0, token = 0;
 
 function measure() {
   const w = innerWidth, h = innerHeight;
-  scale = Math.max(2, Math.round(Math.sqrt(w * h) / 330));
+  // one art pixel is a whole number of output pixels; on sharp screens the output grid is twice
+  // as fine as CSS pixels, so zoom moves in half steps and scrolling can land between art pixels
+  const want = Math.max(2, Math.round(Math.sqrt(w * h) / 330)) * zoom, hi = !lowQ && (window.devicePixelRatio || 1) >= 2;
+  q = hi ? Math.max(2, Math.round(want * 2)) : Math.max(1, Math.round(want)); scale = hi ? q / 2 : q;
   W = Math.ceil(w / scale); H = Math.ceil(h / scale);
+  if (hi && W * H * q * q >= 3.2e6) { q = Math.max(1, Math.round(want)); scale = q; W = Math.ceil(w / scale); H = Math.ceil(h / scale); }
   for (const c of [cv2, cv3]) { c.style.width = W * scale + 'px'; c.style.height = H * scale + 'px'; }
-  // output grid: finer than the art pixels so scrolling and animals can move between them
-  q = scale * (!lowQ && (window.devicePixelRatio || 1) >= 2 && W * H * scale * scale * 4 < 3.2e6 ? 2 : 1);
   cv2.width = W * q; cv2.height = H * q;
   ctx.imageSmoothingEnabled = false;
 }
@@ -80,9 +83,35 @@ $('prev').onclick = () => show(cur < 0 ? 0 : cur - 1);
 $('next').onclick = () => show(cur < 0 ? 0 : cur + 1);
 
 const pt = e => [e.clientX / scale, e.clientY / scale];
-stage.addEventListener('pointerdown', e => { audio.unlock(); if (!scene) return; stage.setPointerCapture(e.pointerId); const [x, y] = pt(e); scene.pointer(x, y, true); hint.style.opacity = 0; });
-stage.addEventListener('pointermove', e => { if (!scene) return; const [x, y] = pt(e); scene.pointer(x, y); });
-for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => { if (!scene) return; const [x, y] = pt(e); scene.pointer(x, y, false); });
+// two fingers (or the wheel) zoom; one finger walks
+const touches = new Map(); let pinch = null;
+function setZoom(z) {
+  z = Math.max(0.7, Math.min(2.6, z)); if (z === zoom) return;
+  const q0 = q, s0 = scale; zoom = z;
+  if (!scene || !scene.resize) return;
+  measure(); if (q !== q0 || scale !== s0) scene.resize(W, H, q);
+  try { localStorage.setItem('bear-zoom', String(zoom)); } catch (e) { /* not saved */ }
+}
+const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+stage.addEventListener('pointerdown', e => {
+  audio.unlock(); if (!scene) return; stage.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  const [x, y] = pt(e);
+  if (touches.size === 2) { pinch = { d: spread(), z: zoom }; scene.pointer(x, y, false); return; }
+  if (pinch) return;
+  scene.pointer(x, y, true); hint.style.opacity = 0;
+});
+stage.addEventListener('pointermove', e => {
+  if (!scene) return; if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch) { if (touches.size === 2) setZoom(pinch.z * spread() / pinch.d); return; }
+  const [x, y] = pt(e); scene.pointer(x, y);
+});
+for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => {
+  touches.delete(e.pointerId); if (!scene) return;
+  if (pinch) { if (touches.size === 0) pinch = null; return; }
+  const [x, y] = pt(e); scene.pointer(x, y, false);
+});
+stage.addEventListener('wheel', e => { if (!scene) return; e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
 stage.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => { if (cur < 0) return; if (e.key === 'ArrowRight') show(cur + 1); if (e.key === 'ArrowLeft') show(cur - 1); if (e.key === 'Escape') home(); });
 

@@ -108,6 +108,69 @@ function card() {
 }
 
 
+
+const GRASS = ['#0f3422', '#18522a', '#287430', '#42983a', '#6cbc44', '#a2dc58', '#d8f47c'].map(hex);
+const ROCK = ['#241a1e', '#3c2c2a', '#5a4234', '#7c5e42', '#a07e54', '#c4a26e', '#e6c890'].map(hex);
+const PATH = ['#3a2618', '#583a20', '#7c562e', '#a27840', '#c69a56', '#e4be78'].map(hex);
+const BLOOM = [['#ff5a78', '#ffb0c0'], ['#ffffff', '#ffe98a'], ['#ffd23a', '#fff4a0'], ['#b47aff', '#e2c8ff'], ['#ff8a3a', '#ffd08a'], ['#5aa8ff', '#c8e4ff'], ['#ff4040', '#ff9a8a']].map(p => p.map(hex));
+
+// The door of the den from outside, close. Spring has got here first: flowers on every ledge.
+function denCard() {
+  const W = 184, H = 132, buf = new Buf(W, H), R = rng(23);
+  const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const pick = (ramp, v, x, y) => ramp[cl(Math.floor(v * ramp.length + (hash2(x, y, 3) - 0.5) * 0.7), 0, ramp.length - 1)];
+  const mx = 88, gy = 96, mw = 36, mh = 56; // the mouth: an arch standing on the ground line
+  const ground = x => gy + Math.sin(x * 0.05) * 2 + (x > mx ? (x - mx) * 0.04 : 0);
+  const inMouth = (x, y) => y <= ground(x) + 1 && ((x - mx) / mw) ** 2 + ((y - gy) / mh) ** 2 < 1 + (vnoise(x * 0.2, y * 0.2, 5) - 0.5) * 0.14;
+  const light = (x, y) => 0.55 + 0.45 * cl(1 - Math.hypot((x - 170) / 190, (y - 10) / 150)); // sun from the upper right
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const g = ground(x), lv = light(x, y);
+    if (inMouth(x, y)) { // dark, with a little of the floor showing at the lip
+      const d = ((x - mx) / mw) ** 2 + ((y - gy) / mh) ** 2, lip = cl((y - g + 10) / 10);
+      buf.px(x, y, pick(EARTH, 0.03 + lip * 0.3 * (1 - d * 0.5) + (d > 0.86 ? 0.1 : 0), x, y)); continue;
+    }
+    if (y > g) { // the ground: grass, and a path worn out of the door
+      const u = (y - g) / (H - g), pd = Math.abs(x - (mx + 4 + u * 26 + Math.sin(u * 5) * 5)) - (20 + u * 16);
+      if (pd < 0) buf.px(x, y, pick(PATH, 0.4 + lv * 0.35 + (vnoise(x * 0.15, y * 0.4, 6) - 0.5) * 0.25 - (pd > -2 ? 0.14 : 0), x, y));
+      else buf.px(x, y, pick(GRASS, 0.24 + lv * 0.48 + (vnoise(x * 0.09, y * 0.2, 7) - 0.5) * 0.36 + (hash2(x, y >> 1, 8) > 0.86 ? 0.12 : 0), x, y));
+      continue;
+    }
+    // the rock face, faceted, with moss lying on everything that faces up
+    const fx = Math.round((x * 0.05 + (vnoise(x * 0.07, y * 0.07, 9) - 0.5) * 2.4) * 2) / 2, fy = Math.round((y * 0.05 + (vnoise(x * 0.07, y * 0.07, 10) - 0.5) * 2.4) * 2) / 2;
+    let v = 0.2 + lv * 0.4 + (vnoise(fx * 3, fy * 3, 11) - 0.5) * 0.55;
+    const edge = ((x - mx) / (mw + 5)) ** 2 + ((y - gy) / (mh + 6)) ** 2; if (edge < 1.06) v -= 0.22; // the lip of the arch, in its own shadow
+    const mossy = vnoise(x * 0.06, y * 0.11, 12) + (vnoise(x * 0.3, y * 0.3, 13) - 0.5) * 0.3 - y / H * 0.25 > 0.34 || y < 16 + vnoise(x * 0.08, 1, 14) * 16 || y > g - 5;
+    buf.px(x, y, mossy ? pick(GRASS, v + 0.22, x, y) : pick(ROCK, v + 0.12, x, y));
+  }
+  // roots and ivy over the arch
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI * (1.08 + i * 0.076); let x = mx + Math.cos(a) * (mw + 1), y = gy + Math.sin(a) * (mh + 1); const len = 4 + R() * 16, ivy = i % 2;
+    for (let k = 0; k < len; k++) { x += (R() - 0.5) * 1.1; y++; if (y > ground(x) - 2) break; buf.px(x, y, ivy ? GRASS[2 + (k % 3)] : ROCK[1 + (k % 2)]); if (ivy && k % 3 === 0) { buf.px(x + 1, y, GRASS[5]); buf.px(x - 1, y + 1, GRASS[4]); } }
+  }
+  const bloom = (x, y, s, c) => { // a flower: stem, petals, a bright heart
+    const [a, b2] = BLOOM[c % BLOOM.length]; x = Math.round(x); y = Math.round(y);
+    for (let k = 0; k < s + 2; k++) buf.px(x, y + 1 + k, GRASS[2 + (k & 1)]);
+    if (s <= 1) { buf.px(x, y, a); buf.px(x, y - 1, b2); return; }
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) for (let k = 1; k < s; k++) buf.px(x + dx * k, y + dy * k, k === s - 1 ? b2 : a);
+    if (s > 2) for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) buf.px(x + dx, y + dy, a);
+    buf.px(x, y, hex('#fff4a0'));
+  };
+  const blade = (x, y, h, v) => { for (let k = 0; k < h; k++) buf.px(Math.round(x + Math.sin(k * 0.5 + x) * 0.9), y - k, GRASS[cl(Math.round(v + k / h * 2.4), 0, 6)]); };
+  // flowers on the ledges of the rock, along the top, and thick on the ground, larger toward us
+  for (let i = 0; i < 70; i++) { const x = R() * W, y = 4 + R() * (gy - 12); if (inMouth(x, y + 3) || inMouth(x, y - 3)) continue; if (vnoise(x * 0.06, y * 0.11, 12) - y / H * 0.25 > 0.3 || y < 26) bloom(x, y, 1 + (R() < 0.3 ? 1 : 0), (R() * 7) | 0); }
+  const items = [];
+  for (let i = 0; i < 230; i++) {
+    const x = R() * W, y = gy - 2 + R() * (H - gy + 4), u = cl((y - gy) / (H - gy));
+    if (Math.abs(x - (mx + 4 + u * 26 + Math.sin(u * 5) * 5)) < 22 + u * 16) continue;
+    items.push([x, y, R() < 0.42 ? 0 : 1, (R() * 7) | 0, u]);
+  }
+  items.sort((a, b2) => a[1] - b2[1]);
+  for (const [x, y, kind, c, u] of items) { if (kind === 0) blade(Math.round(x), Math.round(y), 3 + ((u * 7) | 0) + (hash2(x | 0, y | 0, 4) * 3 | 0), 2 + (x > 120 ? 1 : 0)); else bloom(x, y - 2 - u * 3, 1 + Math.round(u * 2.4 + hash2(x | 0, y | 0, 5) * 0.8), c); }
+  // light falling across the doorstep
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s2 = x + (H - y) * 0.9; if (((s2 > 196 && s2 < 222) || (s2 > 150 && s2 < 164)) && !inMouth(x, y) && hash2(x, y, 31) > 0.72) { const c = buf.get(x, y); if (c >= 0) buf.px(x, y, ((Math.min(255, ((c >> 16) & 255) + 34) << 16) | (Math.min(255, ((c >> 8) & 255) + 30) << 8) | Math.min(255, (c & 255) + 10))); } }
+  return { c: buf.toCanvas(), mx, gy, mw, mh };
+}
+
 const LINES = [
   [1.5, 6.2, 'Winter came early to the mountain, and did not want to leave.'],
   [7, 11.4, 'The snow lay deep on every door.'],
@@ -115,7 +178,7 @@ const LINES = [
   [18.6, 21.8, 'All but one.'],
   [23, 28, 'Then, late, the stream found its voice again.'],
 ];
-const DUR = [31, 11.5, 8.5];
+const DUR = [31, 11.5, 8.5, 12.5];
 const ease = u => { u = clamp(u); return u * u * (3 - 2 * u); };
 const ramp = a => a.map(hex);
 const SKY = ramp(['#141c44', '#1c2858', '#2a3670', '#40488a', '#5e5a9c', '#8a6ea6', '#b884a4', '#e09a98', '#f4b88e', '#fcd69a', '#fff0c0']);
@@ -185,19 +248,32 @@ export function install(G, opts) {
   if (!opts || !opts.intro) return;
   const w = G.world, b = w.bear, I = { t: 0, shot: 0, st: 0, done: false, W: 0, H: 0, cue: {}, tap: 0 };
   const hud = document.getElementById('hud'), hint = document.getElementById('hint');
-  let comp, cx2, M, beds, face;
+  let comp, cx2, M, beds, face, door, dc, dctx, cast;
   b.lock = true; G.intro = true; if (G.audio) G.audio.quiet = 1;
   if (hud) hud.style.visibility = 'hidden'; if (hint) hint.style.visibility = 'hidden';
   const build = (W, H) => {
     I.W = W; I.H = H; comp = makeCanvas(W, H); cx2 = comp.getContext('2d'); cx2.imageSmoothingEnabled = false;
     M = mountains(W, H); beds = beds || card();
+    if (!door) { door = denCard(); dc = makeCanvas(door.c.width, door.c.height); dctx = dc.getContext('2d'); dctx.imageSmoothingEnabled = false; cast = { mom: big('bear', 1.02, w.S), c0: big('cub0', 1.02, w.S), c1: big('cub1', 1.02, w.S) }; }
     const fk = clamp(Math.min(W, H * 0.8) / 15, 6, 16); face = face || big('bear', fk / 3, w.S); face.k = fk; // drawn at 3x so the close-up keeps its pixels
   };
   const cue = (name, fn) => { if (!I.cue[name]) { I.cue[name] = 1; fn(); } };
   const next = () => { I.shot++; I.st = 0; if (I.shot >= DUR.length) finish(); };
   const finish = () => {
-    if (I.done) return; I.done = true; I.fade = 1.6; b.lock = false; G.intro = false; if (G.audio) G.audio.quiet = 0;
-    if (hud) hud.style.visibility = ''; if (hint) { hint.style.visibility = ''; hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 5000); }
+    if (I.done) return; I.done = true; I.fade = 1.6; I.pull = 0; if (G.audio) G.audio.quiet = 0;
+    pile(); w.cam.x = w.camTX(); w.cam.y = w.camTY();
+  };
+  // the first thing you see: the three of them in a heap on the doorstep, close, and then the meadow around them
+  const PULL = 5.2, Z0 = 2.3, view = document.getElementById('view');
+  const pile = () => {
+    b.lock = true; b.go = false; b.pose = 'lie'; b.yaw = b.yawT = 0.3;
+    w.cubs.forEach((c, i) => { const x = b.x + (i ? 8 : -5), y = b.y + (i ? 4 : 6); if (!I.piled) { c.x = x; c.y = y; } c.lead = { x, y }; c.leadBy = 'camp'; c.pose = 'lie'; c.asleep = true; });
+    I.piled = true;
+  };
+  const release = () => {
+    I.released = true; view.style.transform = ''; b.lock = false; b.pose = null; G.intro = false;
+    for (const c of w.cubs) { c.lead = null; c.leadBy = null; c.pose = null; c.asleep = false; }
+    if (hud) hud.style.visibility = '';
   };
   const text = (ctx, str, a, W, y, size = 9) => {
     if (a <= 0) return; ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -212,9 +288,20 @@ export function install(G, opts) {
     ctx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
   };
   w.ext.push({
-    tap() { if (I.done) return false; if (I.st > 0.8 && w.t - I.tap > 0.5) { I.tap = w.t; next(); } return true; },
+    tap() { if (I.done) return !I.released; if (I.st > 0.8 && w.t - I.tap > 0.5) { I.tap = w.t; next(); } return true; },
     update(dt) {
-      if (I.done) { if (I.fade > 0) I.fade -= dt; return; } I.t += dt; I.st += dt;
+      if (I.done) {
+        if (I.fade > 0) I.fade -= dt;
+        if (!I.released) { // hold close on the heap, then ease back; nothing can be touched until it settles
+          I.pull += dt; pile();
+          const u = ease((I.pull - 1.4) / (PULL - 1.4)), k = Z0 + (1 - Z0) * u, s = view.clientWidth / w.W;
+          view.style.transformOrigin = `${((b.x - w.cam.x) * s).toFixed(1)}px ${((b.y - 6 - w.cam.y) * s).toFixed(1)}px`;
+          view.style.transform = k > 1.002 ? `scale(${k.toFixed(4)})` : '';
+          if (I.pull >= PULL) release();
+        }
+        return;
+      }
+      I.t += dt; I.st += dt;
       if (I.st > DUR[I.shot]) next();
     },
     overlay(ctx, v) {
@@ -245,10 +332,9 @@ export function install(G, opts) {
         const fl = 1 - clamp(t / 1.6); if (fl > 0) { ctx.globalAlpha = fl; ctx.fillStyle = '#fff4d8'; ctx.fillRect(0, 0, W + 1, H + 1); }
         const fo = clamp((t - DUR[1] + 0.9) / 0.9); if (fo > 0) { ctx.globalAlpha = fo; ctx.fillStyle = '#060405'; ctx.fillRect(0, 0, W + 1, H + 1); }
         ctx.globalAlpha = 1;
-      } else {
+      } else if (I.shot === 2) {
         // close on her, looking back into the dark. Nothing is said.
         const k = face.k, c = ctx, dip = ease((t - 2.4) / 4) * k * 0.7, turn = false;
-        if (t > 7.6) cue('theme', () => G.music('begin'));
         for (let y = 0; y < H; y += 2) { const g = y / H; c.fillStyle = `rgb(${Math.round(26 + g * 16)},${Math.round(17 + g * 12)},${Math.round(13 + g * 6)})`; c.fillRect(0, y, W + 1, 2); }
         c.globalCompositeOperation = 'lighter'; // daylight from the mouth of the den, behind her
         for (let i = 0; i < 22; i++) { c.globalAlpha = 0.013; c.fillStyle = '#ffe9a8'; const r = (0.12 + i * 0.035) * Math.max(W, H); for (let y = -r; y < r; y += 2) { const hw = Math.sqrt(r * r - y * y) * 0.8; c.fillRect(Math.round(W * 1.04 - hw), Math.round(H * 0.4 + y), Math.round(hw * 2), 2); } }
@@ -260,7 +346,35 @@ export function install(G, opts) {
         c.drawImage(spr, px, py, spr.width * 3, spr.height * 3);
         c.globalCompositeOperation = 'soft-light'; c.globalAlpha = 0.25; c.fillStyle = '#ffd9a0'; c.fillRect(0, 0, W + 1, H + 1); c.globalCompositeOperation = 'source-over';
         const fi = 1 - clamp(t / 1.1); if (fi > 0) { c.globalAlpha = fi; c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1); }
-        const fl = clamp((t - DUR[2] + 0.18) / 0.18); if (fl > 0) { c.globalAlpha = fl; c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W + 1, H + 1); } // the flash
+        const fo = clamp((t - DUR[2] + 1) / 1); if (fo > 0) { c.globalAlpha = fo; c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1); }
+        c.globalAlpha = 1;
+      } else {
+        // the door of the den, and the first time any of them has seen the world
+        const c = ctx;
+        if (G.audio) G.audio.quiet = 0;
+        if (t > 1.2) cue('emerge', () => G.music('emerge')); if (t > 6.3) cue('sq1', () => G.sfx('squeak')); if (t > 7.4) cue('th', () => G.sfx('thump', { vol: 0.5 })); if (t > 8.6) cue('sq2', () => G.sfx('squeak', { vol: 0.6 }));
+        const d = dctx, { mx, gy } = door, K = 2;
+        d.globalAlpha = 1; d.drawImage(door.c, 0, 0);
+        const walk = (t0, dur, ax, ay, bx, by) => { const u = clamp((t - t0) / dur); return [ax + (bx - ax) * ease(u), ay + (by - ay) * ease(u), u]; };
+        const actors = [];
+        { const [x, y, u] = walk(1.6, 4.2, mx - 2, gy - 3, mx + 30, gy + 19); if (t > 1.6) actors.push({ C: cast.mom, x, y, dir: 1, pose: u < 1 ? 'walk' : 'idle', ph: t * 0.85, a: clamp((t - 1.6) / 1.2), blink: (t % 3.7) < 0.14, r: 21 }); }
+        { const [x, y, u] = walk(6.2, 1.4, mx + 2, gy - 2, mx - 14, gy + 24); if (t > 6.2) actors.push({ C: cast.c0, x, y: y - (u < 1 ? Math.abs(Math.sin(t * 10)) * 4 : 0), dir: 5, pose: u < 1 ? 'walk' : t < 8.4 ? 'lie' : 'sit', ph: t * 2.6, a: clamp((t - 6.2) / 0.35), r: 10 }); }
+        { const a1 = walk(8.4, 1, mx + 4, gy - 3, mx + 8, gy + 3), b1 = walk(10, 1.6, mx + 8, gy + 3, mx + 8, gy + 29), go = t > 10, q1 = go ? b1 : a1; if (t > 8.4) actors.push({ C: cast.c1, x: q1[0], y: q1[1], dir: 3, pose: q1[2] < 1 ? 'walk' : go ? 'sit' : 'idle', ph: t * 1.9, a: clamp((t - 8.4) / 0.6), r: 10 }); }
+        actors.sort((p1, p2) => p1.y - p2.y);
+        for (const a of actors) {
+          const fr = a.pose === 'walk' ? Math.floor((a.ph % 1) * a.C.frames) : Math.floor(((t * 0.3) % 1) * a.C.frames), spr = a.C.sprite(a.dir, a.pose, fr, !!a.blink);
+          d.globalAlpha = 0.25 * a.a; d.fillStyle = '#000'; for (let j = -3; j <= 3; j++) { const hw = Math.round(a.r * Math.sqrt(1 - (j / 3.6) ** 2)); d.fillRect(Math.round(a.x) - hw, Math.round(a.y) + j, hw * 2, 1); }
+          d.globalAlpha = a.a; d.drawImage(spr, Math.round(a.x - a.C.ax * K), Math.round(a.y - a.C.ay * K), spr.width * K, spr.height * K);
+        }
+        d.globalAlpha = 1; // butterflies, and the dust of the doorway
+        for (let i = 0; i < 3; i++) { const x = 30 + i * 56 + Math.sin(t * 0.8 + i * 3) * 14, y = 40 + i * 9 + Math.cos(t * 0.6 + i) * 10; d.fillStyle = ['#ffffff', '#ffd23a', '#ffb0c0'][i]; if (Math.sin(t * 20 + i) > 0) { d.fillRect(Math.round(x) - 1, Math.round(y), 1, 2); d.fillRect(Math.round(x) + 1, Math.round(y), 1, 2); } else d.fillRect(Math.round(x), Math.round(y), 1, 2); }
+        c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1);
+        // fill the width; on a tall screen show the card whole in the middle and push in a little as they come out
+        const z = 1.12 + ease(t / DUR[3]) * 0.2, ch = Math.round(Math.min(H, Math.max(W * dc.height / dc.width, H * 0.5))), oy = Math.round((H - ch) / 2);
+        const sh = dc.height / z, sw = Math.min(dc.width, sh * W / ch);
+        c.drawImage(dc, clamp(mx + 16 - sw / 2, 0, dc.width - sw), clamp(gy - 16 - sh / 2, 0, dc.height - sh), sw, sh, 0, oy, W, ch);
+        const fi = 1 - clamp(t / 1.2); if (fi > 0) { c.globalAlpha = fi; c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1); }
+        const fl = clamp((t - DUR[3] + 0.2) / 0.2); if (fl > 0) { c.globalAlpha = fl; c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W + 1, H + 1); } // the flash
         c.globalAlpha = 1;
       }
     },
