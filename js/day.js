@@ -28,10 +28,15 @@ export function install(G, opts) {
     b.lock = true; b.go = false; b.pose = 'lie'; b.yaw = 0.3;
     w.cubs.forEach((c, i) => { c.lead = { x: b.x + (i ? 7 : -4), y: b.y + (i ? 4 : 6) }; c.leadBy = 'camp'; });
     const hungry = G.needs && G.needs.worst && w.cubs.some(c => G.needs.worst(c) === 'hungry');
-    D.owl = hungry ? OWL.hungry : OWL.fine;
+    D.owl = G.nightOwl !== undefined ? G.nightOwl : hungry ? OWL.hungry : OWL.fine; // an area may give the night its own line, or none ('')
   };
   const NIGHT = !!w.S.night; // an area walked after dark: no sun to cross the sky, and you may sleep whenever you find a place
   const wake = () => { // morning: on to the next area if there is one
+    if (G.stayOnWake) { // some mornings belong to the place you slept in
+      G.stayOnWake = false; D.t = 0.02; D.phase = 'day'; D.camp = null; D.hold = false; b.lock = false; b.pose = null;
+      for (const c of w.cubs) { c.lead = null; c.leadBy = null; c.pose = null; c.asleep = false; }
+      if (G.needs && G.needs.reset) G.needs.reset(); if (G.onMorning) G.onMorning(); return;
+    }
     if (G.leave && opts && opts.onLeave) { G.leave(); return; }
     D.t = 0; D.phase = 'day'; D.camp = null; G.notes.length = 0;
     b.lock = false; b.pose = null;
@@ -52,7 +57,7 @@ export function install(G, opts) {
     update(dt) {
       if (NIGHT && !D.dark && G.needs && G.needs.add) { D.dark = true; G.needs.add('bramble', 'fear', 0.3); G.needs.add('moss', 'fear', 0.42); G.needs.add('moss', 'cold', 0.2); G.needs.add('bramble', 'cold', 0.12); } // the dark is new, and they do not like it
       if (D.phase === 'day') {
-        D.t = NIGHT ? 0.3 : Math.min(1, D.t + dt / D.len);
+        D.t = NIGHT ? 0.3 : D.hold ? D.t : Math.min(1, D.t + dt / D.len); // D.hold: a scene that must not be cut short by nightfall
         if (D.going) { if (Math.hypot(b.x - D.going.x, (b.y - D.going.y) / ysc) < 12 || !b.go) { if (Math.hypot(b.x - D.going.x, (b.y - D.going.y) / ysc) < 40) sleep(D.going); else D.going = null; } }
         if (D.t >= 1 && !b.lock) sleep({ id: 'open', kind: 'open', x: b.x, y: b.y });
       } else {
@@ -109,12 +114,14 @@ export function install(G, opts) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       // the owl
       const ow = fade(3, 4) * (1 - fade(8.5, 9.5));
-      if (ow > 0) {
+      if (ow > 0 && D.owl) {
         ctx.font = `8px ${FONT}`; const lines = wrap(ctx, D.owl, Math.min(W - 28, 170)), bw = Math.min(W - 16, 182), bh = lines.length * 10 + 10, bx = Math.round((W - bw) / 2), by = Math.round(H * 0.2);
         ctx.globalAlpha = ow * 0.9; ctx.fillStyle = '#0d1424'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = '#f3ea78'; ctx.fillRect(bx, by, bw, 1); ctx.fillRect(bx, by + bh - 1, bw, 1);
         ctx.globalAlpha = ow; ctx.fillStyle = '#e8f0d0'; lines.forEach((l, k) => ctx.fillText(l, Math.round(W / 2), by + 5 + k * 10));
         ctx.fillStyle = '#9cc08a'; ctx.fillText('the owl', Math.round(W / 2), by - 11);
       }
+      // a dream, when the day has earned one
+      if (G.nightDream) { const da = fade(7.5, 9) * (1 - fade(10.6, 11.4)); if (da > 0) { const im = G.nightDream, k = Math.min((W - 14) / im.width, (H * 0.34) / im.height); ctx.globalAlpha = da; ctx.drawImage(im, Math.round((W - im.width * k) / 2), Math.round(H * 0.08), Math.round(im.width * k), Math.round(im.height * k)); ctx.globalAlpha = 1; } }
       // the day in small pictures
       const pc = fade(11, 12);
       if (pc > 0) {

@@ -4,26 +4,33 @@
 let AC = null, master = null, wet = null, noiseBuf = null, muted = false;
 try { muted = localStorage.getItem('bear-mute') === '1'; } catch (e) { /* no storage: sound stays on */ }
 
+function setup() { // the graph every sound goes through: master, a compressor, and a little room
+  master = AC.createGain(); master.gain.value = muted ? 0 : 0.9;
+  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  wet = AC.createGain(); wet.gain.value = 0.26;
+  for (const [t, fb] of [[0.19, 0.42], [0.31, 0.36]]) {
+    const d = AC.createDelay(1), g = AC.createGain(), lp = AC.createBiquadFilter();
+    d.delayTime.value = t; g.gain.value = fb; lp.type = 'lowpass'; lp.frequency.value = 2200;
+    wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(master);
+  }
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+}
 export function unlock() { // call from a tap: browsers only let sound start inside one
   try {
-    if (!AC) {
-      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-      AC = new C();
-      master = AC.createGain(); master.gain.value = muted ? 0 : 0.9;
-      const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
-      // a little room: two feedback delays
-      wet = AC.createGain(); wet.gain.value = 0.26;
-      for (const [t, fb] of [[0.19, 0.42], [0.31, 0.36]]) {
-        const d = AC.createDelay(1), g = AC.createGain(), lp = AC.createBiquadFilter();
-        d.delayTime.value = t; g.gain.value = fb; lp.type = 'lowpass'; lp.frequency.value = 2200;
-        wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(master);
-      }
-      noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
-      const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
-    }
+    if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); setup(); }
     if (AC.state === 'suspended') AC.resume();
   } catch (e) { AC = null; }
   return AC;
+}
+// render one track to a buffer without playing it (for making recordings of the score)
+export async function renderTrack(id, seconds) {
+  const live = [AC, master, wet, noiseBuf, mus, muted];
+  try {
+    AC = new OfflineAudioContext(2, Math.ceil(44100 * seconds), 44100); muted = false; mus = null; setup();
+    if (id.startsWith('cue:')) CUES[id.slice(4)](0.1); else playSong(SONGS[id]);
+    return await AC.startRendering();
+  } finally { [AC, master, wet, noiseBuf, mus, muted] = live; }
 }
 export function setMuted(m) { muted = m; try { localStorage.setItem('bear-mute', m ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, AC.currentTime, 0.05); }
 export const isMuted = () => muted;
@@ -155,21 +162,45 @@ const SONGS = {
     mel: [[0, 78], [3, 74], [6, 71], [8, 74], [11, 79], [14, 78], [16, 78], [19, 81], [22, 74], [24, 73], [27, 76], [30, 69], [32, 78], [35, 74], [38, 83], [40, 79], [43, 76], [46, 71], [48, 73], [51, 69], [54, 66], [56, 66], [58, 69], [60, 64], [61.5, 62], [64, 59]] },
 };
 // the last walk up: D, rising the whole way, ending on the theme an octave higher than it has ever been
-SONGS.approach = { beat: 0.66, voice: 'piano', len: 76,
-  chords: [[0, 8, [38, 45, 54, 57]], [8, 8, [43, 50, 55, 59]], [16, 8, [35, 47, 54, 59]], [24, 8, [45, 52, 57, 61]], [32, 8, [42, 50, 57, 62]], [40, 8, [43, 50, 59, 62]], [48, 8, [45, 52, 61, 64]], [56, 8, [43, 50, 59, 62]], [64, 12, [38, 50, 57, 62, 66]]],
-  mel: [[0, 62], [2, 66], [4, 69], [6, 74], [8, 71], [10, 74], [12, 79], [14, 78], [16, 74], [18, 78], [20, 81], [22, 78], [24, 76], [26, 73], [28, 76], [30, 81], [32, 78], [34, 81], [36, 86], [38, 85], [40, 83], [42, 79], [44, 83], [46, 86], [48, 85], [50, 81], [52, 85], [54, 88], [56, 78], [58, 81], [60, 76], [62, 74], [64, 86], [68, 90]] };
+SONGS.approach = { beat: 0.68, voice: 'piano', len: 108, cresc: 1,
+  chords: [[0, 8, [38, 45, 54, 57]], [8, 8, [43, 50, 55, 59]], [16, 8, [35, 47, 54, 59]], [24, 8, [45, 52, 57, 61]],
+    [32, 8, [38, 45, 54, 57]], [40, 8, [43, 50, 59, 62]], [48, 8, [40, 47, 55, 59]], [56, 8, [45, 52, 61, 64]],
+    [64, 8, [42, 50, 57, 62]], [72, 8, [43, 50, 59, 62]], [80, 8, [45, 52, 61, 64]], [88, 4, [47, 54, 62, 66]], [92, 4, [45, 52, 61, 64]], [96, 12, [38, 50, 57, 62, 66]]],
+  mel: [[0, 62], [4, 66], [6, 69], [8, 71], [12, 67], [16, 66], [20, 71], [22, 74], [24, 73], [28, 69],
+    [32, 66], [34, 69], [36, 74], [38, 73], [40, 71], [42, 74], [44, 79], [46, 78], [48, 76], [50, 79], [52, 83], [54, 79], [56, 81], [58, 76], [60, 81], [62, 85],
+    [64, 78], [65, 81], [66, 86], [68, 85], [70, 81], [72, 83], [73, 86], [74, 91], [76, 90], [78, 86], [80, 85], [82, 88], [84, 93], [86, 90], [88, 90], [90, 93], [92, 88], [94, 86],
+    [96, 90], [97.5, 93], [99, 98], [102, 102]] };
 // the lake: the theme said plainly at last, slow and full, twice through
-SONGS.lake = { beat: 0.8, voice: 'piano', len: 72, twice: true,
+SONGS.lake = { beat: 0.8, voice: 'piano', len: 72, twice: true, cresc: 0.45,
   chords: [[0, 8, [38, 45, 54, 57, 62]], [8, 8, [37, 45, 52, 57]], [16, 8, [35, 47, 54, 59]], [24, 8, [43, 50, 55, 59]], [32, 8, [38, 45, 54, 57, 62]], [40, 8, [40, 47, 52, 55]], [48, 8, [45, 52, 57, 61]], [56, 8, [43, 50, 55, 59]], [64, 8, [38, 45, 54, 57, 62]]],
   mel: [[0, 66], [2, 69], [4, 64], [6, 62], [8, 69], [10, 73], [12, 76], [16, 74], [18, 78], [20, 71], [22, 74], [24, 71], [26, 74], [28, 79], [32, 78], [34, 81], [36, 76], [38, 74], [40, 79], [42, 76], [44, 71], [48, 73], [50, 76], [52, 81], [54, 79], [56, 78], [58, 74], [60, 69], [61.5, 66], [64, 62], [67, 74]] };
 function playSong(sg) {
-  const t0 = AC.currentTime + 0.15, B = sg.beat, v = sg.voice === 'bell' ? bell : piano;
+  const t0 = AC.currentTime + 0.15, B = sg.beat, v = sg.voice === 'bell' ? bell : piano, L = sg.len, C = sg.cresc || 0;
+  // a song marked `cresc` grows as it goes: louder, then a bass an octave down, then the tune in octaves,
+  // then broken chords running under it, so the last third is several times the size of the first
   const pass = (at, up) => {
-    for (const [b0, len, ch] of sg.chords) { pad(ch, t0 + at + b0 * B, len * B + 1.5, 0.045); piano(ch[0], t0 + at + b0 * B, 0.085, len * B); }
-    for (const [b0, n] of sg.mel) { v(n, t0 + at + b0 * B, sg.voice === 'bell' ? 0.065 : 0.13, sg.voice === 'bell' ? 6 : 3.4); if (up) piano(n + 12, t0 + at + b0 * B + 0.02, 0.045, 2.6); }
+    for (const [b0, len, ch] of sg.chords) {
+      const u = b0 / L, when = t0 + at + b0 * B;
+      pad(ch, when, len * B + 1.5, 0.045 * (C ? 0.45 + 1.5 * u * C : 1)); piano(ch[0], when, 0.085 * (C ? 0.7 + 0.6 * u : 1), len * B);
+      if (C && u > 0.3) piano(ch[0] - 12, when, 0.06 + 0.07 * u, len * B + 1);
+      if (C && u > 0.55) for (let k = 0; k < len; k++) piano(ch[1 + (k % (ch.length - 1))] + 12, when + k * B, 0.03 + 0.05 * u, 1.4);
+      if (C && u > 0.8) pad(ch.map(n => n + 12), when, len * B + 2, 0.03 * C);
+    }
+    for (const [b0, n] of sg.mel) {
+      const u = b0 / L, when = t0 + at + b0 * B, vol = (sg.voice === 'bell' ? 0.065 : 0.13) * (C ? 0.55 + 0.75 * u * C : 1);
+      v(n, when, vol, sg.voice === 'bell' ? 6 : 3.4);
+      if (up || (C && u > 0.45)) piano(n + 12, when + 0.02, vol * (C ? 0.3 + 0.4 * u : 0.35), 2.8);
+      if (C && u > 0.75) piano(n - 12, when, vol * 0.45, 3.2);
+    }
   };
   pass(0, false); if (sg.twice) pass(sg.len * B, true);
   return sg.len * B * (sg.twice ? 2 : 1) + 4;
+}
+// for listening outside the game: the menu's music list
+export const TRACKS = [['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['Night camp', 'cue:night']];
+export function playTrack(id) {
+  if (!unlock()) return; hushMusic(0.4);
+  setTimeout(() => { if (id.startsWith('cue:')) CUES[id.slice(4)](AC.currentTime + 0.1); else playSong(SONGS[id]); }, 500);
 }
 
 export function install(G) {

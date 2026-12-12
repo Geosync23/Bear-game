@@ -26,6 +26,11 @@ function measure() {
   ctx.imageSmoothingEnabled = false;
 }
 
+// the music, to listen to on its own
+{ const box = document.createElement('div'); box.style.cssText = 'grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0 10px';
+  box.innerHTML = '<b style="width:100%;color:#f3ea78;font-size:15px">Music</b>';
+  for (const [name, id] of audio.TRACKS) { const b = document.createElement('button'); b.textContent = '\u25B6 ' + name; b.style.cssText = 'font:inherit;font-size:13px;color:#e8f0d0;background:rgba(8,18,14,.8);border:2px solid rgba(232,240,208,.35);padding:6px 9px;cursor:pointer'; b.onclick = () => audio.playTrack(id); box.appendChild(b); }
+  $('grid').appendChild(box); }
 AREAS.forEach((a, i) => { // straight to a day, for a look
   const b = document.createElement('button'); b.className = 'card';
   b.innerHTML = `<div class="sw">${a.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>Day ${i + 1}. ${a.title || a.name}</b><span>Play from here</span><small>the game</small>`;

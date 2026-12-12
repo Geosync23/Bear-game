@@ -581,6 +581,13 @@ MODELS.keeper = Object.assign({}, MODELS.hedgehog, { look: Object.assign({}, MOD
 // the old badger's grand-kits: the same animal at half the size
 MODELS.badgerkit = Object.assign({}, MODELS.badger, { look: Object.assign({}, MODELS.badger.look, { scale: ((MODELS.badger.look || {}).scale || 1) * 0.72 }) });
 
+// the lake's large animals, drawn from the deer: an old cow elk (big, grey-brown, pale about the muzzle), a cow moose (bigger, dark), her calf
+{
+  const D0 = MODELS.deer, sc = (D0.look && D0.look.scale) || 1, mk = (scale, fur, belly) => Object.assign({}, MODELS.doe, { look: Object.assign({}, D0.look, { scale: sc * scale }), ramps: Object.assign({}, D0.ramps, { fur, belly }) });
+  MODELS.elk = mk(1.42, ['#4a3a30', '#6e5a48', '#927a62', '#b49c80', '#d4c2a6'], ['#c8bca8', '#e6dccc', '#fffaf0']);
+  MODELS.moose = mk(1.6, ['#241812', '#3a2618', '#523622', '#6e4a30', '#8a6444'], ['#5a4634', '#7a644c', '#9c866a']);
+  MODELS.moosecalf = mk(0.8, ['#4a2e1c', '#6e4428', '#946038', '#b47e4c', '#d0a068'], ['#a88a62', '#d4bc90', '#f0e0bc']);
+}
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 

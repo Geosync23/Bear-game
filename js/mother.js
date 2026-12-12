@@ -30,8 +30,9 @@ export function install(G) {
       w.lift += ((M.standing ? 0.14 : 0) - w.lift) * Math.min(1, dt * 4);
       { // while she stands, dragging the finger looks around: the view follows the drag, up to most of a screen
         const o = w.camOff, lim = 0.6; let tx = 0, ty = 0;
-        if (M.standing && M.p0) { tx = Math.max(-w.W * lim, Math.min(w.W * lim, (w.ptr.x - M.p0.x) * 2.2)); ty = Math.max(-w.H * lim, Math.min(w.H * lim, (w.ptr.y - M.p0.y) * 2.2)); }
-        const k = Math.min(1, dt * (M.standing ? 7 : 3.5)); o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; if (!M.standing && Math.abs(o.x) + Math.abs(o.y) < 0.3) o.x = o.y = 0;
+        if (w.camWant) { tx = w.camWant.x; ty = w.camWant.y; } // a scene is pointing the view somewhere
+        else if (M.standing && M.p0) { tx = Math.max(-w.W * lim, Math.min(w.W * lim, (w.ptr.x - M.p0.x) * 2.2)); ty = Math.max(-w.H * lim, Math.min(w.H * lim, (w.ptr.y - M.p0.y) * 2.2)); }
+        const k = Math.min(1, dt * (w.camWant ? (w.camWant.k || 0.9) : M.standing ? 7 : 3.5)); o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; if (!M.standing && Math.abs(o.x) + Math.abs(o.y) < 0.3) o.x = o.y = 0;
       }
       if (M.standing) { // the cubs try it too, and go over backwards
         M.st += dt;

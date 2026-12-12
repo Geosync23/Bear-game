@@ -13,7 +13,7 @@ const LEAF = ['#5a2a12', '#8a4418', '#b86a22', '#d8963a'].map(hex);
 
 // A close look into the den. Four beds of hay and sticks: one large, three small.
 // Two of the small ones are rumpled from a winter of use. The third is neat.
-function card() {
+export function card() {
   const W = 184, H = 132, buf = new Buf(W, H), R = rng(11);
   const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   // light comes in low from the mouth of the den, off to the left
