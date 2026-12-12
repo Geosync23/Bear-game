@@ -555,6 +555,7 @@ function nearStream(w, x, y) { // [distance, px, py] to the nearest point of any
 }
 const FLOOD = {
   id: 'muskrat', first: 'hide', leave: 210, back: 120,
+  atDoor(E) { return E.near(E.homeP, 105) || E.near(E.bank, 105); },
   home(E) { const s = E.state; return s === 'jam' ? E.J : s === 'kits' ? E.mid : s === 'reward' || s === 'lore' ? E.store : E.M; },
   setup(E) {
     const m = E.G.spots.muskrat, P = a => ({ x: a[0], y: a[1] });
@@ -634,7 +635,11 @@ const FLOOD = {
   },
   states: {
     hide: { // not until the ducks have had the pond to themselves and gone
-      update(E) { const D = E.G.life && E.G.life.duck; if (!D || D.state === 'swim') { E.M.hidden = false; E.go('circle'); } },
+      update(E) {
+        const D = E.G.life && E.G.life.duck, M = E.M;
+        if (FLOOD.atDoor(E)) { M.hidden = false; M.x = E.homeP.x; M.y = E.homeP.y; if (E.G.fx && E.G.fx.splash) E.G.fx.splash(M.x, M.y, 0.8); E.go('ask'); } // at her door: out she pops, whatever the ducks are doing
+        else if (!D || D.state === 'swim') { M.hidden = false; E.go('circle'); }
+      },
     },
     circle: { // seen from the trail: round and round in front of her own front door
       update(E, dt) {
@@ -643,7 +648,7 @@ const FLOOD = {
         E.nagT -= dt;
         if (d < 150 && E.onScreen(M) && E.nagT < 0 && !E.talking) { E.nagT = 6; E.say(M, E.once('c1') ? ['No, no, no, no.'] : E.once('c2') ? ['Not the burrow. Not the burrow!'] : E.once('c3') ? ['Three springs. Three!'] : []); }
         if (d < 120 && E.flags.c1 && !E.talking && E.once('frog')) G.gossip(M, ["Water's up.", 'Has been since the big branch came down.'], { delay: 0.4 });
-        if (d < 62) E.go('ask');
+        if (d < 90 || FLOOD.atDoor(E)) E.go('ask');
       },
     },
     ask: {
