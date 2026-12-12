@@ -245,7 +245,7 @@ const BADGER = {
 const CUE = 0.62; // strain at which the fawn flinches: let go between here and 1
 const FAWN = {
   id: 'fawn', first: 'cry', leave: 215, back: 170,
-  home: E => E.T,
+  home: E => ((E.state === 'cry' || E.state === 'plead') && E.doe ? E.doe : E.T), // while she pleads on the path, 'here' is beside her
   setup(E) {
     const sp = E.G.spots, w = E.w, R = rng(977), T = E.T = { x: sp.thicket[0], y: sp.thicket[1] };
     E.fawn = E.actor('fawn', T.x, T.y, { yaw: 0.9 });
