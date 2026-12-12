@@ -21,6 +21,8 @@ export function install(G) {
   const m = /[?&]day=(\d+)/.exec(location.search);
   const D = G.day = { t: 0, len: m ? +m[1] : 600, phase: 'day', going: null, camp: null, nt: 0 };
   const ysc = w.ysc;
+  // how far the cubs range: at her heels in the first minutes, bolder as the day goes, close again when the light fails
+  G.cubs = { indep: 0.04, strays: 0, base: (w.S.cubs && w.S.cubs.indep) || [0.04, 0.5] };
   const sleep = camp => {
     D.phase = 'night'; D.camp = camp; D.nt = 0; D.going = null;
     b.lock = true; b.go = false; b.pose = 'lie'; b.yaw = 0.3;
@@ -51,6 +53,7 @@ export function install(G) {
         for (const c of w.cubs) if (c.state === 'idle' && D.nt > 1) { c.pose = 'lie'; c.asleep = D.nt > 4; }
         b.blink = D.nt > 5 ? -0.01 : b.blink; // eyes stay shut once she is asleep
       }
+      { const [a0, a1] = G.cubs.base, up = Math.min(1, D.t / 0.6), dusk = Math.max(0, (D.t - 0.72) / 0.28); G.cubs.indep = D.phase === 'day' ? (a0 + (a1 - a0) * up) * (1 - dusk * 0.7) : 0; }
       // light
       let i = 0; while (i < KEYS.length - 2 && D.t > KEYS[i + 1][0]) i++;
       const A = KEYS[i], B = KEYS[i + 1], u = Math.max(0, Math.min(1, (D.t - A[0]) / (B[0] - A[0])));

@@ -343,12 +343,27 @@ export function stepCub(W, c, i, dt) {
   if (!c.a && !c.wet && c.shakeDue && !c.lead) { c.a = { k: 'shake', t: 0, dur: 0.75 }; c.shakeDue = false; }
   if (c.a) { runAct(W, c, i, dt, P, G, fx); steps(W, c, fx, 0.55, R); return; }
 
+  // how far the cubs range. Fresh out of the den they stay at her heels; with every hour, and every day, further.
+  const ind = G && G.cubs ? G.cubs.indep : 0.5;
+  if (c.called > 0 || c.lead || scared || mood.sit) c.stray = null;
   let tx, ty, sp = 0, mode;
   if (c.lead) { tx = c.lead.x; ty = c.lead.y; mode = 'lead'; }
+  else if (c.stray) { // off on business of its own: it stays there until she calls, comes close, or is nearly out of sight
+    const s = c.stray; s.t += dt; tx = s.x; ty = s.y; mode = 'stray';
+    if (dm > 150 && !s.cried && s.t > 4) { s.cried = true; if (G) G.sfx('squeak', { x: c.x, y: c.y }); if (fx) fx.burst(c.x, c.y - 8, 'star', 3, 8); }
+    if (dm < 30 && s.t > 2.5 || dm > 250 || s.t > 40) { c.stray = null; c.rush = dm > 60; c.cool = 10 + R() * 10; }
+    else if (dist(W, c.x, c.y, s.x, s.y) < 8 && s.t > s.next) { s.next = s.t + 3 + R() * 4; const a = R() * TAU, l = 6 + R() * 16, nx = s.x + Math.cos(a) * l, ny = s.y + Math.sin(a) * l * ysc; if (W.inside(nx, ny) > 8 && W.kindAt(nx, ny) !== 2) { s.x = nx; s.y = ny; } }
+  }
   else if (scared && c.called <= 0) { tx = b.x - hx * 7 - hy * c.side * 5; ty = b.y + (-hy * 7 + hx * c.side * 5) * ysc; mode = 'hide'; }
   else if (b.moving || b.idle < 1.3 || c.called > 0) {
     // cubs do not march: they trail, overtake and veer off, then gallop back
-    if (c.t <= 0 || c.fa === undefined) { c.t = 1.2 + R() * 2.6; const ahead = b.moving && R() < (i ? 0.22 : 0.42); c.fa = ahead ? 10 + R() * 30 : -(13 + i * 6 + R() * 22); c.fs = (R() - 0.5) * (ahead ? 80 : 56); }
+    if (c.t <= 0 || c.fa === undefined) { c.t = 1.2 + R() * 2.6; const ahead = b.moving && R() < Math.min(0.7, (i ? 0.22 : 0.42) * (0.15 + ind * 1.7)); c.fa = ahead ? 8 + R() * (10 + ind * 60) : -(10 + i * 5 + R() * (6 + ind * 38)); c.fs = (R() - 0.5) * (ahead ? 20 + ind * 130 : 16 + ind * 90); }
+    // and now and then one simply goes off to look at something, and has to be fetched or called
+    c.strayCd = (c.strayCd === undefined ? 20 : c.strayCd) - dt;
+    if (b.moving && c.called <= 0 && c.strayCd < 0 && ind > 0.18 && !mood.sit && !c.wet && R() < dt * 0.14 * ind * (i ? 0.7 : 1.3)) {
+      const a = b.yaw + (R() < 0.5 ? 1 : -1) * (0.7 + R() * 1.2), l = 60 + R() * (40 + ind * 90), sx = b.x + Math.cos(a) * l, sy = b.y + Math.sin(a) * l * ysc;
+      if (W.inside(sx, sy) > 12 && W.kindAt(sx, sy) !== 2) { c.stray = { x: sx, y: sy, t: 0, next: 0 }; c.strayCd = 14 + R() * 16; if (G && G.cubs) G.cubs.strays++; }
+    }
     if (c.called > 0 || !b.moving) { c.fa = -(15 + i * 9); c.fs = c.side * 8; }
     const fa = c.fa - (c.called > 0 ? 0 : mood.lag * 24);
     tx = b.x + hx * fa - hy * c.fs; ty = b.y + (hy * fa + hx * c.fs) * ysc; c.px = c.py = 0;
