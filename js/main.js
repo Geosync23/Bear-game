@@ -190,12 +190,22 @@ function titleState() {
   const s = saves.read(), go = splash.querySelector('.go');
   go.textContent = s ? `Tap to continue · day ${s.area + 1}, ${s.name}` : 'Tap to start';
   newGame.style.display = s ? 'block' : 'none';
+  reloadBtn.style.display = 'block';
 }
 splash.onclick = () => {
-  audio.unlock(); splash.style.display = 'none'; newGame.style.display = 'none';
+  audio.unlock(); splash.style.display = 'none'; newGame.style.display = 'none'; reloadBtn.style.display = 'none';
   const s = saves.read();
   if (s && s.area < AREAS.length) { areaIdx = s.area; pendingLoad = s; fromSplash = false; } else { areaIdx = 0; fromSplash = true; try { localStorage.removeItem('bear-fat'); } catch (e) { /* nothing stored */ } }
   show('play');
+};
+const reloadBtn = $('reload');
+// Fetch every file again past the cache, then reload: for when a new build will not show up.
+reloadBtn.onclick = async e => {
+  e.stopPropagation(); reloadBtn.textContent = 'Reloading...';
+  const urls = new Set([location.href.split('#')[0]]);
+  for (const r of performance.getEntriesByType('resource')) if (r.name.startsWith(location.origin)) urls.add(r.name);
+  try { await Promise.race([Promise.all([...urls].map(u => fetch(u, { cache: 'reload' }).catch(() => 0))), new Promise(r => setTimeout(r, 6000))]); } catch (err) { /* fine */ }
+  location.reload();
 };
 newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); localStorage.removeItem('bear-fat'); } catch (err) { /* fine */ } titleState(); };
 titleState();
