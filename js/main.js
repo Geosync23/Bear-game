@@ -8,8 +8,8 @@ import { Creature, setBear } from './creatures.js';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv2 = $('view'), cv3 = $('view3d'), ctx = cv2.getContext('2d');
 const menu = $('menu'), hud = $('hud'), load = $('load'), hint = $('hint');
-let lowQ = false, slow = 0, zoom = 1.2;
-try { const z = +localStorage.getItem('bear-zoom'); if (z >= 0.7 && z <= 2.6) zoom = z; } catch (e) { /* default zoom */ }
+let lowQ = false, slow = 0, zoom = 1.5;
+try { const z = +localStorage.getItem('bear-zoom2'); if (z >= 0.7 && z <= 2.6) zoom = z; } catch (e) { /* default zoom */ }
 let scene = null, cur = -1, W = 0, H = 0, scale = 1, q = 1, last = 0, token = 0;
 
 function measure() {
@@ -92,7 +92,7 @@ function setZoom(z) {
   const q0 = q, s0 = scale; zoom = z;
   if (!scene || !scene.resize) return;
   measure(); if (q !== q0 || scale !== s0) scene.resize(W, H, q);
-  try { localStorage.setItem('bear-zoom', String(zoom)); } catch (e) { /* not saved */ }
+  try { localStorage.setItem('bear-zoom2', String(zoom)); } catch (e) { /* not saved */ }
 }
 const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
 stage.addEventListener('pointerdown', e => {

@@ -448,7 +448,8 @@ export class World {
       c.ph = (c.ph + dt * 0.4) % 1;
       if (c.kind === 'deer' && c.state === 'idle' && d < 130) { let da = Math.atan2(-dy, -dx) - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -dt * 3, dt * 3); }
       if (!b.moving && b.idle > 1 && d < 34 && c.heart < 0) { c.heart = 7; this.emotes.push({ c, t: 0 }); }
-      if (c.kind === 'rabbit' && !b.moving && b.idle > 1.5 && d < 110 && d > 26 && R() < dt * 0.6) go(b.x + dx / d * 20, b.y + dy / d * 20 * ysc, 'walk');
+      if (c.kind === 'rabbit' && d < 40 && c.state !== 'flee') go(b.x + dx / (d + 0.01) * 58, b.y + dy / (d + 0.01) * 58 * ysc, 'walk'); // curious, but not underfoot
+      else if (c.kind === 'rabbit' && !b.moving && b.idle > 1.5 && d < 120 && d > 62 && R() < dt * 0.6) go(b.x + dx / d * 50, b.y + dy / d * 50 * ysc, 'walk');
       else if (c.t <= 0) {
         const r = R();
         if (r < 0.5) { const a = R() * TAU, l = 20 + R() * 50; go(c.x + Math.cos(a) * l, c.y + Math.sin(a) * l * ysc, 'walk'); }

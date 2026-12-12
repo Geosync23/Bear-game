@@ -129,7 +129,7 @@ export function install(G) {
     const first = B.p.id === 'berry0'; if (first) B.bites = 3; // the bush by the den: one go, and everybody eats
     B.bites++; pickBerries(B);
     for (let i = 0; i < 5; i++) puff(B.x + (R() - 0.5) * B.r, B.y - 2, 6 + R() * 8, (R() - 0.5) * 22, (R() - 0.5) * 6, 14 + R() * 18, 0.6, i & 1 ? B.col : '#4aa448');
-    if (first) { N.feed('mother', 0.42); N.feed('bramble', 0.5); N.feed('moss', 0.5); } else N.feed('family', 0.13);
+    if (first) { N.feed('mother', 0.42); N.feed('bramble', 0.5); N.feed('moss', 0.5); } else { N.feed('mother', 0.13); N.feed('bramble', 0.16); N.feed('moss', 0.16); } // every bite shows on all three bars
     G.note('berries', 'Ate berries');
   }
 
