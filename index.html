@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bear — pixel forest art style demos</title>
+<meta name="claude:search" content="A tech demo for a pixel art game about being a bear in a living forest. Pick one of six art styles, then tap or hold to walk the bear through swaying trees, falling leaves, water and wildlife. Five procedural 2D pixel art scenes plus one real-time 3D scene filtered to look like pixel art.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0a1410; overflow: hidden; color: #e8f0d0;
+    font-family: 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: pointer; }
+  #stage canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; display: none; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: none; align-items: center; gap: 6px; padding: 8px; pointer-events: none; }
+  #hud button, .card { font: inherit; color: inherit; cursor: pointer; }
+  #hud button { pointer-events: auto; background: rgba(8, 18, 14, .72); border: 2px solid rgba(232, 240, 208, .35); padding: 5px 10px; font-size: 15px; line-height: 1; }
+  #hud button:active { background: rgba(60, 90, 50, .9); }
+  #name { flex: 1; text-align: center; font-size: 16px; text-shadow: 0 2px 0 #06100c, 2px 0 0 #06100c, -2px 0 0 #06100c, 0 -2px 0 #06100c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 14px; pointer-events: none; opacity: 0; transition: opacity 1.2s;
+    text-shadow: 0 2px 0 #06100c, 2px 0 0 #06100c, -2px 0 0 #06100c, 0 -2px 0 #06100c; }
+  #menu { position: fixed; inset: 0; overflow-y: auto; background: radial-gradient(ellipse at 50% 0%, #1d3a26 0%, #0a1410 70%); }
+  #menu .in { max-width: 860px; margin: 0 auto; padding: 26px 16px 40px; }
+  h1 { font-size: 44px; margin: 0; letter-spacing: 4px; color: #f3ea78; text-shadow: 0 4px 0 #3a752d; font-weight: 600; }
+  .sub { margin: 6px 0 20px; color: #9cc08a; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .card { text-align: left; background: #10201a; border: 2px solid #2c4a34; padding: 12px; display: block; width: 100%; }
+  .card:hover, .card:focus-visible { border-color: #f3ea78; outline: none; }
+  .card:active { transform: translateY(2px); }
+  .card b { display: block; font-size: 19px; font-weight: 600; margin: 8px 0 2px; }
+  .card span { color: #9cc08a; font-size: 14px; }
+  .card small { color: #6a8c66; font-size: 12px; display: block; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
+  .sw { display: flex; height: 26px; }
+  .sw i { flex: 1; }
+  #load { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0a1410; font-size: 18px; color: #9cc08a; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="view"></canvas><canvas id="view3d"></canvas></div>
+<div id="hud">
+  <button id="back" aria-label="All styles">&#9776; Styles</button>
+  <div id="name"></div>
+  <button id="prev" aria-label="Previous style">&#9664;</button>
+  <button id="next" aria-label="Next style">&#9654;</button>
+</div>
+<div id="hint">Tap to walk &middot; hold to keep walking</div>
+<div id="menu"><div class="in">
+  <h1>BEAR</h1>
+  <p class="sub">Art-style tech demo &mdash; six living forests. Pick one, then tap or hold to walk.</p>
+  <div class="grid" id="grid"></div>
+</div></div>
+<div id="load">Growing a forest&hellip;</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
