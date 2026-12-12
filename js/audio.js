@@ -95,6 +95,16 @@ const SFX = {
   hiss: (t, v) => noise(t, 0.55, 'bandpass', 5200, 3600, 0.12 * v, 1.4, 0.5),
   nightjar: (t, v) => { for (let i = 0; i < 16; i++) tone(t + i * 0.045, 0.03, 1350 + (i % 2) * 90, 1300, 0.035 * v, 'triangle', 0.7); },
   chime: (t, v) => { for (const [o, f] of [[0, 1480], [0.09, 1976], [0.2, 2217]]) tone(t + o, 0.9, f, f, 0.05 * v, 'sine', 0.9); },
+  // the mother's call: a low two-part moan that rises and falls, with breath in it
+  call: (t, v) => {
+    for (const [f0, f1, f2, d, type, g] of [[118, 168, 104, 0.85, 'sawtooth', 0.2], [121, 172, 106, 0.85, 'sawtooth', 0.14], [236, 330, 208, 0.7, 'triangle', 0.07]]) {
+      const o = AC.createOscillator(), gn = AC.createGain(), lp = AC.createBiquadFilter(); o.type = type; lp.type = 'lowpass'; lp.frequency.value = 720; lp.Q.value = 2.2;
+      o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + d * 0.35); o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(g * v, t + 0.09); gn.gain.setValueAtTime(g * v, t + d * 0.6); gn.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(lp); lp.connect(gn); out(gn, 0.5); o.start(t); o.stop(t + d + 0.05);
+    }
+    noise(t, 0.8, 'bandpass', 520, 380, 0.16 * v, 1.6);
+  },
   step: (t, v) => noise(t, 0.06, 'lowpass', 520, 200, 0.1 * v),
 };
 
@@ -118,6 +128,8 @@ const CUES = {
   moonrise(t) { pad([35, 47, 54, 59], t, 14, 0.05); pad([31, 43, 50, 59], t + 13, 14, 0.05); pad([28, 40, 47, 55], t + 26, 14, 0.045);
     [[78, 1.5], [81, 4.5], [76, 7.6], [74, 10.8], [83, 14.5], [81, 17.8], [78, 21.4], [86, 27], [83, 30.5], [78, 34]].forEach(([n, o]) => bell(n, t + o, 0.07, 6));
     [[35, 0], [31, 13], [28, 26]].forEach(([n, o]) => piano(n, t + o, 0.1, 9)); },
+  // the elk: one low string, and the family's four notes so far apart they are almost not a tune
+  elk(t) { pad([35, 47], t, 12, 0.05); pad([31, 43, 50], t + 10, 9, 0.05); pad([38, 45, 54, 57], t + 18, 16, 0.055); piano(66, t + 1, 0.1, 6); piano(69, t + 5.5, 0.1, 6); piano(64, t + 11, 0.1, 8); piano(62, t + 19, 0.11, 10); piano(50, t + 19, 0.08, 10); piano(74, t + 26, 0.06, 8); },
   nod(t) { piano(74, t, 0.06, 2); piano(78, t + 0.16, 0.05, 2.4); },
 };
 
@@ -137,6 +149,14 @@ const SONGS = {
     chords: [[0, 8, [35, 47, 54, 59]], [8, 8, [31, 43, 50, 59]], [16, 8, [38, 45, 54, 57]], [24, 8, [33, 45, 52, 57]], [32, 8, [35, 47, 54, 59]], [40, 8, [28, 40, 47, 55]], [48, 8, [30, 42, 49, 57]], [56, 12, [35, 47, 54, 59]]],
     mel: [[0, 78], [3, 74], [6, 71], [8, 74], [11, 79], [14, 78], [16, 78], [19, 81], [22, 74], [24, 73], [27, 76], [30, 69], [32, 78], [35, 74], [38, 83], [40, 79], [43, 76], [46, 71], [48, 73], [51, 69], [54, 66], [56, 66], [58, 69], [60, 64], [61.5, 62], [64, 59]] },
 };
+// the last walk up: D, rising the whole way, ending on the theme an octave higher than it has ever been
+SONGS.approach = { beat: 0.66, voice: 'piano', len: 76,
+  chords: [[0, 8, [38, 45, 54, 57]], [8, 8, [43, 50, 55, 59]], [16, 8, [35, 47, 54, 59]], [24, 8, [45, 52, 57, 61]], [32, 8, [42, 50, 57, 62]], [40, 8, [43, 50, 59, 62]], [48, 8, [45, 52, 61, 64]], [56, 8, [43, 50, 59, 62]], [64, 12, [38, 50, 57, 62, 66]]],
+  mel: [[0, 62], [2, 66], [4, 69], [6, 74], [8, 71], [10, 74], [12, 79], [14, 78], [16, 74], [18, 78], [20, 81], [22, 78], [24, 76], [26, 73], [28, 76], [30, 81], [32, 78], [34, 81], [36, 86], [38, 85], [40, 83], [42, 79], [44, 83], [46, 86], [48, 85], [50, 81], [52, 85], [54, 88], [56, 78], [58, 81], [60, 76], [62, 74], [64, 86], [68, 90]] };
+// the lake: the theme said plainly at last, slow and full, twice through
+SONGS.lake = { beat: 0.8, voice: 'piano', len: 72, twice: true,
+  chords: [[0, 8, [38, 45, 54, 57, 62]], [8, 8, [37, 45, 52, 57]], [16, 8, [35, 47, 54, 59]], [24, 8, [43, 50, 55, 59]], [32, 8, [38, 45, 54, 57, 62]], [40, 8, [40, 47, 52, 55]], [48, 8, [45, 52, 57, 61]], [56, 8, [43, 50, 55, 59]], [64, 8, [38, 45, 54, 57, 62]]],
+  mel: [[0, 66], [2, 69], [4, 64], [6, 62], [8, 69], [10, 73], [12, 76], [16, 74], [18, 78], [20, 71], [22, 74], [24, 71], [26, 74], [28, 79], [32, 78], [34, 81], [36, 76], [38, 74], [40, 79], [42, 76], [44, 71], [48, 73], [50, 76], [52, 81], [54, 79], [56, 78], [58, 74], [60, 69], [61.5, 66], [64, 62], [67, 74]] };
 function playSong(sg) {
   const t0 = AC.currentTime + 0.15, B = sg.beat, v = sg.voice === 'bell' ? bell : piano;
   const pass = (at, up) => {

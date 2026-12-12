@@ -1,6 +1,6 @@
 import { STYLES } from './styles.js';
 import { World } from './world.js';
-import { AREAS } from './areas2.js';
+import { AREAS } from './areas3.js';
 import { attach } from './game.js';
 import * as audio from './audio.js';
 import * as saves from './save.js';
@@ -47,7 +47,7 @@ function nextArea() {
     token++; if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
     scene = null; areaIdx = 0; try { localStorage.setItem('bear-area', '0'); } catch (e) { /* not saved */ }
     cv2.style.display = 'none'; hud.style.display = 'none'; load.style.display = 'flex';
-    load.innerHTML = '<span style="max-width:300px;line-height:1.5">The trees stop here. The lake is one more day up.<br><br>To be continued.<br><br><small style="color:#9cc08a">tap to return to the title</small></span>';
+    load.innerHTML = '<span style="max-width:300px;line-height:1.5">The far stream runs down the other side of the mountain, and the leaves there have begun to turn.<br><br>To be continued.<br><br><small style="color:#9cc08a">tap to return to the title</small></span>';
     saves.clear();
     load.onclick = () => { load.onclick = null; load.style.display = 'none'; load.textContent = ''; splash.style.display = 'flex'; titleState(); };
     return;
@@ -195,5 +195,5 @@ muteLabel();
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
-else if (/^#play[123]?$/.test(location.hash)) { splash.style.display = 'none'; areaIdx = Math.max(0, (+location.hash.slice(5) || 1) - 1); show('play'); }
+else if (/^#play[1-5]?$/.test(location.hash)) { splash.style.display = 'none'; areaIdx = Math.max(0, (+location.hash.slice(5) || 1) - 1); show('play'); }
 window.__bear = { get scene() { return scene; } };

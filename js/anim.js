@@ -275,7 +275,7 @@ function runAct(W, c, i, dt, P, G, fx) {
       const f = a.f;
       if (a.at === 0) { if (go(W, c, f.hx, f.hy + 2, 26, dt, P, fx) < 9) { a.at = 1; a.t = 0; f.hold = { x: 0, y: 0, z: 0 }; } if (c.a !== a) return; show(c, 'walk', dt, c.ph); if (a.t > 6) endAct(W, c); return; }
       const nx = c.x + Math.cos(c.yaw) * 6.5, ny = c.y + Math.sin(c.yaw) * 6.5 * ysc;
-      if (a.at === 1) { f.hold.x = nx; f.hold.y = ny; f.hold.z = 9; show(c, a.t < 0.5 ? 'sit' : 'sit+peer', dt); if (a.t > 1.7) { a.at = 2; a.t = 0; } return; }
+      if (a.at === 1) { if (!f.hold) f.hold = { x: nx, y: ny, z: 9 }; f.hold.x = nx; f.hold.y = ny; f.hold.z = 9; show(c, a.t < 0.5 ? 'sit' : 'sit+peer', dt); if (a.t > 1.7) { a.at = 2; a.t = 0; } return; }
       if (a.at === 2) {
         show(c, 'sneeze', dt, a.t / ONCE.sneeze);
         if (!a.sn && a.t > ONCE.sneeze * 0.53) { a.sn = 1; f.hold = null; const an = R() * TAU; f.hx += Math.cos(an) * 40; f.hy += Math.sin(an) * 16; if (fx) { fx.puff(nx, ny, 8); fx.burst(nx, ny, 'star', 3, 8); } if (sfx) sfx('sneeze', { x: c.x, y: c.y }); }
@@ -324,6 +324,17 @@ function runAct(W, c, i, dt, P, G, fx) {
   if (c.a === a && a.t >= a.dur) { if (a.next) { c.a = a.next; c.a.t = 0.3; } else endAct(W, c); }
 }
 
+// Nobody stands inside anybody else. Unless they mean to (the pile, a wrestle, riding, nursing, being led to a spot),
+// two cubs keep a cub's width apart and each keeps clear of their mother's body.
+export function separate(W, dt) {
+  const b = W.bear, ysc = W.ysc, G = W.game, cs = W.cubs;
+  const free = c => !c.a && !c.lead && !(c.z > 0) && !c.asleep && c.pose !== 'lie' && c.pose !== 'curl';
+  if (b.pose === 'lie' || (G && G.food && G.food.nursing)) return;
+  const push = (c, ox, oy, min, share) => { const dx = c.x - ox, dy = (c.y - oy) / ysc, d = Math.hypot(dx, dy); if (d >= min) return; const k = (min - d) * Math.min(1, dt * 9) * share, a = d > 0.01 ? Math.atan2(dy, dx) : c.side > 0 ? 0.6 : 2.5, nx = c.x + Math.cos(a) * k, ny = c.y + Math.sin(a) * k * ysc; if (W.inside(nx, ny) > 2) { c.x = nx; c.y = ny; } };
+  for (const c of cs) if (free(c)) push(c, b.x - Math.cos(b.yaw) * 3, b.y - Math.sin(b.yaw) * 3 * ysc, 15, 1);
+  if (cs.length > 1 && free(cs[0]) && free(cs[1])) { const [p, q] = cs, px = p.x, py = p.y; push(p, q.x, q.y, 10, 0.5); push(q, px, py, 10, 0.5); }
+}
+
 export function stepCub(W, c, i, dt) {
   const b = W.bear, ysc = W.ysc, R = W.R, G = W.game, fx = G && G.fx, N = G && G.needs, P = PERS[i] || PERS[0];
   if (c.vp === undefined) { c.vp = 'idle'; c.vu = 0; c.mixT = 1; c.damp = 0; c.sink = 0; c.z = 0; c.playT = 2 + i * 1.5; c.blink = 2; c.P = P; c.cool = 8; }
@@ -351,6 +362,9 @@ export function stepCub(W, c, i, dt) {
   else if (c.stray) { // off on business of its own: it stays there until she calls, comes close, or is nearly out of sight
     const s = c.stray; s.t += dt; tx = s.x; ty = s.y; mode = 'stray';
     if (dm > 150 && !s.cried && s.t > 4) { s.cried = true; if (G) G.sfx('squeak', { x: c.x, y: c.y }); if (fx) fx.burst(c.x, c.y - 8, 'star', 3, 8); }
+    if (dm < 50 && dm > 16 && b.moving && s.t > 1.2 && Math.cos(Math.atan2((c.y - b.y) / ysc, c.x - b.x) - b.yaw) > 0.5) { // herded: she walks up behind it and it trots on ahead of her
+      c.stray = null; c.fa = 22 + R() * 12; c.fs = (R() - 0.5) * 12; c.t = 2.8; c.strayCd = 16; c.cool = 8; if (G) G.sfx('squeak', { x: c.x, y: c.y, vol: 0.5 });
+    } else
     if (dm < 30 && s.t > 2.5 || dm > 250 || s.t > 40) { c.stray = null; c.rush = dm > 60; c.cool = 10 + R() * 10; }
     else if (dist(W, c.x, c.y, s.x, s.y) < 8 && s.t > s.next) { s.next = s.t + 3 + R() * 4; const a = R() * TAU, l = 6 + R() * 16, nx = s.x + Math.cos(a) * l, ny = s.y + Math.sin(a) * l * ysc; if (W.inside(nx, ny) > 8 && W.kindAt(nx, ny) !== 2) { s.x = nx; s.y = ny; } }
   }

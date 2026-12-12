@@ -3,7 +3,7 @@
 import { rng, hash2, vnoise, fbm, bayer, clamp, smooth, rgb, css, mix, tone, makeCanvas, ditherLayer } from './util.js';
 import * as SP from './sprites.js';
 import { Creature, DIRS, WALKS, setBear } from './creatures.js';
-import { stepBear, stepCub, drawPosed } from './anim.js';
+import { stepBear, stepCub, separate, drawPosed } from './anim.js';
 
 const TAU = Math.PI * 2;
 
@@ -367,8 +367,9 @@ export class World {
     b.ty = clamp(this.ptr.y + (this.side ? -this.horizon : Math.round(this.cam.y)), B[1], B[3]);
     b.go = true;
   }
-  camTX() { return clamp(this.bear.x - this.W / 2, 0, Math.max(0, this.BW - this.W)); }
-  camTY() { return this.side ? 0 : clamp(this.bear.y - this.H * (0.6 + (this.lift || 0)), 0, Math.max(0, this.BH - this.H)); }
+  // camOff: where she is looking while she stands (set by mother.js), in art pixels
+  camTX() { return clamp(this.bear.x - this.W / 2 + (this.camOff ? this.camOff.x : 0), 0, Math.max(0, this.BW - this.W)); }
+  camTY() { return this.side ? 0 : clamp(this.bear.y - this.H * (0.6 + (this.lift || 0)) + (this.camOff ? this.camOff.y : 0), 0, Math.max(0, this.BH - this.H)); }
 
   // ---------- simulation
   update(dt) {
@@ -412,6 +413,7 @@ export class World {
     for (const c of this.critters) this.updateCritter(c, dt);
     // the cubs: following, hesitating at water, playing, piling in (anim.js)
     for (let i = 0; i < this.cubs.length; i++) stepCub(this, this.cubs[i], i, dt);
+    separate(this, dt);
     for (const bd of this.birds) {
       if (bd.fly) {
         bd.x += bd.vx * dt; bd.y += bd.vy * dt; bd.z += 46 * dt; bd.ph += dt * 14;

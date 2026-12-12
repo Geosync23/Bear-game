@@ -28,7 +28,7 @@ import { rng, clamp, rgb } from './util.js';
 import * as SP from './sprites.js';
 
 const TAU = Math.PI * 2;
-const STRIDE = { badger: 11, doe: 22, deer: 22, fawn: 12, muskrat: 9, muskit: 6 }, SHADOW = { badger: 7, doe: 9, deer: 9, fawn: 5, muskrat: 5, muskit: 3 }, TALL = { badger: 15, doe: 41, deer: 41, fawn: 27, muskrat: 14, muskit: 10 };
+const STRIDE = { badgerkit: 7, badger: 11, doe: 22, deer: 22, fawn: 12, muskrat: 9, muskit: 6 }, SHADOW = { badger: 7, doe: 9, deer: 9, fawn: 5, muskrat: 5, muskit: 3 }, TALL = { badger: 15, doe: 41, deer: 41, fawn: 27, muskrat: 14, muskit: 10 };
 
 function drawActor(ctx, sx, sy, world) {
   const C = this.E.sys.cr(this.kind), pose = this.pose || (this.mv ? 'walk' : 'idle');
@@ -93,9 +93,13 @@ const BADGER = {
   setup(E) {
     const sp = E.G.spots, w = E.w, bush = w.props.berry1;
     E.bd = E.actor('badger', sp.badger[0], sp.badger[1], { pose: 'sleep', yaw: 2.2 });
-    E.bush = bush ? { x: bush.x, y: bush.y } : { x: sp.badger[0] - 300, y: sp.badger[1] - 200 };
-    // off the trail at the fork, along the spur into the west glade, to the sunny side of the bush
-    E.route = [[640, 800], [560, 700], [450, 650], [360, 632], [E.bush.x + 24, E.bush.y + 3]];
+    // his sett, under the roots a little way off the trail in the west glade, and the patch of grass in front of it
+    const S = E.sett = sp.sett ? { x: sp.sett[0], y: sp.sett[1] } : { x: 372, y: 612 }, P = E.P = { x: S.x + 22, y: S.y + 24 };
+    E.bush = { x: S.x + 30, y: S.y + 10 }; // where the walk ends (the name is from when he led them to berries)
+    E.route = [[640, 800], [560, 700], [450, 650], [P.x + 30, P.y + 4], [S.x + 30, S.y + 10]];
+    E.kits = [0, 1, 2].map(i => E.actor('badgerkit', S.x + 2, S.y + 1, { hidden: true, i, sh: 4, a: i * 2.1, bh: 11 }));
+    E.settD = { k: 3, E, x: S.x, y: S.y, draw: drawSett }; E.stick = { k: 3, E, x: P.x, y: P.y + 4, off: 0, draw: drawStick };
+    E.round = 0; E.tumble = [0, 0]; E.playT = 0; E.chap = 0;
     E.leg = 0; E.walked = 0; E.rests = 0; E.hum = 4; E.minD = 1e9; E.grumbles = 0; E.warm = 0; E.grT = 0;
   },
   // the cubs sit in against him while everyone is stopped
@@ -111,13 +115,17 @@ const BADGER = {
   away(E) {
     const b = E.bd; BADGER.settle(E, false);
     if (E.state === 'notice' || E.state === 'cubs' || E.state === 'hungry') { if (E.once('shout')) { E.say(b, ['Suit yourself.', 'Berries west, fish at the stones!']); BADGER.tell(E); } b.pose = 'sleep'; }
-    else if (E.state === 'escort') E.once('alone', () => E.say(b, ["I'll be at the berries."]));
+    else if (E.state === 'escort') E.once('alone', () => E.say(b, ["I'll be at the sett."]));
+    else if (E.state === 'play' || E.state === 'heap') BADGER.kidsFree(E);
   },
-  back2(E) { if (E.state !== 'escort' && E.state !== 'atbush') E.say(E.bd, ['Back, are you.']); },
+  back2(E) { if (E.state !== 'escort' && E.state !== 'atbush' && E.state !== 'play' && E.state !== 'heap') E.say(E.bd, ['Back, are you.']); },
+  kidsFree(E) { for (const c of E.w.cubs) if (c.leadBy === 'event') { c.lead = null; c.leadBy = null; if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } c.z = 0; } },
+  // a kit goes where it is told, at a scamper
+  kit(E, k, x, y, sp, dt) { if (E.walk(k, x, y, sp, dt)) { return true; } k.pose = null; return false; },
   idle(E, dt) {
     if (E.spark > 0) E.spark -= dt;
     const b = E.bd;
-    if (E.state === 'nap') { // asleep under the bush for the rest of the day
+    if (E.state === 'nap') { // asleep at his own front door for the rest of the day; the kits sleep where they fell
       b.pose = 'sleep'; E.zz = (E.zz || 0) - dt;
       if (E.zz < 0 && E.onScreen(b)) { E.zz = 3; if (E.G.fx) E.G.fx.zzz(b.x + 5, b.y, 8); }
       const B = E.w.bear, cosy = !B.moving && B.idle > 4 && E.near(b, 34) && !B.lock;
@@ -163,12 +171,13 @@ const BADGER = {
       live: true,
       enter(E) {
         const ate = E.G.notes.some(n => n.id === 'berries'); // the bush by the den, usually
-        E.say(E.bd, ate ? ["You've eaten. Good. I can smell it on you.", 'One bush is not a winter, mind.', "There's more. West glade. I'll walk you.", 'Slowly, mind.'] : ["You'll be hungry. All of you.", 'Winter takes it out of a body.', "Berries. West glade. I'll walk you.", 'Slowly, mind.'], { delay: 0.5 }); BADGER.tell(E);
+        E.say(E.bd, ate ? ["You've eaten. Good. I can smell it on you.", 'Come. I have something to show you.', 'My sett. Not far. Slowly, mind.'] : ["You'll be hungry. All of you.", 'Berries by your own den. Fish at the flat stones.', 'But first. Come. Something to show you.', 'Slowly, mind.'], { delay: 0.5 });
+        if (!ate) BADGER.tell(E);
       },
       update(E, dt) { const b = E.bd; b.pose = 'talk'; E.face(b, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) { b.pose = null; E.go('escort'); } },
     },
     escort: {
-      live: true, solo: true, // if they wander off he goes on to the berries by himself
+      live: true, solo: true, // if they wander off he goes on home by himself
       enter(E) { E.rest = 0; },
       update(E, dt) {
         const b = E.bd, B = E.w.bear, G = E.G, d = E.dist(b), ahead = E.dist(B, E.bush) < E.dist(b, E.bush) - 50;
@@ -192,23 +201,61 @@ const BADGER = {
         E.walked += Math.hypot(b.x - x0, (b.y - y0) / E.w.ysc);
         if (E.walked > 78 && E.leg < E.route.length - 1 || (E.walked > 78 && E.dist(b, E.bush) > 60)) {
           E.walked = 0; E.rest = 4.2;
-          const L = [['Went up to the lake myself, once.', 'Never again. Knees.'], ['Fish at the flat stones, if you are quick.', 'I never was.'], ['Long winter. Longest I remember.', 'And I remember a few.'], ['Every bear out of that den comes out hungry.', 'Loud about it, too.'], ["Nearly there. Don't rush me."]][E.rests++];
+          const L = [['Went up to the lake myself, once.', 'Never again. Knees.'], ['Fish at the flat stones, if you are quick.', 'I never was.'], ['Long winter. Longest I remember.', 'And I remember a few.'], ['Every bear out of that den comes out loud.', 'I like that in a neighbour.'], ["Nearly there. Don't rush me."]][E.rests++];
           if (L) E.rest = E.say(b, L, { delay: 0.4 }) + 0.6; else E.rest = 2.4;
           if (G.fx && E.onScreen(b)) G.fx.puff(b.x + Math.cos(b.yaw) * 9, b.y, 8);
         }
       },
     },
-    atbush: {
+    atbush: { // at the sett: he calls the little ones out
       live: true,
-      enter(E) { E.spark = Math.max(E.spark || 0, 20); },
       update(E, dt) {
-        const b = E.bd, B = E.w.bear, f = E.G.food, bb = f && f.berries && f.berries.find(q => Math.hypot(q.x - E.bush.x, q.y - E.bush.y) < 20), bites = bb ? bb.bites : 0;
-        b.pose = E.talking ? 'talk' : null; E.face(b, B.x, B.y, dt);
-        if (!E.flags.there) { if (E.near(b, 84) && E.onScreen(b)) { E.flags.there = 1; E.t = 0; E.say(b, bites >= 4 ? ['Found them without me. Hm.'] : ['There. Go on.', 'Pull the high ones down for the little ones.'], { delay: 0.3 }); if (bites >= 4) { E.flags.ate = E.flags.stripped = 1; E.endT = 1; } } return; }
-        if (bites > 0 && E.once('ate')) E.say(b, ["That's it."], { delay: 0.8 });
-        if (bites >= 4 && E.once('stripped')) { E.say(b, ['Good. Good.', 'Leave some for... no. Never mind.'], { delay: 0.6 }); E.endT = E.t + 1; }
-        if (!bites && E.t > 24 && !E.talking && E.once('well')) E.say(b, ["Well? They won't pick themselves."]);
-        if ((E.endT && E.t > E.endT && !E.talking) || E.t > 70) E.go('part');
+        const b = E.bd, B = E.w.bear, S = E.sett;
+        b.pose = E.talking ? 'talk' : null; E.face(b, E.flags.there ? S.x : B.x, E.flags.there ? S.y : B.y, dt);
+        if (!E.flags.there) { if (E.near(b, 90) && E.onScreen(b)) { E.flags.there = 1; E.t = 0; E.say(b, ['Here. Mind the roots.', 'Out you come! We have visitors.'], { delay: 0.3 }); } return; }
+        if (!E.talking && E.once('out')) { // three small badgers, one after another, at speed
+          E.kits.forEach((k, i) => E.after(0.3 + i * 0.7, () => { k.hidden = false; k.x = S.x + 2; k.y = S.y + 3; E.G.sfx('squeak', { x: k.x, y: k.y, vol: 0.5 }); if (E.G.fx) E.G.fx.dust(k.x, k.y, 3); }));
+          E.after(2.6, () => E.go('play'));
+        }
+        for (const k of E.kits) if (!k.hidden) BADGER.kit(E, k, E.P.x - 8 + k.i * 9, E.P.y + (k.i & 1) * 4, 40, dt);
+      },
+    },
+    play: { // the kits and the cubs: a chase, then a stick. He and the mother sit and watch. Tapping the stick joins in.
+      live: true,
+      enter(E) { E.playT = 0; E.chap = 0; E.tugOn = false; E.say(E.bd, ["Mine. Well. My daughter's. Same thing."], { delay: 0.6 }); },
+      update(E, dt) {
+        const G = E.G, w = E.w, b = E.bd, B = w.bear, P = E.P, cubs = w.cubs, t = (E.playT += dt);
+        b.pose = E.talking ? 'talk' : null; E.face(b, P.x, P.y, dt);
+        const L = [[9, ['Nobody to play with since the thaw.', "Everyone's young have gone up the stream."]], [20, ['Up at the lake it is all young ones.', 'Cubs, kits, calves. One great heap.', 'You will see.']], [32, ['They like a stick.', 'Tap it. Go on. Join in.']]];
+        if (E.chap < L.length && t > L[E.chap][0] && !E.talking) { if (E.chap < 2 || !E.round) E.say(b, L[E.chap][1]); E.chap++; }
+        for (let i = 0; i < 2; i++) if (E.tumble[i] > 0) E.tumble[i] -= dt;
+        if (t < 10) { // round and round: kits in front, cubs after them
+          const a0 = t * 1.9;
+          E.kits.forEach((k, i) => { const a = a0 + i * 0.75; BADGER.kit(E, k, P.x + Math.cos(a) * 21, P.y + Math.sin(a) * 21 * w.ysc, 62, dt); });
+          cubs.forEach((c, i) => { if (c.called > 0) return; if (!c.lead || c.leadBy === 'event') { const a = a0 - 1 - i * 0.7; c.lead = { x: P.x + Math.cos(a) * 22, y: P.y + Math.sin(a) * 22 * w.ysc }; c.leadBy = 'event'; if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } } });
+          return;
+        }
+        // the stick: two kits on one end, both cubs on the other, and the smallest kit shouting about it
+        E.tugOn = true; const st = E.stick, wob = Math.sin(w.t * 9) * 1.2;
+        st.off += ((E.round ? (E.round & 1 ? 7 : -7) : 0) + wob - st.off) * Math.min(1, dt * 6);
+        E.kits.forEach((k, i) => { const down = E.tumble[0] > 0; if (i < 2) { const done = BADGER.kit(E, k, st.x - 13 - i * 6 + st.off, st.y + (i ? 3 : -1), 50, dt); if (done) { k.yaw = 0; k.pose = down ? 'sleep' : 'talk'; k.z = down ? 0 : Math.abs(Math.sin(w.t * 8 + i)) * 0.8; } } else { const a = w.t * 2.4; BADGER.kit(E, k, st.x + Math.cos(a) * 9, st.y - 12 + Math.sin(a) * 3, 44, dt); } });
+        cubs.forEach((c, i) => { if (c.called > 0) return; if (!c.lead || c.leadBy === 'event') { c.lead = { x: st.x + 14 + i * 8 + st.off, y: st.y + (i ? 3 : -1) }; c.leadBy = 'event'; if (E.dist(c, c.lead) < 6) { c.yaw = Math.PI; c.pose = E.tumble[1] > 0 ? 'lie' : 'heave'; c.poseBy = 'event'; } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } } });
+        if (E.round >= 2 && E.tumble[0] <= 0 && E.tumble[1] <= 0 || t > 58) E.go('heap');
+      },
+    },
+    heap: { // everybody in a pile on the grass, and the smallest badger on the smallest bear
+      live: true,
+      enter(E) { E.tugOn = false; E.fed = false; E.say(E.bd, ['There. Worn out. The lot of them.', 'Best thing before a long walk. A good heap.'], { delay: 1.2 }); },
+      update(E, dt) {
+        const G = E.G, w = E.w, b = E.bd, P = E.P, cubs = w.cubs; b.pose = E.talking ? 'talk' : null; E.face(b, P.x, P.y, dt);
+        let settled = 0;
+        cubs.forEach((c, i) => { if (c.called > 0) return; if (!c.lead || c.leadBy === 'event') { c.lead = { x: P.x - 5 + i * 11, y: P.y + i * 2 }; c.leadBy = 'event'; if (E.dist(c, c.lead) < 6) { c.pose = 'lie'; c.poseBy = 'event'; settled++; } } });
+        E.kits.forEach((k, i) => { const m = cubs[1]; if (i === 0 && m && m.pose === 'lie' && m.poseBy === 'event') { k.x = m.x + 1; k.y = m.y + 0.5; k.z = 6; k.pose = 'sleep'; k.sh = 0; } else if (BADGER.kit(E, k, P.x - 12 + i * 9, P.y + 6 + (i & 1) * 3, 36, dt)) k.pose = 'sleep'; });
+        if (settled === 2 && !E.fed) { // rested, warm, unafraid: all three
+          E.fed = true; if (G.needs) for (const who of ['mother', 'bramble', 'moss']) for (const key of ['fear', 'cold', 'tired']) G.needs.add(who, key, -1);
+          if (G.fx) { G.fx.heart(P.x, P.y - 4, 16); G.fx.zzz(P.x + 6, P.y, 8); } G.sfx('heart', { x: P.x, y: P.y }); if (G.music) G.music('nod');
+        }
+        if ((E.fed && !E.talking && E.t > 9) || E.t > 26) E.go('part');
       },
     },
     part: {
@@ -216,12 +263,26 @@ const BADGER = {
       enter(E) { E.say(E.bd, ['Follow the water up, when you go.', 'Everyone does.', 0.8, 'Now. Where was I.'], { delay: 0.6 }); },
       update(E, dt) {
         const b = E.bd; b.pose = E.talking ? 'talk' : null;
-        if (!E.talking) { b.pose = 'sleep'; b.yaw = 0.7; E.G.note('badger', 'The old badger'); E.done = true; E.go('nap'); }
+        if (!E.talking) { b.pose = 'sleep'; b.yaw = 0.7; E.G.note('badger', 'The old badger'); E.done = true; BADGER.kidsFree(E); const k0 = E.kits[0]; k0.z = 0; k0.sh = 4; E.go('nap'); }
       },
     },
     nap: {},
   },
+  tap(E, wx, wy) { // the stick: a tap, and somebody wins
+    if (E.state !== 'play' || !E.tugOn || E.gone) return false;
+    const st = E.stick; if (Math.hypot(wx - st.x, (wy - st.y) / E.w.ysc) > 26) return false;
+    if (E.tumble[0] > 0 || E.tumble[1] > 0) return true;
+    E.round++; const cubsWin = E.round & 1; E.tumble[cubsWin ? 0 : 1] = 1.6; const G = E.G;
+    G.sfx('thump', { x: st.x, y: st.y, vol: 0.6 }); G.sfx('squeak', { x: st.x, y: st.y, vol: 0.6 }); if (G.fx) { G.fx.dust(st.x + (cubsWin ? -14 : 16), st.y, 5); G.fx.heart(st.x + (cubsWin ? 16 : -14), st.y, 14); }
+    E.say(E.bd, cubsWin ? ['Ha. Strong, those two.'] : ['Ha! Three against two. Fair is fair.']);
+    return true;
+  },
+  things(E, out) { out.push(E.settD); if (E.tugOn) out.push(E.stick); },
   overlay(E, ctx, view) { // berries and the fishing stones catch the light, once he has spoken of them
+    if (E.state === 'play' && E.tugOn && !E.gone) { // the stick can be joined: a ring says so
+      const [sx, sy] = view.fine(E.stick.x + E.stick.off, E.stick.y - 2), r = 12 + Math.sin(view.t * 5) * 1.5; ctx.fillStyle = '#ffe070';
+      for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + view.t * 0.8; ctx.globalAlpha = 0.9; ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.6), 2, 1); } ctx.globalAlpha = 1;
+    }
     if (!(E.spark > 0)) return;
     const G = E.G, f = G.food || {}, a = clamp(E.spark / 4), pts = [];
     for (const q of f.berries || []) if (q.bites < 4) pts.push([q.x, q.y - 9, 11]);
@@ -250,7 +311,7 @@ const FAWN = {
     const sp = E.G.spots, w = E.w, R = rng(977), T = E.T = { x: sp.thicket[0], y: sp.thicket[1] };
     E.fawn = E.actor('fawn', T.x, T.y, { yaw: 0.9 });
     E.doe = E.actor('doe', sp.doe[0], sp.doe[1], { yaw: 1.5 });
-    E.d0 = { x: sp.doe[0], y: sp.doe[1] }; E.d2 = { x: T.x + 48, y: T.y + 20 }; E.pace = 0; E.paceT = 0;
+    E.d0 = { x: sp.doe[0], y: sp.doe[1] }; E.d2 = { x: T.x + 36, y: T.y - 24 }; E.pace = 0; E.paceT = 0; // d2: behind the thicket, looking over it, where her words do not cover it
     // the thicket behind her, and the three canes that have her by the leg
     E.bushes = [[-15, -5, 10], [13, -6, 9], [-1, -11, 11], [-24, 3, 7]].map(([dx, dy, r]) => ({ k: 3, x: T.x + dx, y: T.y + dy, s: SP.genBush(R, w.S, w.P, { r, dots: rgb('#f4b6d0') }), draw(ctx, sx, sy) { ctx.drawImage(this.s.f[0], sx - this.s.ax, sy - this.s.ay); } }));
     E.canes = [[-9, 3], [9, 4], [1, 7]].map(([dx, dy], i) => ({ k: 3, E, i, x: T.x + dx, y: T.y + dy, dx, dy, s: 0, gone: false, drop: 0, draw: drawCane }));
@@ -338,7 +399,7 @@ const FAWN = {
       live: true,
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, f = E.fawn, doe = E.doe, T = E.T, c = E.cur;
-        if (E.dist(doe, E.d2) > 5) E.walk(doe, E.d2.x, E.d2.y, 38, dt); else E.face(doe, T.x, T.y, dt);
+        if (E.dist(doe, E.d2) > 5) E.walk(doe, E.d2.x, E.d2.y, 72, dt); else E.face(doe, T.x, T.y, dt);
         f.jx = 0;
         const close = w.cubs.some(q => E.dist(q, T) < 32);
         FAWN.cubsBack(E, true);
@@ -350,7 +411,7 @@ const FAWN = {
         if (E.tugCd > 0) E.tugCd -= dt;
         E.idleT = (E.idleT || 0) + dt;
         if (!c) { if (E.idleT > 9 && !E.talking) { E.idleT = 0; E.say(doe, [E.once('n1') ? 'Tap a bramble. Any of them.' : 'The ringed ones. Tap one.']); } return; }
-        const sx = c.x + c.dx * 1.3, sy = c.y + c.dy * 0.6 + 5, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16);
+        const sx = c.x + c.dx * 1.7, sy = T.y + 23, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16); // she stands below the thicket, so the fawn stays in view
         if (at) { // she has it in her teeth; every tap from here is a pull
           if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(doe, ['She has it. Now tap it. Pull!']); }
           b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((c.y - b.y) / w.ysc, c.x - b.x);
@@ -430,7 +491,7 @@ const FAWN = {
     }
     if (E.cur && E.cur !== best) { E.cur.s = 0; E.cur.tug = 0; }
     E.cur = best; best.tug = best.tug || 0; E.idleT = 0;
-    E.goal = { x: best.x + best.dx * 1.3, y: best.y + best.dy * 0.6 + 5 }; // a tap on the thicket is a careful walk, never a run
+    E.goal = { x: best.x + best.dx * 1.7, y: E.T.y + 23 }; // a tap on the thicket is a careful walk, never a run
     return true;
   },
   things(E, out) { for (const s of E.bushes) out.push(s); for (const c of E.canes) if (c.drop < 1) out.push(c); },
@@ -445,6 +506,19 @@ const FAWN = {
     ctx.globalAlpha = 1;
   },
 };
+
+// the sett: a dark doorway under a hump of earth and old roots
+function drawSett(ctx, sx, sy) {
+  for (let j = -9; j <= 2; j++) { const hw = Math.round(15 * Math.sqrt(Math.max(0, 1 - ((j + 3) / 9) ** 2))); ctx.fillStyle = j < -6 ? '#6a9a3a' : j < -3 ? '#7a5a34' : '#5e4226'; ctx.fillRect(sx - hw, sy + j, hw * 2, 1); }
+  for (let j = -5; j <= 1; j++) { const hw = Math.round(6 * Math.sqrt(Math.max(0, 1 - ((j + 1) / 4.6) ** 2))); ctx.fillStyle = '#3a2416'; ctx.fillRect(sx - hw - 1 + 2, sy + j, hw * 2 + 2, 1); ctx.fillStyle = '#120a08'; ctx.fillRect(sx - hw + 2, sy + j, hw * 2, 1); }
+  ctx.fillStyle = '#4a3220'; for (const [x, h] of [[-9, 6], [-4, 4], [9, 7], [12, 4]]) for (let k = 0; k < h; k++) ctx.fillRect(sx + x + (k & 1), sy - 8 + k, 1, 1); // roots
+  ctx.fillStyle = '#c8a458'; ctx.fillRect(sx - 6, sy + 3, 3, 1); ctx.fillRect(sx + 7, sy + 4, 2, 1); // old bedding thrown out
+}
+// the stick they are all pulling on
+function drawStick(ctx, sx, sy) {
+  const o = Math.round(this.off || 0); ctx.fillStyle = '#1a100a'; ctx.fillRect(sx - 12 + o, sy - 3, 24, 4); ctx.fillStyle = '#8a5a30'; ctx.fillRect(sx - 11 + o, sy - 2, 22, 2); ctx.fillStyle = '#b07e48'; ctx.fillRect(sx - 11 + o, sy - 2, 22, 1);
+  ctx.fillStyle = '#6cbc44'; ctx.fillRect(sx + 3 + o, sy - 5, 3, 2);
+}
 
 // a bramble cane arched over the fawn's leg: brown, thorned, a few leaves and one pale flower
 function drawCane(ctx, sx, sy) {
@@ -507,7 +581,7 @@ const FLOOD = {
   move(E, e, x, y, sp, dt) { const wet = E.w.kindAt(e.x, e.y) === 2, done = E.walk(e, x, y, wet ? sp : sp * 0.8, dt); e.pose = wet ? 'swim' : null; e.sh = wet ? 0 : SHADOW[e.kind]; return done; },
   away(E) {
     FLOOD.let(E); FLOOD.cubs(E, false);
-    if (E.state === 'kits') { const riding = E.kits.filter(k => k.at === 'bear' || k.at === 'cub'); if (riding.length && E.once('thief')) E.say(E.M, ['Where are you going with those?!']); for (const k of riding) FLOOD.toLog(E, k); E.needCub = E.needCub && true; }
+    if (E.state === 'kits') { const riding = E.kits.filter(k => k.at === 'bear'); if (riding.length && E.once('thief')) E.say(E.M, ['Where are you going with those?!']); for (const k of riding) FLOOD.toLog(E, k); }
     else if (E.state === 'jam' && E.once('awayJam')) E.say(E.M, ["It won't pull itself!"]);
     else if (E.state === 'lead' || E.state === 'ask') E.say(E.M, [E.once('aw1') ? 'Big one! BIG ONE!' : 'Fine. I will drown politely.']);
     else if (E.state === 'lore') { E.done = true; E.go('after'); } // she has heard enough: that is allowed
@@ -528,7 +602,7 @@ const FLOOD = {
     // kits being carried sit on whoever is carrying them
     let n = 0;
     for (const k of E.kits) {
-      if (k.at === 'bear') { k.x = b.x + (n ? -6 : 4); k.y = b.y + 0.4; k.z = 14 - (b.sink || 0) + Math.sin(w.t * 5 + n) * 0.6; k.yaw = b.yaw; k.pose = 'beg'; k.sh = 0; n++; }
+      if (k.at === 'bear') { k.x = b.x + [5, -1, -7][n % 3]; k.y = b.y + 0.4 + (n === 1 ? 0.3 : 0); k.z = 14 - (b.sink || 0) + Math.sin(w.t * 5 + n) * 0.6; k.yaw = b.yaw; k.pose = 'beg'; k.sh = 0; n++; }
       else if (k.at === 'cub') { const c = w.cubs[0]; k.x = c.x + 1; k.y = c.y + 0.4; k.z = 7 - (c.sink || 0) + Math.sin(w.t * 9) * 1.2; k.yaw = c.yaw + Math.sin(w.t * 3) * 0.6; k.pose = 'beg'; k.sh = 0; }
       else if (k.at === 'log') { k.z = 3 + Math.sin(w.t * 1.7 + k.i) * 0.5; if (E.near(k, 60)) E.face(k, b.x, b.y, dt); }
       else if (k.at === 'hop') { k.u += dt * 2.4; const u = clamp(k.u); k.x = k.fx + (k.gx - k.fx) * u; k.y = k.fy + (k.gy - k.fy) * u; k.z = Math.sin(u * Math.PI) * 9 + (1 - u) * k.z0; if (u >= 1) { k.at = 'home'; k.z = 0; k.pose = null; k.sh = 3; k.t = 1 + Math.random() * 2; if (G.fx) G.fx.dust(k.x, k.y, 2); } }
@@ -618,9 +692,9 @@ const FLOOD = {
         }
       },
     },
-    kits: { // the ferry: two at a time on her back, and the third on Bramble
+    kits: { // the ferry: all three on her back at once, and back to the bank together
       live: true,
-      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet.", 'Swim to the ring by the log. Stop there.'], { delay: 0.2 }); E.needCub = false; E.landed = 0; },
+      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet.", 'Tap the log. She will swim out, and they will all climb on.'], { delay: 0.2 }); E.landed = 0; },
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, M = E.M, L = E.log, K = E.kits, c0 = w.cubs[0];
         // she keeps alongside whoever is carrying
@@ -629,26 +703,14 @@ const FLOOD = {
         if (!M.mv) { M.pose = w.kindAt(M.x, M.y) === 2 ? 'swim' : 'talk'; E.face(M, b.x, b.y, dt); }
         const riders = K.filter(k => k.at === 'bear'), onLog = K.filter(k => k.at === 'log'), atLog = E.bearAt(L.x, L.y + 3, 21) && !b.moving, atBank = E.bearAt(E.bank.x, E.bank.y + 6, 24);
         E.hopT -= dt;
-        if (atLog && E.hopT < 0) {
-          const k = onLog.find(q => q.i !== 2);
-          if (k && riders.length < 2) { k.at = 'bear'; E.hopT = 0.8; G.sfx('peep', { x: k.x, y: k.y }); if (G.fx) G.fx.ripple(L.x, L.y, 0.6); E.say(k, [['Big.'], ['Wet.'], ['Up!']][E.landed + riders.length] || ['Big.']); if (E.once('hold2')) E.say(M, ['Hold on to her! Claws in!', 'Now back to the bank. The ring!'], { delay: 1 }); }
-          else if (!k && onLog.length === 1 && !riders.length && E.once('stub')) { E.say(onLog[0], ['No.', 'Too big.']); E.say(M, ['That one. Always that one.', 'He wants a small one. Send a small one!'], { delay: 2.6 }); E.after(3.4, () => { E.needCub = true; }); }
-          else if (k && riders.length >= 2 && E.once('full')) E.say(M, ['Two is plenty! Bring them in!']);
+        if (atLog && E.hopT < 0 && onLog.length && !riders.length) { // all three scramble on together, one after another
+          onLog.forEach((k, n) => E.after(n * 0.28, () => { if (k.at !== 'log' || E.state !== 'kits') return; k.at = 'bear'; G.sfx('peep', { x: k.x, y: k.y }); if (G.fx) G.fx.ripple(L.x, L.y, 0.6); E.say(k, [['Big.'], ['Wet.'], ['Up!']][n] || ['Up!']); }));
+          { const Lf = G.life; if (Lf && Lf.bub) for (let i = Lf.bub.length - 1; i >= 0; i--) if (Lf.bub[i].e === M && Lf.bub[i].start > w.t + 0.05) Lf.bub.splice(i, 1); E.talk = 0; } // she was still explaining: no need now
+          E.hopT = 1.4; if (E.once('hold2')) E.say(M, ['All three! Hold on to her! Claws in!', 'Now back to the bank. The ring!'], { delay: 1.2 });
         }
-        if (atBank && riders.length && E.hopT < 0) { // off they get, one at a time, and she counts
-          const k = riders[0], i = E.landed++; k.at = 'hop'; k.u = 0; k.fx = k.x; k.fy = k.y; k.z0 = k.z; k.gx = E.bank.x - 8 + i * 7; k.gy = E.bank.y - 3 - (i & 1) * 2; E.hopT = 0.7; G.sfx('peep', { x: k.x, y: k.y });
-          E.say(M, [i === 0 ? 'One.' : 'Two.']); if (i === 1) E.say(k, ['Again!'], { delay: 1 });
-        }
-        // the last one will only ride something his own size
-        if (E.needCub && onLog.length === 1) {
-          const k = onLog[0];
-          if (c0.called > 0) { /* she wants him back: wait */ }
-          else if (!c0.lead || c0.leadBy === 'event') { c0.lead = { x: L.x + 9, y: L.y + 4 }; c0.leadBy = 'event'; if (E.dist(c0, c0.lead) < 9) { k.at = 'cub'; G.sfx('peep', { x: k.x, y: k.y }); E.say(k, ['Small big!']); E.say(M, ['Oh, for... Fine. FINE. Paddle!'], { delay: 1.3 }); } }
-        }
-        const cubK = K.find(k => k.at === 'cub');
-        if (cubK) {
-          if (!c0.lead || c0.leadBy === 'event') { c0.lead = { x: E.bank.x + 9, y: E.bank.y + 3 }; c0.leadBy = 'event'; }
-          if (E.dist(c0, c0.lead) < 11) { const i = E.landed++; cubK.at = 'hop'; cubK.u = 0; cubK.fx = cubK.x; cubK.fy = cubK.y; cubK.z0 = cubK.z; cubK.gx = E.bank.x + 6; cubK.gy = E.bank.y - 4; c0.lead = null; c0.leadBy = null; G.sfx('peep', { x: cubK.x, y: cubK.y }); }
+        if (atBank && riders.length && E.hopT < 0) { // and off they all get, and she counts
+          riders.forEach((k, n) => E.after(n * 0.3, () => { if (k.at !== 'bear') return; const i = E.landed++; k.at = 'hop'; k.u = 0; k.fx = k.x; k.fy = k.y; k.z0 = k.z; k.gx = E.bank.x - 8 + i * 7; k.gy = E.bank.y - 3 - (i & 1) * 2; G.sfx('peep', { x: k.x, y: k.y }); }));
+          E.hopT = 1.6;
         }
         if (E.landed >= 3 && K.every(k => k.at === 'home') && E.once('count')) { E.say(M, ['One. Two. ... Two.', "Where's— there. Three.", 'Three. Oh, thank the mud.'], { delay: 0.3 }); E.after(7.4, () => E.go('reward')); }
       },
@@ -714,7 +776,11 @@ const FLOOD = {
       b.tx = J.x + best.hx * 1.12; b.ty = J.y + best.hy * 1.12 + 2; b.go = true;
       return true;
     }
-    if (E.state === 'kits') { const L = E.log; if (Math.hypot(wx - L.x, (wy - L.y) / w.ysc) < 22 && !b.lock) { b.tx = L.x - 2; b.ty = L.y + 5; b.go = true; return true; } return false; }
+    if (E.state === 'kits') { // the log to pick them up, the bank to set them down: a tap on either sends her there
+      const L = E.log, B = E.bank, riding = E.kits.some(k => k.at === 'bear');
+      if (!riding && Math.hypot(wx - L.x, (wy - L.y) / w.ysc) < 30 && !b.lock) { b.tx = L.x - 2; b.ty = L.y + 5; b.go = true; return true; }
+      if (riding && Math.hypot(wx - B.x, (wy - (B.y + 4)) / w.ysc) < 30 && !b.lock) { b.tx = B.x; b.ty = B.y + 6; b.go = true; return true; }
+      return false; }
     if (E.state === 'reward' && E.step === 2) { const S = E.store; if (Math.hypot(wx - S.x, (wy - (S.y - 3)) / w.ysc) < 22 && !b.lock) { E.want = true; b.tx = S.x - 1; b.ty = S.y + 7; b.go = true; return true; } }
     return false;
   },
@@ -729,7 +795,7 @@ const FLOOD = {
     if (E.state === 'kits' && !E.gone) { // where to stop: beside the log to pick up, at the bank to set down
       const riding = E.kits.some(k => k.at === 'bear'), onLog = E.kits.filter(k => k.at === 'log');
       if (riding) ring(E.bank.x, E.bank.y + 6, 10 + Math.sin(t * 5) * 1.5, '#ffe070', 0.9);
-      else if (onLog.length > 1 || (onLog.length === 1 && !E.needCub && !E.flags.stub)) ring(E.log.x - 2, E.log.y + 6, 11 + Math.sin(t * 5) * 1.5, '#ffe070', 0.9);
+      else if (onLog.length) ring(E.log.x, E.log.y + 1, 15 + Math.sin(t * 5) * 1.5, '#ffe070', 0.95, 30); // the whole log is the target
     }
     if (E.spark) { const [sx, sy] = view.fine(E.store.x, E.store.y - 4); ctx.fillStyle = '#fff6a8'; for (let i = 0; i < 7; i++) { const a = t * 1.4 + i * 0.9, r = 9 + (i % 3) * 3; ctx.globalAlpha = 0.4 + 0.6 * Math.max(0, Math.sin(t * 5 + i * 2)); ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.5 - 2), 1, 1); if (i % 2) ctx.fillRect(Math.round(sx + Math.cos(a) * r) - 1, Math.round(sy + Math.sin(a) * r * 0.5 - 2), 3, 1); } ctx.globalAlpha = 1; }
   },

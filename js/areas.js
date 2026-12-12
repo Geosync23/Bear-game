@@ -86,4 +86,7 @@ DEN_MEADOW.world.clear.push([DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle
   S.muskrat = { home: [1338, 546], bank: [1342, 532], burrow: [1349, 530], log: [1290, 578], jam: [1180, 619], store: [1310, 518] };
   W.clear.push([1345, 560, 60], [1180, 646, 64], [1314, 548, 46], [1290, 650, 84], [1360, 660, 84], [1230, 660, 70]); W.open.push([1180, 622, 36], [1345, 532, 20], [1310, 520, 16]);
 }
-
+// the old badger's sett in the west glade, with open ground in front of it for his grand-kits
+DEN_MEADOW.spots.sett = [372, 612];
+DEN_MEADOW.world.clear.push([372, 660, 80], [330, 640, 50], [390, 730, 95], [350, 790, 70], [450, 760, 60]);
+(DEN_MEADOW.world.open = DEN_MEADOW.world.open || []).push([394, 636, 26]);

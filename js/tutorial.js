@@ -71,6 +71,8 @@ export function install(G) {
   tip('nurse', 'Sit still. Hungry cubs will feed.', () => !b.moving && b.idle > 1.2 && !F().act && G.needs && w.cubs.some(c => G.needs.get(c).hunger > 0.55), () => noted('nurse'), 12);
   // said once, early: the water is the way on, and everything off it is worth a look
   tip('paths', 'The stream leads on. Side paths lead to stories.', () => walked() && T.walked > 110 && !(G.life && G.life.opening) && !(G.events && G.events.busy), () => false, 8, 2);
+  // the first time one has gone off on its own and is waiting somewhere
+  tip('wander', 'Cubs wander. Tap her to call them, or go and fetch them.', () => w.cubs.some(c => (c.stray && c.stray.t > 2) || (C.cub === c && C.state === 'wait')), () => false, 9, 0.6);
   tip('call', 'Tap her to call the cubs.', () => walked() && w.cubs.some(c => (!c.lead || c.leadBy === 'curio') && dist(c.x, c.y, b.x, b.y) > 90), () => noted('call'), 10);
   tip('stand', 'Hold on her to stand up and look around.', () => T.age > 40, () => noted('stand'), 10);
   tip('sleep', 'Find a place to sleep.', () => G.day && G.day.t > 0.66, () => G.day && G.day.phase === 'night', 12, 14);

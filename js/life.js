@@ -526,9 +526,12 @@ class Life {
       if (done) { D.state = 'count'; D.t = 0; D.said = 0; this.say(m, '…eight, nine, ten…', { dur: 2.6 }); }
     } else if (D.state === 'count') {
       m.pose = 'count'; m.ph = (m.ph + dt * 0.35) % 1;
-      this.face(m, K[5].x, K[5].y, dt); follow(10, 26);
-      const late = K[10], lead = K[9];
-      if (D.t > 1.6) { if (!D.gos) { D.gos = 1; G.sfx('peep', { x: late.x, y: late.y }); this.gossip(late, ['There is always one.'], { delay: 0.3 }); } if (this.dist(late, lead) > 7) this.step(late, lead.x, lead.y, 58, dt, 5); else if (!D.said) D.said = 1; }
+      // for the count they stand in one neat row across the open ground, left to right, and she stands at the end of it facing them
+      const cx = D.route[0][0] + 4, cy = D.route[0][1] + 5, slot = i => [cx - 30 + i * 7, cy + (i & 1)];
+      if (this.dist(m, { x: cx - 42, y: cy - 1 }) > 2.5) this.step(m, cx - 42, cy - 1, 22, dt, 8); else this.face(m, K[5].x, K[5].y, dt);
+      for (let i = 0; i < 10; i++) { const k = K[i], q = slot(i); if (Math.hypot(k.x - q[0], (k.y - q[1]) / w.ysc) > 2) this.step(k, q[0], q[1], 34, dt, 5); else k.yaw = Math.PI / 2 + Math.sin(D.t * 2 + i) * 0.25; }
+      const late = K[10], lq = slot(10);
+      if (D.t > 2.6) { if (!D.gos) { D.gos = 1; G.sfx('peep', { x: late.x, y: late.y }); this.gossip(late, ['There is always one.'], { delay: 0.3 }); } if (Math.hypot(late.x - lq[0], (late.y - lq[1]) / w.ysc) > 2.5) this.step(late, lq[0], lq[1], 58, dt, 5); else { late.yaw = Math.PI / 2; if (!D.said) D.said = 1; } }
       if (D.said === 1 || !D.said && D.t > 9) {
         D.said = 2;
         let at = this.say(m, 'Nine, ten, eleven. Good.', { delay: 0.3 });

@@ -2,8 +2,13 @@
 // and when she is left alone she sits, then lies down and the cubs pile in.
 export function install(G) {
   const w = G.world, b = w.bear, M = G.mother = { active: false, hold: 0, standing: false, mine: false, rings: [] };
-  w.lift = 0;
-  G.call = () => { for (const c of w.cubs) { c.called = 3; if (c.leadBy !== 'camp') c.lead = null; } M.rings.push({ t: 0 }); G.note('call', 'Calling the cubs'); };
+  w.lift = 0; w.camOff = { x: 0, y: 0 };
+  G.call = () => {
+    for (const c of w.cubs) { c.called = 3; if (c.leadBy !== 'camp') c.lead = null; } M.rings.push({ t: 0 }); G.note('call', 'Calling the cubs');
+    // she lifts her head and opens her mouth: the call is a sound, and it should look like one
+    const base = b.pose || 'idle'; if (!b.moving && (base === 'idle' || base === 'sit' || base === 'lie')) b.fid = { base, k: 'yawn', t: 0.3, dur: 1.2 };
+    if (G.sfx) G.sfx('call', { vol: 1 });
+  };
   const cubPose = (c, p) => { if (p) { c.pose = p; c.poseBy = 'm'; } else if (c.poseBy === 'm') { c.pose = null; c.poseBy = null; } };
   w.ext.push({
     tap(wx, wy) {
@@ -15,7 +20,7 @@ export function install(G) {
       if (M.active) {
         if (w.ptr.raw && !b.lock) {
           M.hold += dt;
-          if (M.hold > 0.28 && !M.standing) { M.standing = b.standing = true; b.pose = 'stand'; M.mine = true; M.st = 0; G.note('stand', 'Standing up'); }
+          if (M.hold > 0.28 && !M.standing) { M.standing = b.standing = true; b.pose = 'stand'; M.mine = true; M.st = 0; M.p0 = { x: w.ptr.x, y: w.ptr.y }; G.note('stand', 'Standing up'); }
         } else {
           if (!M.standing && !b.lock) G.call();
           M.active = false;
@@ -23,6 +28,11 @@ export function install(G) {
         }
       }
       w.lift += ((M.standing ? 0.14 : 0) - w.lift) * Math.min(1, dt * 4);
+      { // while she stands, dragging the finger looks around: the view follows the drag, up to most of a screen
+        const o = w.camOff, lim = 0.6; let tx = 0, ty = 0;
+        if (M.standing && M.p0) { tx = Math.max(-w.W * lim, Math.min(w.W * lim, (w.ptr.x - M.p0.x) * 2.2)); ty = Math.max(-w.H * lim, Math.min(w.H * lim, (w.ptr.y - M.p0.y) * 2.2)); }
+        const k = Math.min(1, dt * (M.standing ? 7 : 3.5)); o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; if (!M.standing && Math.abs(o.x) + Math.abs(o.y) < 0.3) o.x = o.y = 0;
+      }
       if (M.standing) { // the cubs try it too, and go over backwards
         M.st += dt;
         w.cubs.forEach((c, i) => { const u = M.st - 0.9 - i * 0.6; cubPose(c, u < 0 ? null : u < 1.5 ? 'stand' : u < 3 ? 'lie' : null); });

@@ -578,6 +578,8 @@ MODELS.owlet = { box: [34, 36, 17, 31], out: '#2a2620', frames: 6, look: { fur: 
 
 // the keeper of the mushroom lights: a hedgehog, drawn larger so he can be found in the dark
 MODELS.keeper = Object.assign({}, MODELS.hedgehog, { look: Object.assign({}, MODELS.hedgehog.look, { scale: ((MODELS.hedgehog.look || {}).scale || 1) * 1.5 }) });
+// the old badger's grand-kits: the same animal at half the size
+MODELS.badgerkit = Object.assign({}, MODELS.badger, { look: Object.assign({}, MODELS.badger.look, { scale: ((MODELS.badger.look || {}).scale || 1) * 0.72 }) });
 
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
