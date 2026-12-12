@@ -25,9 +25,24 @@ function stdBear(D, pose, ph, blink) {
   const bob = up + hop + (walk ? Math.sin(a * 2) * 0.5 * G.bob : Math.sin(a) * 0.25 * G.breathe);
   const br = walk ? 1 : 1 + Math.sin(a) * 0.035 * G.breathe, roll = walk ? Math.sin(a) * G.roll : 0;
   const hb = up + hop + (D.headLow || 0) + (walk ? -Math.sin(a * 2 + 0.6) * 0.5 * G.head : Math.sin(a) * 0.2 + Math.sin(a * 3) * G.sniff);
-  B(-4.6 * L, -roll, 9.6 + bob, 7.4 * L, 6.6 * k, 6.4 * k * br, 'fur');
-  B(1 * L, 0, 9.6 + bob, 8 * L, 6.3 * k, 6 * k * br, 'fur');
-  B(5.2 * L, roll, 10.7 + bob, 6.2 * L, 6.2 * k, 6.3 * k * br, D.saddle ? 'accent' : 'fur');
+  const body = D.body || 'dip';
+  if (body === 'level') { // three spheres whose tops line up
+    B(-4.6 * L, -roll * 0.5, 9.8 + bob, 7.4 * L, 6.5 * k, 6.3 * k * br, 'fur');
+    B(0.5 * L, 0, 10 + bob, 8.5 * L, 6.5 * k, 6.2 * k * br, 'fur');
+    B(5.2 * L, roll * 0.5, 10 + bob, 6.4 * L, 6.3 * k, 6.2 * k * br, 'fur');
+  } else if (body === 'one') { // a single long body with a chest inside it
+    B(0, 0, 9.9 + bob, 12.2 * L, 6.5 * k, 6.3 * k * br, 'fur');
+    B(5.4 * L, roll * 0.4, 9.7 + bob, 6 * L, 6.3 * k, 6 * k * br, 'fur');
+  } else if (body === 'hump') { // tall shoulders sloping evenly down to the rump
+    B(-5 * L, -roll * 0.5, 9.6 + bob, 7 * L, 6.5 * k, 6.2 * k * br, 'fur');
+    B(-2 * L, -roll * 0.2, 10.2 + bob, 7.2 * L, 6.4 * k, 6.3 * k * br, 'fur');
+    B(1.5 * L, 0, 10.8 + bob, 7.4 * L, 6.4 * k, 6.4 * k * br, 'fur');
+    B(5.5 * L, roll * 0.5, 11.6 + bob, 6.4 * L, 6.2 * k, 6.7 * k * br, 'fur');
+  } else {
+    B(-4.6 * L, -roll, 9.6 + bob, 7.4 * L, 6.6 * k, 6.4 * k * br, 'fur');
+    B(1 * L, 0, 9.6 + bob, 8 * L, 6.3 * k, 6 * k * br, 'fur');
+    B(5.2 * L, roll, 10.7 + bob, 6.2 * L, 6.2 * k, 6.3 * k * br, D.saddle ? 'accent' : 'fur');
+  }
   B(-11.4 * L, -roll, 10.6 + bob, 1.6, 1.6, 1.6, 'fur');
   if (D.belly) B(0.5 * L, 0, 7.4 + bob, 7 * L, 5.4 * k, 4.4 * k, 'snout');
   const hx = 11.2 * L, hy = roll * 1.2, hz = 10.6 + hb + (hs - 1) * 2;
@@ -40,7 +55,7 @@ function stdBear(D, pose, ph, blink) {
     B(hx - 1.6 * hs, hy + s * 3.9 * hs, hz + 4.1 * hs, 1.7 * es, 1.6 * es, 1.8 * es, 'furD');
     B(hx + 2.7 * hs, hy + s * 3.3 * hs, hz + 1.3 * hs, ey, ey, ey, blink ? 'fur' : eyeR, 'eye');
   }
-  const pairs = G.bound ? [0, 0.5, 0, 0.5] : [0, 0, 0.5, 0.5];
+  const pairs = G.pairs || (G.bound ? [0, 0.5, 0, 0.5] : [0, 0, 0.5, 0.5]);
   legs(B, walk, a, [[6.4 * L, 4.2 * k, pairs[0]], [-6 * L, -4.2 * k, pairs[1]], [6.4 * L, -4.2 * k, pairs[2]], [-6 * L, 4.2 * k, pairs[3]]],
     3.3 * lg * G.swing, 2.4 * G.lift, [3.3 * k, 3.1 * k, 5.2 * lg, D.darkLegs ? 'furD' : 'fur'], [3.4 * k, 2.9 * k, 1.6, 'furD', 0.8]);
   return p;
@@ -109,8 +124,27 @@ export const BEARS = [
     ramps: { fur: ['#d8cdb4', '#efe6d0', '#fbf6e8'], furD: ['#c8bca0', '#e0d6bc', '#efe6d0'], snout: ['#efe6d0', '#fffdf4'], dark: ['#2a2420'] } },
 ];
 for (const b of BEARS) b.gait = Object.assign({}, GAIT, b.gait);
-let BEAR = BEARS[0];
-export const setBear = id => { BEAR = BEARS.find(b => b.id === id) || BEARS[0]; return BEAR; };
+// The chosen look is Storybook Outline; these are the body builds and walk cycles to compare.
+export const BODIES = [
+  { id: 'dip', name: 'A. Current', blurb: 'Three spheres, dips behind the shoulders' },
+  { id: 'level', name: 'B. Level back', blurb: 'Three spheres, tops lined up' },
+  { id: 'one', name: 'C. One-piece', blurb: 'Single long body, one clean arc' },
+  { id: 'hump', name: 'D. Grizzly hump', blurb: 'Tall shoulders, even slope to the rump' },
+];
+export const WALKS = [
+  { id: 'snappy', name: '1. Snappy', blurb: '4 frames, current', gait: { frames: 4, swing: 1.15, bob: 1.1, step: true } },
+  { id: 'lumber', name: '2. Lumber', blurb: '8 frames, rolling sway', gait: { frames: 8, roll: 1, bob: 0.7, head: 0.8, stride: 28, speed: 0.9 } },
+  { id: 'amble', name: '3. Real amble', blurb: '12 frames, one foot at a time', gait: { frames: 12, pairs: [0.25, 0.5, 0.75, 0], roll: 0.7, bob: 0.4, head: 1.1, stride: 30, speed: 0.9, sniff: 0.4 } },
+  { id: 'trot', name: '4. Bouncy trot', blurb: '6 frames, springy', gait: { frames: 6, hop: 1.8, bob: 0, swing: 1.25, lift: 1.4, stride: 22, speed: 1.15, breathe: 1.5, step: true } },
+];
+const BASE = BEARS.find(b => b.id === 'outline'), combos = {};
+let BEAR = BASE;
+export function setBear(body, walk) {
+  const bo = BODIES.find(b => b.id === body) || BODIES[0], wa = WALKS.find(w => w.id === walk) || WALKS[0], key = bo.id + '/' + wa.id;
+  if (!combos[key]) combos[key] = Object.assign({}, BASE, { id: key, body: bo.id, gait: Object.assign({}, GAIT, wa.gait) });
+  return (BEAR = combos[key]);
+}
+setBear('dip', 'snappy');
 
 const MODELS = {
   bear: {

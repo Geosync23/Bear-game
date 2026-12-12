@@ -1,6 +1,6 @@
 import { STYLES } from './styles.js';
 import { World } from './world.js';
-import { BEARS, setBear, Creature } from './creatures.js';
+import { BODIES, WALKS, setBear, Creature } from './creatures.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv2 = $('view'), cv3 = $('view3d'), ctx = cv2.getContext('2d');
@@ -16,41 +16,48 @@ function measure() {
   ctx.imageSmoothingEnabled = false;
 }
 
-// ----- bear picker
-let bearId = BEARS[0].id;
-try { bearId = localStorage.getItem('bear-design') || bearId; } catch (e) { /* storage is optional */ }
-const bearBtn = $('bearbtn'), bearCards = [];
-function pickBear(id) {
-  const B = setBear(id); bearId = B.id;
-  try { localStorage.setItem('bear-design', bearId); } catch (e) { /* storage is optional */ }
-  bearCards.forEach(c => c.setAttribute('aria-pressed', c.dataset.id === bearId));
-  bearBtn.textContent = 'Bear: ' + B.name + ' ▸';
+// ----- bear picker: body builds (rows) x walk cycles (columns)
+let bodyId = BODIES[0].id, walkId = WALKS[0].id;
+try { bodyId = localStorage.getItem('bear-body') || bodyId; walkId = localStorage.getItem('bear-walk') || walkId; } catch (e) { /* storage is optional */ }
+const bearBtn = $('bearbtn'), walkBtn = $('walkbtn'), cells = [], previews = [];
+function pickBear(body, walk) {
+  const B = setBear(body, walk); [bodyId, walkId] = B.id.split('/');
+  try { localStorage.setItem('bear-body', bodyId); localStorage.setItem('bear-walk', walkId); } catch (e) { /* storage is optional */ }
+  cells.forEach(c => c.setAttribute('aria-pressed', c.dataset.id === B.id));
+  bearBtn.textContent = 'Body ' + BODIES.find(b => b.id === bodyId).name + ' ▸';
+  walkBtn.textContent = 'Walk ' + WALKS.find(w => w.id === walkId).name + ' ▸';
   if (scene) scene.setBear();
 }
-const previews = [];
-BEARS.forEach(B => {
-  const b = document.createElement('button');
-  b.className = 'bear'; b.dataset.id = B.id;
-  const c = document.createElement('canvas'); c.width = 60; c.height = 46;
-  setBear(B.id);
-  previews.push({ C: new Creature('bear', STYLES[0]), x: c.getContext('2d'), ph: 0 });
-  b.appendChild(c);
-  b.insertAdjacentHTML('beforeend', `<b>${B.name}</b><span>${B.blurb}</span><small>${B.ref}</small>`);
-  b.onclick = () => pickBear(B.id);
-  $('bears').appendChild(b); bearCards.push(b);
+const mx = $('bears');
+mx.insertAdjacentHTML('beforeend', WALKS.map(w => `<div class="col"><b>${w.name}</b><span>${w.blurb}</span></div>`).join(''));
+BODIES.forEach(bo => {
+  mx.insertAdjacentHTML('beforeend', `<div class="row"><b>${bo.name}</b> <span>${bo.blurb}</span></div>`);
+  WALKS.forEach(wa => {
+    const b = document.createElement('button');
+    b.className = 'bear'; b.dataset.id = bo.id + '/' + wa.id; b.setAttribute('aria-label', bo.name + ', ' + wa.name);
+    const c = document.createElement('canvas'); c.width = 56; c.height = 40;
+    setBear(bo.id, wa.id);
+    previews.push({ C: new Creature('bear', STYLES[0]), x: c.getContext('2d'), ph: 0 });
+    b.appendChild(c);
+    b.onclick = () => pickBear(bo.id, wa.id);
+    mx.appendChild(b); cells.push(b);
+  });
 });
-// each card walks its bear in a slow circle, using that style's own gait
+// every cell walks with its own gait: mostly side-on so the back line shows, then a turn
+const TURN = [0, 0, 0, 2, 4, 6, 8, 8, 8, 10, 12, 14];
 function drawPreviews(dt, now) {
-  const dir = Math.floor(now / 1100) % 16;
+  const dir = TURN[Math.floor(now / 1000) % TURN.length];
   for (const p of previews) {
     const g = p.C.gait;
     p.ph = (p.ph + dt * 36 * g.speed / g.stride) % 1;
-    p.x.clearRect(0, 0, 60, 46);
-    p.x.drawImage(p.C.sprite(dir, 'walk', (p.ph * p.C.frames) | 0), 0, -4);
+    p.x.clearRect(0, 0, 56, 40);
+    p.x.drawImage(p.C.sprite(dir, 'walk', (p.ph * p.C.frames) | 0), -2, -8);
   }
 }
-pickBear(bearId);
-bearBtn.onclick = () => pickBear(BEARS[(BEARS.findIndex(b => b.id === bearId) + 1) % BEARS.length].id);
+pickBear(bodyId, walkId);
+const next = (list, id) => list[(list.findIndex(v => v.id === id) + 1) % list.length].id;
+bearBtn.onclick = () => pickBear(next(BODIES, bodyId), walkId);
+walkBtn.onclick = () => pickBear(bodyId, next(WALKS, walkId));
 
 STYLES.forEach((s, i) => {
   const b = document.createElement('button');
@@ -66,7 +73,7 @@ async function show(i) {
   const S = STYLES[i];
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = i;
-  menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex'; bearBtn.style.display = 'block';
+  menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex'; bearBtn.style.display = walkBtn.style.display = 'block';
   load.textContent = 'Growing a forest…';
   $('name').textContent = S.name;
   try { history.replaceState(null, '', '#' + S.id); } catch (e) { /* hash is a convenience only */ }
@@ -94,7 +101,7 @@ function home() {
   token++;
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = -1;
-  menu.style.display = 'block'; hud.style.display = 'none'; load.style.display = 'none'; bearBtn.style.display = 'none';
+  menu.style.display = 'block'; hud.style.display = 'none'; load.style.display = 'none'; bearBtn.style.display = walkBtn.style.display = 'none';
   cv2.style.display = cv3.style.display = 'none';
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
 }
