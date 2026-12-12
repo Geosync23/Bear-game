@@ -19,7 +19,7 @@ import { OLD_FOREST } from './areas2.js';
  [sp.foxDen[0], sp.foxDen[1] + 62, 62], [sp.fernDell[0] + 26, sp.fernDell[1] + 62, 58],
     [W.exits[0].x, W.exits[0].y + 150, 70], [W.exits[0].x - 30, W.exits[0].y + 96, 50],
     [sp.giants[0] - 34, sp.giants[1] + 62, 64], [sp.giants[0] - 34, sp.giants[1] + 96, 70], [sp.giants[0] - 100, sp.giants[1] + 80, 56], [sp.giants[0] + 30, sp.giants[1] + 110, 60], [sx(1240) - 30, 1300, 60], [300, 2410, 64], [sx(430) - 44, 468, 60], [sx(430) - 44, 500, 60]);
-  (W.open = W.open || []).push([dx - 112, dy + 60, 34], [dx - 78, dy + 28, 16], [dx - 34, dy + 10, 26], [P[0] - pd[2] - 24, P[1] - 10, 46], [P[0] - pd[2] - 20, P[1] + 34, 30], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26], [sx(1240) - 26, 1242, 14], [300, 2336, 18], [sx(430) - 44, 432, 16]);
+  (W.open = W.open || []).push([dx - 54, dy + 54, 34], [dx - 20, dy + 78, 16], [dx - 34, dy + 10, 26], [P[0] - pd[2] - 24, P[1] - 10, 46], [P[0] - pd[2] - 20, P[1] + 34, 30], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26], [sx(1240) - 26, 1242, 14], [300, 2336, 18], [sx(430) - 44, 432, 16]);
 }
 
 const TAU = Math.PI * 2;
@@ -44,6 +44,8 @@ const stick = (x, y, len, o) => Object.assign({ k: 3, x, y, len, z: 0, draw(ctx,
 const fishT = (x, y) => ({ k: 3, x, y, z: 0, draw(ctx, sx, sy) { const z = Math.round(this.z); px(ctx, sx - 4, sy - 3 - z, 7, 3, '#9fb6c8'); px(ctx, sx - 3, sy - 3 - z, 5, 1, '#e8f4ff'); px(ctx, sx + 3, sy - 4 - z, 2, 5, '#7890a4'); px(ctx, sx - 3, sy - 2 - z, 1, 1, '#101820'); } });
 const lump = (x, y, c1, c2, c3) => ({ k: 3, x, y, z: 0, n: 1, draw(ctx, sx, sy) { const z = Math.round(this.z); for (let i = 0; i < 3; i++) { const ox = (i - 1) * 5; px(ctx, sx + ox - 2, sy - 3 - z - (i & 1), 5, 3, c1); px(ctx, sx + ox - 1, sy - 4 - z - (i & 1), 3, 1, c2); px(ctx, sx + ox, sy - 2 - z - (i & 1), 1, 1, c3); } } });
 
+// a quick player gets ahead of a talkative animal: when the play moves on, what it had not yet said is dropped
+function hush(E, e) { const L = E.G.life, t = E.w.t; if (L && L.bub) for (let i = L.bub.length - 1; i >= 0; i--) if (L.bub[i].e === e && L.bub[i].start > t + 0.05) L.bub.splice(i, 1); E.talk = 0; }
 function goTo(b, x, y) { b.tx = x; b.ty = y; b.go = true; }
 function at(w, x, y, r = 9) { const b = w.bear, d = d2(b.x, b.y, x, y, w.ysc); return d < r || (!b.moving && d < r + 8); }
 function release(E) { const b = E.w.bear; if (E.mine) { E.mine = false; b.lock = false; b.pose = null; b.z = 0; } }
@@ -111,15 +113,15 @@ const BEAVER = {
     E.gap = { x: sx + 2, y: y + 1 };
     E.bank = { x: sx - 50, y: y + 3 };                      // where he stands to shout
     E.spot = { x: sx - 31, y: y + 15 };                     // where she stands to set a branch, and to stamp: the dam in plain view beside her
-    E.pile = { x: sx - 112, y: y + 58 };                    // good branches, a little way down the bank
-    E.larder = { x: sx - 78, y: y + 28 };
+    E.pile = { x: sx - 54, y: y + 52 };                     // good branches, close enough that pile and gap share a phone screen
+    E.larder = { x: sx - 20, y: y + 78 };
     E.bv = E.actor('beaver', E.bank.x, E.bank.y, { sh: 7, bh: 17, voice: 'badger', yaw: 0.2 });
-    E.sticks = [0, 1, 2].map(i => stick(E.pile.x + (i - 1) * 21, E.pile.y + (i % 2) * 9, 17 - i * 2, { i, state: 'pile' }));
+    E.sticks = [0, 1, 2].map(i => stick(E.pile.x + (i - 1) * 19, E.pile.y + (i % 2) * 11, 17 - i * 2, { i, state: 'pile' }));
     E.twig = stick(E.pile.x + 8, E.pile.y + 22, 7, { state: 'pile' });
     E.placed = 0; E.mud = 0; E.carry = null; E.hum = 3; E.beat = 0; E.good = 0; E.roots = null; E.lore = 0;
     E.G.spots.beaverAt = E.D;
   },
-  drop(E) { if (E.carry) { const s = E.carry; s.state = 'pile'; s.x = E.pile.x + (s.i - 1) * 21; s.y = E.pile.y + (s.i % 2) * 9; s.z = 0; E.carry = null; } },
+  drop(E) { if (E.carry) { const s = E.carry; s.state = 'pile'; s.x = E.pile.x + (s.i - 1) * 19; s.y = E.pile.y + (s.i % 2) * 11; s.z = 0; E.carry = null; } },
   away(E) { release(E); freeCubs(E); BEAVER.drop(E); if (E.state !== 'reward' && E.state !== 'lore') E.once('aw', () => E.say(E.bv, ["I'll be here!", "It won't build itself!"])); else if (E.state === 'reward') E.say(E.bv, ["They'll keep. Sweet ones. Come back."]); },
   back2(E) { delete E.flags.aw; E.say(E.bv, E.state === 'carry' ? ['There you are. Branches!'] : E.state === 'tamp' ? ['Mud! We were doing the mud!'] : ['Back. Good. Good.']); },
   idle(E, dt) {
@@ -154,7 +156,7 @@ const BEAVER = {
     },
     carry: { // three trips: tap a branch, tap the gap
       live: true,
-      enter(E) { E.say(E.bv, E.placed ? ['Next one!'] : ['These. Good wood, this.', 'Tap one. Pick it up.', 'Then carry it to the gap.'], { delay: 0.3 }); E.nag = 0; E.tripT = 0; },
+      enter(E) { hush(E, E.bv); E.say(E.bv, E.placed ? ['Next one!'] : ['These. Good wood, this.', 'Tap one. Pick it up.', 'Then carry it to the gap.'], { delay: 0.3 }); E.nag = 0; E.tripT = 0; },
       update(E, dt) {
         const b = E.bv, B = E.w.bear, w = E.w, G = E.G; E.tripT += dt;
         // he runs ahead of whichever way the work is going
@@ -163,23 +165,23 @@ const BEAVER = {
         if (!E.carry) { // pick one up: walk onto it, or tap it
           const s = E.sticks.find(q => q.state === 'pile' && (E.want === q || d2(B.x, B.y, q.x, q.y, w.ysc) < 8) && at(w, q.x, q.y + 2, 9));
           if (s && !B.lock) { s.state = 'carry'; E.carry = s; E.want = null; E.tripT = 0; G.sfx('rustle', { x: s.x, y: s.y }); if (G.fx) G.fx.dust(s.x, s.y, 3);
-            E.say(b, [['Yes! That one. To the gap!', 'Tap the gap!'], ['Good. Good. Mind the end.', 'To the gap!'], ['The last one. Gently.', 'Gently!']][E.placed]);
+            hush(E, b); E.say(b, [['Yes! That one. To the gap!', 'Tap the gap!'], ['Good. Good. Mind the end.', 'To the gap!'], ['The last one. Gently.', 'Gently!']][E.placed]);
             if (E.placed === 1) { const c = w.cubs[0]; if (leadCub(c, E.twig.x, E.twig.y)) E.cubTwig = 1; } }
         } else if (at(w, E.spot.x, E.spot.y, 10) && !B.lock) { // set it in the gap
           const s = E.carry; E.carry = null; s.state = 'dam'; s.hidden = true; E.placed++; E.tripT = 0;
           B.yawT = 0.1; G.sfx('thump', { x: E.gap.x, y: E.gap.y, vol: 0.6 }); if (G.fx) { G.fx.splash(E.gap.x, E.gap.y + 3, 0.6); }
-          E.say(b, [['No, the other way round.', 'No. Yes. That. Leave it.'], ['Lower. Lower!', '...Higher.', 'There.'], ['There. THERE.', "Don't breathe on it."]][E.placed - 1]);
+          hush(E, b); E.say(b, [['No, the other way round.', 'No. Yes. That. Leave it.'], ['Lower. Lower!', '...Higher.', 'There.'], ['There. THERE.', "Don't breathe on it."]][E.placed - 1]);
           if (E.placed >= 3) { E.after(0.5, () => E.go('tamp')); return; }
         }
         // Bramble carries a twig, and is praised for it more than you are
         if (E.cubTwig === 1) { const c = w.cubs[0]; if (c.leadBy !== 'event') E.cubTwig = 0; else if (d2(c.x, c.y, E.twig.x, E.twig.y, w.ysc) < 6) { E.twig.state = 'cub'; E.cubTwig = 2; c.lead = { x: E.spot.x - 12, y: E.spot.y + 7 }; G.sfx('squeak', { x: c.x, y: c.y, vol: 0.6 }); } }
-        else if (E.cubTwig === 2) { const c = w.cubs[0]; if (c.leadBy !== 'event' || d2(c.x, c.y, E.spot.x - 12, E.spot.y + 7, w.ysc) < 7) { E.twig.state = 'dam'; E.twig.x = E.D.x - 24; E.twig.y = E.D.y + 8; E.twig.z = 0; E.cubTwig = 3; freeCubs(E); E.say(b, ['Oh, look at that. Look at HIM.', "That's a builder, that one.", 'You, big one. More like him.'], { delay: 0.4 }); if (G.fx) G.fx.heart(c.x, c.y, 12); } }
+        else if (E.cubTwig === 2) { const c = w.cubs[0]; if (c.leadBy !== 'event' || d2(c.x, c.y, E.spot.x - 12, E.spot.y + 7, w.ysc) < 7) { E.twig.state = 'dam'; E.twig.x = E.D.x - 24; E.twig.y = E.D.y + 8; E.twig.z = 0; E.cubTwig = 3; freeCubs(E); if (!E.talking) E.say(b, ['Oh, look at that. Look at HIM.', "That's a builder, that one."], { delay: 0.4 }); if (G.fx) G.fx.heart(c.x, c.y, 12); } }
         if (E.tripT > 16 && !E.talking && E.nag < 3) { E.tripT = 0; E.nag++; E.say(b, E.carry ? ['The gap! In the dam! Tap it!'] : ['A branch! Tap one, pick it up!']); }
       },
     },
     tamp: { // he slaps the time; you stamp the mud in
       live: true,
-      enter(E) { E.say(E.bv, ['Now the mud. Pack it in.', 'When I slap my tail, you stamp.', 'Tap the dam. With me. Slap, stamp.'], { delay: 0.3 }); E.beat = -3.6; E.good = 0; E.miss = 0; E.stampT = 0; },
+      enter(E) { hush(E, E.bv); E.say(E.bv, ['Now the mud. Pack it in.', 'When I slap my tail, you stamp.', 'Tap the dam. With me. Slap, stamp.'], { delay: 0.3 }); E.beat = -3.6; E.good = 0; E.miss = 0; E.stampT = 0; },
       update(E, dt) {
         const b = E.bv, B = E.w.bear, G = E.G, w = E.w;
         if (!E.walk(b, E.bank.x, E.bank.y, 30, dt)) { b.pose = null; return; }
@@ -192,7 +194,7 @@ const BEAVER = {
     },
     reward: {
       live: true,
-      enter(E) { E.say(E.bv, ['It holds. It HOLDS.', 'Wait there. Wait. Don\'t go.'], { delay: 0.3 }); E.step = 0; },
+      enter(E) { hush(E, E.bv); E.say(E.bv, ['It holds. It HOLDS.', 'Wait there. Wait. Don\'t go.'], { delay: 0.3 }); E.step = 0; },
       update(E, dt) {
         const b = E.bv, B = E.w.bear, G = E.G, w = E.w;
         if (E.step === 0) { b.pose = E.talking ? 'talk' : null; if (!E.talking) { E.step = 1; } }
@@ -213,7 +215,7 @@ const BEAVER = {
       const tx = E.t % 11 < 5.5 ? E.bank.x : E.D.x - 36, ty = E.t % 11 < 5.5 ? E.bank.y : E.D.y + 12; b.pose = E.walk(b, tx, ty, 14, dt) && (E.t % 5.5) > 4 ? 'slap' : null; } },
   },
   tap(E, wx, wy) {
-    const w = E.w, b = w.bear, ysc = w.ysc; if (E.gone || E.done) return false;
+    const w = E.w, b = w.bear, ysc = w.ysc; if (E.gone || E.done || (E.G.needs && E.G.needs.open)) return false;
     if (E.state === 'carry') {
       if (!E.carry) { let best = null, bd = 17; for (const s of E.sticks) if (s.state === 'pile') { const d = d2(wx, wy, s.x, s.y - 2, ysc); if (d < bd) { bd = d; best = s; } }
         if (best) { if (!b.lock) { E.want = best; goTo(b, best.x, best.y + 2); } return true; }
@@ -389,7 +391,7 @@ const OTTERS = {
     after: { update(E, dt) { const p = E.pup; p.pose = null; E.walk(p, E.west.x + 4 + Math.sin(E.t * 0.4) * 10, E.west.y + 4, 14, dt); } },
   },
   tap(E, wx, wy) {
-    const w = E.w, b = w.bear, ysc = w.ysc; if (E.gone || E.done) return false;
+    const w = E.w, b = w.bear, ysc = w.ysc; if (E.gone || E.done || (E.G.needs && E.G.needs.open)) return false;
     if ((E.state === 'ask' || E.state === 'cross') && d2(wx, wy, E.pup.x, E.pup.y - 4, ysc) < 22) { if (!b.lock) goTo(b, E.pup.x - 18, E.pup.y + 2); return true; }
     if (E.state === 'ferry' && d2(wx, wy, E.west.x, E.west.y, ysc) < 34) { if (!b.lock) goTo(b, E.west.x + 6, E.west.y - 6); return true; }
     if (E.state === 'slide' && d2(wx, wy, E.top.x, E.top.y - 2, ysc) < 22) { if (!b.lock && !E.sl) { E.wantSlide = true; goTo(b, E.top.x, E.top.y + 2); } return true; }
@@ -492,18 +494,20 @@ const HONEY = {
     bees: { // run for the water
       live: true,
       enter(E) {
-        const G = E.G, w = E.w, b = w.bear; E.say(E.wp, ['Honey! You did it! You... oh.', 'BEES.', 'RUN! The stream! Get in the water!'], { delay: 0.1 });
+        const G = E.G, w = E.w, b = w.bear; hush(E, E.wp); E.say(E.wp, ['Honey! You did it! You... oh.', 'BEES.', 'RUN! Follow me! Into the stream!'], { delay: 0.1 });
         for (let i = 0; i < 48; i++) E.bees.push({ x: E.T.x + (Math.random() - 0.5) * 8, y: E.T.y - E.hole, a: Math.random() * TAU, s: Math.random() }); E.beeHome = false; E.beeT = 0;
         E.comb = lump(b.x, b.y, '#e8a820', '#ffe070', '#b87010'); E.comb.held = true;
-        freeCubs(E); E.wat = nearestWater(w, b.x, b.y) || [b.x + 300, b.y]; E.sting = 2.2; E.wetT = 0; E.down = true; E.rT = 0;
+        freeCubs(E); E.wat = nearestWater(w, E.fork.x, E.fork.y) || [E.fork.x + 140, E.fork.y]; E.past = false; E.sting = 2.2; E.wetT = 0; E.down = true; E.rT = 0; // back down the spur path: a straight line to the stream runs into the trees
       },
       update(E, dt) {
         const w = E.w, b = w.bear, G = E.G, j = E.wp;
         if (E.down) { b.z = Math.max(0, (b.z || 0) - dt * 70); b.pose = 'reach'; if (b.z <= 0) { E.down = false; release(E); if (G.fx) G.fx.dust(b.x, b.y, 4); G.sfx('thump', { x: b.x, y: b.y }); for (const c of w.cubs) c.called = 4; } return; }
-        HONEY.fly(E, E.wat[0] - 22, E.wat[1] - 8, dt, 80); E.rT += dt;
+        if (!E.past && d2(b.x, b.y, E.fork.x, E.fork.y, w.ysc) < 60) E.past = true;
+        { const gx = E.past ? E.wat[0] : E.fork.x, gy = E.past ? E.wat[1] : E.fork.y, dx = gx - b.x, dy = (gy - b.y) / w.ysc, d = Math.hypot(dx, dy) || 1, k = Math.min(d, 52); E.guide = { x: b.x + dx / d * k, y: b.y + dy / d * k * w.ysc }; HONEY.fly(E, E.guide.x, E.guide.y - 6, dt, 110); }
+        E.rT += dt;
         for (const c of w.cubs) if (c.called <= 0.5 && E.dist(c) > 40) c.called = 2;
         E.sting -= dt; if (E.sting < 0 && !b.wet) { E.sting = 2.6; const c = w.cubs[(E.rT | 0) % 2]; G.sfx('squeak', { x: c.x, y: c.y, vol: 0.7 }); if (G.fx) G.fx.burst(c.x, c.y - 6, 'star', 2, 6); if (G.needs) G.needs.add(c, 'fear', 0.05); }
-        if (E.rT > 9 && !E.talking && !b.wet) { E.rT = 0; E.say(j, [['This way! The water!'], ['In the stream! They hate water!'], ['Keep running! Tap the water!']][(E.n2 = (E.n2 || 0) + 1) % 3]); }
+        if (E.rT > 7 && !E.talking && !b.wet) { E.rT = 0; E.say(j, [['This way! Follow me! The water!'], ['Back down the path! To the stream!'], ['Keep running! After me!']][(E.n2 = (E.n2 || 0) + 1) % 3]); }
         if (b.wet) { E.wetT += dt; if (E.once('in')) E.say(j, ['Stay in! Right in! They hate it.']); } else E.wetT = Math.max(0, E.wetT - dt * 0.5);
         if (E.wetT > 3.6) { E.beeHome = true; E.beeT = 0; E.go('water'); }
       },
@@ -527,7 +531,7 @@ const HONEY = {
     off: { update(E, dt) { const j = E.wp; if (HONEY.fly(E, E.T.x + 14, E.T.y + 8, dt, 70)) { j.z = E.hole - 6; j.pose = (E.t % 2) < 1 ? 'idle' : null; } } },
   },
   tap(E, wx, wy) {
-    const w = E.w, b = w.bear, ysc = w.ysc, G = E.G; if (E.gone || E.done) return false;
+    const w = E.w, b = w.bear, ysc = w.ysc, G = E.G; if (E.gone || E.done || (G.needs && G.needs.open)) return false;
     if (E.state === 'climb' && Math.abs(wx - E.T.x) < 34 && wy > E.T.y - 70 && wy < E.T.y + 22) {
       if (b.lock && !E.mine) return true;
       if (!E.mine) { if (!at(w, E.base.x, E.base.y, 12)) { goTo(b, E.base.x, E.base.y); return true; } E.mine = true; b.lock = true; b.go = false; E.side = 0; }
@@ -554,7 +558,7 @@ const HONEY = {
     if (E.gone || E.done) return;
     if (E.state === 'climb') { const s = E.side <= 0 ? 1 : -1; if (!E.mine) ring(ctx, view, E.T.x, E.T.y - 6, 12); else { ring(ctx, view, E.T.x + s * 13, E.T.y - 10 - E.h * E.hole, 6); const [sx, sy] = view.fine(E.T.x - s * 13, E.T.y - 10 - E.h * E.hole); ctx.globalAlpha = 0.3; ctx.fillStyle = '#fff6c0'; ctx.fillRect(Math.round(sx) - 1, Math.round(sy), 3, 1); ctx.globalAlpha = 1; } }
     else if (E.state === 'tear') ring(ctx, view, E.T.x, E.T.y - E.hole - 13, 8, '#ffd040');
-    else if (E.state === 'bees' && !E.down && !w.bear.wet) ring(ctx, view, E.wat[0], E.wat[1], 14, '#bfe8ff');
+    else if (E.state === 'bees' && !E.down && !w.bear.wet) { ring(ctx, view, E.wat[0], E.wat[1], 14, '#bfe8ff'); if (E.guide && d2(E.guide.x, E.guide.y, E.wat[0], E.wat[1], w.ysc) > 30) ring(ctx, view, E.guide.x, E.guide.y, 9, '#bfe8ff'); }
   },
 };
 
@@ -569,7 +573,7 @@ function teller(o) {
     settle(E, on) { E.w.cubs.forEach((c, i) => { if (on) { if (leadCub(c, E.a.x + (i ? 12 : -12) + (o.cubDx || 0), E.a.y + 5 + i * 2, 'teller') && d2(c.x, c.y, c.lead.x, c.lead.y, E.w.ysc) < 5) { c.pose = E.sat > 8 ? 'lie' : 'sit'; c.poseBy = 'teller'; } } else freeCubs(E, 'teller'); }); },
     idle(E, dt) { const a = E.a; if (E.state !== 'quiet' && E.state !== 'done') E.face(a, E.w.bear.x, E.w.bear.y, dt * 0.5); if (o.idle) o.idle(E, dt); },
     states: {
-      quiet: { update(E, dt) { const a = E.a; a.pose = o.rest || null; if (E.near(a, o.r || 58) && E.onScreen(a) && !E.sys.busy && !E.w.bear.lock) E.go('talk'); } },
+      quiet: { update(E, dt) { const a = E.a; a.pose = o.rest || null; if (E.near(a, o.r || 58) && E.onScreen(a) && !E.w.bear.lock && !E.sys.list.some(q => { const st = q.def.states[q.state]; return q !== E && st && st.live && !q.gone && !q.done && q.state !== 'lore'; })) E.go('talk'); } },
       talk: {
         enter(E) { const first = E.once('met'); E.say(E.a, first ? o.chapters[E.ch] : [o.again || 'Where was I.', ...o.chapters[E.ch]], { delay: 0.3 }); E.ch++; },
         update(E, dt) { E.a.pose = o.talk || null; if (!E.talking) { E.gapT = 0; E.go('pause'); } },

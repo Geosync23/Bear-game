@@ -211,7 +211,7 @@ export function install(G) {
     },
     tap(E, wx, wy) { // a tap on her tree walks the bear to the standing place
       if (E.state !== 'climb' || E.gone || b.lock) return false;
-      if (Math.abs(wx - b.x) <= 13 && wy >= b.y - 24 && wy <= b.y + 5) return false; // a touch on the bear herself is hers: that is how she stands
+      if (Math.abs(wx - b.x) <= 11 && wy >= b.y - 19 && wy <= b.y + 3) return false; // a touch on the bear herself is hers: that is how she stands
       if (Math.abs(wx - TR.x) < 16 && wy < TR.y + 10 && wy > TR.y - 60) { b.tx = E.base.x; b.ty = E.base.y; b.go = true; return true; }
       return false;
     },
@@ -344,7 +344,7 @@ export function install(G) {
     shakeOn(E, d) { E.shake = 0.9; E.stood = 0; MUSH.relight(E, d); G.sfx('shake', { x: b.x, y: b.y }); const left = E.dark.filter(q => !q.lit).length; if (left) E.say(E.kp, [left === 2 ? 'One! Yes!' : 'Two. The last one now.']); },
     tap(E, wx, wy) {
       if (E.gone || b.lock) return false;
-      if (E.state === 'light' && NS.glow > 0 && Math.abs(wx - b.x) <= 13 && wy >= b.y - 24 && wy <= b.y + 5) { const d = E.dark.find(q => !q.lit && E.bearAt(q.x, q.y, 16)); if (d) { MUSH.shakeOn(E, d); return true; } }
+      if (E.state === 'light' && NS.glow > 0 && Math.abs(wx - b.x) <= 11 && wy >= b.y - 19 && wy <= b.y + 3) { const d = E.dark.find(q => !q.lit && E.bearAt(q.x, q.y, 16)); if (d) { MUSH.shakeOn(E, d); return true; } }
       if (E.state === 'feast' && !E.white.eaten && Math.hypot(wx - E.white.x, (wy - E.white.y) / ysc) < 20) { E.want = true; b.tx = E.white.x; b.ty = E.white.y + 7; b.go = true; return true; }
       return false;
     },

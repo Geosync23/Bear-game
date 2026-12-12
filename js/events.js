@@ -822,5 +822,8 @@ export function install(G) {
   const S = G.events = new Events(G);
   G.world.ext.push(S);
   // taps go to an encounter before anything else: she may be standing right on top of what she is tapped to do
-  const tap = S.tap.bind(S); S.tap = null; G.world.ext.unshift({ tap });
+  // while someone is in the middle of something with the family, a tap that lands on a camp spot is a step, not bedtime
+  const camps = (G.spots && G.spots.camps) || [], w = G.world;
+  const tap = (wx, wy) => { if (S.tap0(wx, wy)) return true; if (!G.intro && S.busy && !w.bear.lock && camps.some(c => Math.hypot(wx - c.x, (wy - c.y) / w.ysc) < 34)) { w.bear.tx = wx; w.bear.ty = wy; w.bear.go = true; return true; } return false; };
+  S.tap0 = S.tap.bind(S); S.tap = null; G.world.ext.unshift({ tap });
 }

@@ -42,7 +42,11 @@ export function install(G, opts) {
     tap(wx, wy) {
       if (D.phase === 'night') { if (D.nt > 17) wake(); return true; }
       if ((D.t < 0.66 && !NIGHT) || b.lock) return false;
-      for (const c of camps) if (Math.hypot(wx - c.x, (wy - c.y) / ysc) < 30) { D.going = c; b.tx = c.x; b.ty = c.y; b.go = true; return true; }
+      // sleeping ends the day, so it takes two taps on the same spot: the first asks, the second means it
+      for (const c of camps) if (Math.hypot(wx - c.x, (wy - c.y) / ysc) < 20) {
+        if (D.ask && D.ask.c === c && w.t - D.ask.t < 5) { D.ask = null; D.going = c; b.tx = c.x; b.ty = c.y; b.go = true; return true; }
+        D.ask = { c, t: w.t }; return false; // the first tap is still an ordinary step toward it
+      }
       return false;
     },
     update(dt) {
@@ -79,6 +83,12 @@ export function install(G, opts) {
           }
         }
         ctx.globalAlpha = 1;
+      }
+      if (D.ask && w.t - D.ask.t < 5 && D.phase === 'day') { // "sleep here?" over the spot she was sent to
+        const [sx, sy] = v.fine(D.ask.c.x, D.ask.c.y - 20), a = Math.min(1, (5 - (w.t - D.ask.t)) / 0.6);
+        ctx.font = `7px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const tw = Math.ceil(ctx.measureText('Sleep here? Tap again.').width) + 8;
+        ctx.globalAlpha = a * 0.9; ctx.fillStyle = '#0d1424'; ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - 2), tw, 12); ctx.fillStyle = '#f3ea78'; ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - 2), tw, 1);
+        ctx.globalAlpha = a; ctx.fillStyle = '#e8f0d0'; ctx.fillText('Sleep here? Tap again.', Math.round(sx), Math.round(sy)); ctx.globalAlpha = 1; ctx.textAlign = 'left';
       }
       if (D.phase !== 'night') return;
       const n = D.nt, fade = (a, bb) => Math.max(0, Math.min(1, (n - a) / (bb - a)));
