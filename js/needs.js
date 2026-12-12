@@ -81,6 +81,7 @@ export function install(G) {
       return m;
     },
     show(sec = 3) { showT = Math.max(showT, sec); },
+    reset() { const z = [[0.3, 0.05], [0.2, 0.05], [0.24, 0.08]]; st.forEach((q, i) => { q.hunger = z[i][0]; q.tired = z[i][1]; q.cold = 0; q.fear = 0; }); }, // a new morning
   };
 
   world.ext.push({

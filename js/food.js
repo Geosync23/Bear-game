@@ -17,7 +17,8 @@ export function install(G) {
   const cpose = (i, p) => { cubPose[i] = p; cubs[i].pose = p; };
   const pose = p => { if (p) { b.pose = p; myPose = p; } else if (myPose) { if (b.pose === myPose) b.pose = null; myPose = null; } };
   const goTo = (x, y) => { b.tx = x; b.ty = y; b.go = true; };
-  const face = (x, y) => { b.yaw = Math.atan2((y - b.y) / ysc, x - b.x); };
+  const face = (x, y) => { b.yawT = Math.atan2((y - b.y) / ysc, x - b.x); }; // she turns to it; anim.js eases the turn
+  const sfx = (n, x, y, vol) => G.sfx(n, { x, y, vol });
   const cancel = () => { act = null; pending = null; pose(null); unlead(0); unlead(1); };
 
   // ---------- particles (dirt, splashes, berry bits, hearts, leaves)
@@ -25,6 +26,7 @@ export function install(G) {
   const puff = (x, y, z, vx, vy, vz, life, c, k = 0, g = 90) => { if (parts.length < 160) parts.push({ x, y, z, vx, vy, vz, t: 0, life, c, k, g }); };
   const heart = (x, y, z) => puff(x, y, z, 0, 0, 9, 1.5, '#ff5a80', 1, 0);
   const splash = (x, y, n = 9) => {
+    if (G.fx) return G.fx.splash(x, y, n >= 11 ? 0.85 : n >= 7 ? 0.6 : 0.4);
     for (let i = 0; i < n; i++) { const a = R() * TAU, s = 8 + R() * 16; puff(x, y, 1, Math.cos(a) * s, Math.sin(a) * s * ysc, 30 + R() * 34, 0.55 + R() * 0.3, R() < 0.5 ? '#ffffff' : '#a0d8f4', i & 1 ? 2 : 0); }
     world.ripples.push({ x, y: y + 1, t: 0 });
   };
@@ -32,7 +34,7 @@ export function install(G) {
   // ---------- logs
   const logs = (spots.logs || []).map((id, i) => { const p = props[id]; return p && { p, it: p.item, x: p.x, y: p.y, x0: p.x, len: p.len || 34, prog: 0, flipped: false, tw: 2 + R() * 5, twT: 0, sal: i === 1 }; }).filter(Boolean);
   const grubs = [], patches = [];
-  let sal = null, heaving = null;
+  let sal = null, heaving = null, claimed = null;
   function flipLog(L) {
     L.flipped = true; L.prog = 0; heaving = null;
     const s = L.it.s, src = s.f[0], c = makeCanvas(src.width, src.height), x = c.getContext('2d');
@@ -46,7 +48,7 @@ export function install(G) {
     for (let i = 0; i < n; i++) grubs.push({ x: L.x + (R() - 0.5) * L.len * 0.8, y: L.y - 2 + (R() - 0.5) * 5, a: R() * TAU, t: 0, life: 6 + R() * 4, ph: R() * 9 });
     if (L.sal) { const a = Math.atan2((L.y - b.y) / ysc, L.x - b.x) + (R() - 0.5); sal = { x: L.x, y: L.y - 2, a, t: 0 }; G.note('salamander', 'Moss met a salamander'); }
     for (let i = 0; i < 8; i++) puff(L.x + (R() - 0.5) * L.len, L.y, 2, (R() - 0.5) * 20, (R() - 0.5) * 8, 20 + R() * 20, 0.5, '#5e3a22');
-    G.note('logs', 'Turned a log');
+    G.note('logs', 'Turned a log'); sfx('thump', L.x, L.y); if (G.fx) G.fx.burst(L.x, L.y, 'dirt', 8, 3);
   }
 
   // ---------- digging by nose
@@ -74,13 +76,17 @@ export function install(G) {
     f.x = a[0] + (c[0] - a[0]) * u - f.dy * w; f.y = a[1] + (c[1] - a[1]) * u + f.dx * w * 0.5;
   }
   function swipe() {
-    act = { type: 'swipe', t: 0, lock: true }; pose('eat');
     let best = null, bd = 26;
     for (const f of fish) { if (f.wait > 0) continue; const d = dist(f.x, f.y, b.x, b.y); if (d < bd) { bd = d; best = f; } }
-    splash(b.x + Math.cos(b.yaw) * 7, b.y + Math.sin(b.yaw) * 4, best ? 12 : 7);
+    act = { type: 'swipe', t: 0, lock: true, best, hit: false }; pose('swipe'); b.poseT = 0;
+    if (best) face(best.x, best.y);
     G.note('fish', 'Tried to catch a fish');
+  }
+  function swipeLands(a) { // the paw comes down a beat after the tap
+    const best = a.best, an = b.yawT != null ? b.yawT : b.yaw;
+    splash(b.x + Math.cos(an) * 11, b.y + Math.sin(an) * 11 * ysc, best ? 12 : 7);
     if (!best) return;
-    best.burst = 1.3; face(best.x, best.y);
+    best.burst = 1.3;
     puff(best.x, best.y, 2, best.dx * 40, best.dy * 20, 34, 0.45, '#e8f4ff', 2); // the one that got away
     if (++tries >= 3) { tries = 0; spook = 22; for (const f of fish) f.burst = 2.2; N.add('mother', 'hunger', 0.02); }
   }
@@ -103,7 +109,7 @@ export function install(G) {
   }
   function bite(B) {
     if (B.bites >= 4) return;
-    act = { type: 'bite', t: 0, lock: true, B }; pose('eat'); face(B.x, B.y);
+    act = { type: 'bite', t: 0, lock: true, B }; pose('eat'); face(B.x, B.y); sfx('munch', B.x, B.y); if (G.fx) G.fx.burst(B.x, B.y - 4, 'leaf', 4, 8);
     B.bites++; pickBerries(B);
     for (let i = 0; i < 5; i++) puff(B.x + (R() - 0.5) * B.r, B.y - 2, 6 + R() * 8, (R() - 0.5) * 22, (R() - 0.5) * 6, 14 + R() * 18, 0.6, i & 1 ? B.col : '#4aa448');
     N.feed('family', 0.13); G.note('berries', 'Ate berries');
@@ -138,6 +144,8 @@ export function install(G) {
       else if (act) cancel();
       if (nurse) nurse.end = true;
       pending = null;
+      // a hold that starts on a log within reach is ours, even when the log is under the mother's own outline
+      for (const L of logs) if (!L.flipped && Math.abs(wx - L.x) < L.len * 0.5 + 8 && Math.abs(wy - L.y + 4) < 14 && near(L, L.len * 0.5 + 16)) { claimed = L; return true; }
       if (fishing() && dist(wx, wy, b.x, b.y) < 36) { swipe(); return true; }
       for (const B of berries) if (B.bites < 4 && Math.abs(wx - B.x) < B.r + 5 && wy > B.y - B.r * 1.8 && wy < B.y + 8) {
         if (near(B, B.r + 20)) bite(B); else { pending = { type: 'berry', o: B, r: B.r + 18 }; goTo(B.x - 4, B.y + 9); }
@@ -156,14 +164,15 @@ export function install(G) {
         if (d < pending.r || (!b.go && d < pending.r * 2)) {
           const p = pending; pending = null; b.go = false;
           if (p.type === 'berry') bite(o);
-          else if (p.type === 'dig') { act = { type: 'dig', t: 0, lock: true, o, pt: 0 }; pose('eat'); face(o.x, o.y); }
-          else if (p.type === 'rub') { act = { type: 'rub', t: 0, lock: true, good: 0, bx: b.x, beat: -1, tr: o }; pose('stand'); }
+          else if (p.type === 'dig') { act = { type: 'dig', t: 0, lock: true, o, pt: 0 }; pose('dig'); face(o.x, o.y); sfx('dig', o.x, o.y); }
+          else if (p.type === 'rub') { act = { type: 'rub', t: 0, lock: true, good: 0, bx: b.x, beat: -1, tr: o }; pose('rub'); b.yawT = Math.PI / 2; } // back to the bark
         } else if (!b.go) pending = null;
       }
 
       // ----- logs: hold on one to heave it over
       heaving = null;
-      const pd = world.ptr.down, px = world.ptr.x + world.cam.x, py = world.ptr.y + world.cam.y;
+      if (!world.ptr.raw) claimed = null;
+      const pd = world.ptr.down || !!claimed, px = world.ptr.x + world.cam.x, py = world.ptr.y + world.cam.y;
       for (const L of logs) {
         if (L.flipped || !near(L, 260)) continue;
         if (!act && pd && Math.abs(px - L.x) < L.len * 0.5 + 8 && Math.abs(py - L.y + 4) < 14 && near(L, L.len * 0.5 + 16)) {
@@ -212,19 +221,19 @@ export function install(G) {
           const o = act.o; act.pt -= dt;
           if (act.pt < 0) { act.pt = 0.07; const a = b.yaw + Math.PI + (R() - 0.5) * 1.2, s = 14 + R() * 22; puff(o.x, o.y, 1, Math.cos(a) * s, Math.sin(a) * s * ysc, 30 + R() * 30, 0.6, R() < 0.5 ? '#5e3a22' : '#885630', R() < 0.3 ? 2 : 0); }
           lead(0, o.x + 8, o.y + 7); lead(1, o.x + 3, o.y - 7);
-          if (act.t > 2.3) { o.dug = true; N.feed('family', 0.55); G.note('dig', 'Dug up roots'); for (let i = 0; i < 2; i++) cpose(i, 'eat'); act = { type: 'chew', t: 0 }; }
+          if (act.t > 2.3) { o.dug = true; N.feed('family', 0.55); G.note('dig', 'Dug up roots'); for (let i = 0; i < 2; i++) cpose(i, 'eat'); act = { type: 'chew', t: 0 }; pose('eat'); sfx('munch', o.x, o.y); }
         } else if (act.type === 'chew') { if (act.t > 1.6 || b.moving) cancel(); }
         else if (act.type === 'bite') { const B = act.B; lead(0, B.x + B.r + 3, B.y + 6); lead(1, B.x - B.r - 6, B.y + 4); if (act.t > 0.55) { act = { type: 'chew', t: 0.6 }; pose(null); } }
-        else if (act.type === 'swipe') { if (act.t > 0.45) { act = null; pose(null); } }
+        else if (act.type === 'swipe') { if (!act.hit && act.t > 0.21) { act.hit = true; swipeLands(act); } if (act.t > 0.5) { act = null; pose(null); } }
         else if (act.type === 'rub') {
           const beat = (act.t / BEAT) | 0, side = beat & 1 ? 1 : -1;
-          if (beat !== act.beat) { act.beat = beat; act.tr.ph += 0.9; b.x = act.bx + side * 1.5; b.yaw = side > 0 ? 0.25 : Math.PI - 0.25; if (R() < 0.7) puff(act.tr.x + (R() - 0.5) * 24, act.tr.y, act.tr.s.cBot || 30, (R() - 0.5) * 6, 0, -14, 2.2, '#82c850', 2, 0); }
+          if (beat !== act.beat) { act.beat = beat; act.tr.ph += 0.9 * side; sfx('rustle', act.tr.x, act.tr.y, 0.5); if (R() < 0.7) puff(act.tr.x + (R() - 0.5) * 24, act.tr.y, act.tr.s.cBot || 30, (R() - 0.5) * 6, 0, -14, 2.2, '#82c850', 2, 0); }
           lead(0, sap.x - 5, sap.y + 2); lead(1, sap.x + 9, sap.y + 5);
           const there = dist(cubs[0].x, cubs[0].y, sap.x - 5, sap.y + 2) < 7;
           if (there) { act.ct = (act.ct || 0) + dt; cpose(0, act.ct < 2.6 ? 'stand' : 'lie'); sap.bend = act.ct < 2.6 ? Math.round(Math.sin(act.t * 9) * 2 + act.ct) : 0; }
           if (act.good >= 5 || act.t > 12) {
             if (act.good >= 3) { N.add('mother', 'tired', -0.15); N.add(0, 'tired', -0.06); N.add(1, 'tired', -0.06); for (let i = 0; i < 3; i++) heart(b.x + (i - 1) * 6, b.y, 20 + i * 3); }
-            G.note('rub', 'Scratched on a tree'); b.x = act.bx; sap.bend = 0; cancel();
+            G.note('rub', 'Scratched on a tree'); sap.bend = 0; cancel();
           }
         }
       }
@@ -240,7 +249,7 @@ export function install(G) {
       if (fishing() && !act) {
         lead(0, bank[0] - 9, bank[1]); lead(1, bank[0] + 8, bank[1] + 2); ext.banked = true;
         slapT -= dt;
-        if (slapT < 0) { slapT = 1.1 + R() * 1.6; const c = (R() * 2) | 0, cu = cubs[c]; if (dist(cu.x, cu.y, leads[c].x, leads[c].y) < 9) { const k = 0.45; splash(cu.x + (rif.x - cu.x) * k, cu.y + (rif.y - cu.y) * k, 4); cpose(c, 'eat'); } }
+        if (slapT < 0) { slapT = 1.1 + R() * 1.6; const c = (R() * 2) | 0, cu = cubs[c]; if (dist(cu.x, cu.y, leads[c].x, leads[c].y) < 9) { const k = 0.45; splash(cu.x + (rif.x - cu.x) * k, cu.y + (rif.y - cu.y) * k, 4); cu.poseT = 0; cpose(c, 'swipe'); cu.yaw = Math.atan2((rif.y - cu.y) / ysc, rif.x - cu.x); } }
       } else if (ext.banked && !fishing()) { ext.banked = false; if (!act) { unlead(0); unlead(1); } }
 
       // ----- scent: when she is still, wisps drift in from the nearest thing worth digging
@@ -276,7 +285,7 @@ export function install(G) {
       // ----- our lock on the mother
       const want = !!(heaving || (act && act.lock));
       if (want && !myLock) { b.lock = true; myLock = true; } else if (!want && myLock) { b.lock = false; myLock = false; }
-      if (heaving) pose('eat'); else if (!act && !nurse && myPose) pose(null);
+      if (heaving) pose('heave'); else if (!act && !nurse && myPose) pose(null);
 
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.t += dt;

@@ -37,7 +37,7 @@ export function install(G) {
 
   const F = G.fx = {
     splash(x, y, size = 1) {
-      const n = Math.round(7 + 10 * size);
+      const n = Math.round(9 + 13 * size);
       for (let i = 0; i < n; i++) { // the crown: a ring of drops thrown up and out
         const a = (i + R() * 0.7) / n * TAU, s = (13 + R() * 17) * (0.55 + size * 0.5);
         drop(x + Math.cos(a) * 2, y + Math.sin(a) * 2 * ysc, 1, Math.cos(a) * s, Math.sin(a) * s * ysc, (52 + R() * 44) * (0.6 + size * 0.45), 0.5 + R() * 0.45, WATER[(R() * 3) | 0], size > 0.7 && R() < 0.4 ? 2 : 1);

@@ -127,6 +127,8 @@ const PERS = [
 ];
 const HOLD = { jump: 1, shake: 1 }; // acts a call does not interrupt
 const dist = (W, ax, ay, bx, by) => Math.hypot(ax - bx, (ay - by) / W.ysc);
+// what a landing kicks up depends on what it lands on
+const kick = (W, fx, x, y, n) => { if (!fx) return; if (W.kindAt(x, y) === 1) fx.dust(x, y, n); else fx.burst(x, y, 'leaf', n, 1); };
 const face = (c, x, y, W, dt, k = 12) => { let da = Math.atan2((y - c.y) / W.ysc, x - c.x) - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -dt * k, dt * k); };
 
 // walk toward a point; returns the distance left. Stops at the water's edge unless committed.
@@ -214,7 +216,7 @@ function runAct(W, c, i, dt, P, G, fx) {
       else if (u < 0.86) { const sp = a.d0 / (0.36 * a.dur), ex = a.tx - c.x, ey = (a.ty - c.y) / ysc, ed = Math.hypot(ex, ey) || 1, st = Math.min(ed, sp * dt), nx = c.x + ex / ed * st, ny = c.y + ey / ed * st * ysc; if (W.inside(nx, ny) > 2) { c.x = nx; c.y = ny; } }
       else if (!a.land) {
         a.land = 1; const inW = W.kindAt(c.x, c.y) === 2;
-        if (fx) { if (inW) fx.splash(c.x, c.y, 0.7); else fx.dust(c.x, c.y + 1, 3); }
+        if (fx) { if (inW) fx.splash(c.x, c.y, 0.7); else kick(W, fx, c.x, c.y + 1, 3); }
         if (sfx && !inW) sfx('thump', { x: c.x, y: c.y, vol: 0.5 });
         const h = a.hit;
         if (h && h.hx !== undefined) { const an = R() * TAU; h.hx += Math.cos(an) * 34; h.hy += Math.sin(an) * 14; } // the butterfly was never going to be there
@@ -233,7 +235,7 @@ function runAct(W, c, i, dt, P, G, fx) {
       }
       if (S.pair[0] === c) { // one of the pair keeps the clock
         S.t += dt; S.sw -= dt;
-        if (S.sw < 0) { S.sw = 1.1 + R() * 0.9; S.top = 1 - S.top; if (fx) fx.dust(S.x, S.y + 2, 2); if (sfx && R() < 0.6) sfx('squeak', { x: S.x, y: S.y, vol: 0.5 }); }
+        if (S.sw < 0) { S.sw = 1.1 + R() * 0.9; S.top = 1 - S.top; kick(W, fx, S.x, S.y + 2, 2); if (sfx && R() < 0.6) sfx('squeak', { x: S.x, y: S.y, vol: 0.5 }); }
         if (S.t > S.dur) { const p = S.pair; S.o = null; for (const q of p) { q.a = { k: 'tumble', t: 0, dur: ONCE.tumbleL, dir: q === c ? 1 : -1 }; q.playT = 2 + R() * 2; } if (fx) fx.heart(S.x, S.y, 9); return; }
       }
       const top = S.top === i, other = S.pair[0] === c ? S.pair[1] : S.pair[0];
@@ -246,7 +248,7 @@ function runAct(W, c, i, dt, P, G, fx) {
       const nx = c.x + Math.sin(c.yaw) * a.dir * 17 * dt, ny = c.y - Math.cos(c.yaw) * a.dir * 17 * ysc * dt;
       if (W.inside(nx, ny) > 3 && W.kindAt(nx, ny) !== 2) { c.x = nx; c.y = ny; }
       show(c, a.dir > 0 ? 'tumbleL' : 'tumbleR', dt, u);
-      if (u >= 1 && fx) fx.dust(c.x, c.y + 1, 2);
+      if (u >= 1) kick(W, fx, c.x, c.y + 1, 2);
       break;
     }
     case 'chase': { // round and round, then the world keeps going without him
@@ -315,7 +317,7 @@ function runAct(W, c, i, dt, P, G, fx) {
       if (a.at === 1) { const e = Math.min(1, a.t / 0.55); c.x += (tx - c.x) * Math.min(1, dt * 8); c.y += (ty - c.y) * Math.min(1, dt * 8); c.z = 7.5 * e * (2 - e); show(c, 'reach', dt); if (e >= 1) { a.at = 2; a.t = 0; a.dur2 = 4 + R() * 3; if (fx) fx.heart(c.x, c.y, 18); } return; }
       if (a.at === 2) { c.x = tx; c.y = ty; c.z = 7.5; let da = b.yaw + 0.5 - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -dt * 3, dt * 3); show(c, (a.t % 4) > 2.6 ? 'lie+lookL' : 'lie', dt, (a.t % 4) > 2.6 ? ((a.t % 4) - 2.6) / 1.4 : undefined); if (a.t > a.dur2) { a.at = 3; a.t = 0; } return; }
       c.z = Math.max(0, 7.5 * (1 - a.t / 0.4)); c.x += 16 * dt; c.y += 5 * dt; show(c, 'tumbleL', dt, a.t / 0.5);
-      if (a.t > 0.5) { c.climbed = true; if (fx) fx.dust(c.x, c.y + 1, 2); endAct(W, c); }
+      if (a.t > 0.5) { c.climbed = true; kick(W, fx, c.x, c.y + 1, 2); endAct(W, c); }
       return;
     }
   }
