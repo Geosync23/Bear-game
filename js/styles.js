@@ -168,7 +168,7 @@ ALL.push(
     swatch: ['#476a2c', '#f6c23c', '#f45e28', '#b82416', '#3e648a'],
     pal: {
       // grass that is starting to turn: still green in the shade, gold where the light is, and leaves lying on all of it
-      grass: ['#121c14', '#1e3020', '#2e4a26', '#476a2c', '#6c8832', '#98a43e', '#c8bc52', '#f0da78'],
+      grass: ['#16180f', '#282a16', '#40421c', '#625e24', '#8a7c2c', '#b49a38', '#d8b84c', '#f4d870'],
       dirt: ['#2c1c1c', '#4a302c', '#6e4a40', '#946a58', '#ba9076', '#e0bc9a'],
       water: ['#0c1424', '#14223c', '#203a5c', '#345a80', '#5c86a6', '#a0c0d4', '#f2f6fa'],
       trunk: ['#07080e', '#0e111c', '#171c2a', '#232a3a', '#34384a', '#544c52', '#8c6a54'],
