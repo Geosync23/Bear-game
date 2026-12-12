@@ -286,6 +286,12 @@ const FAWN = {
       }
       return;
     }
+    // however she got here (past the doe, round her, at a run): standing at the thicket starts the rescue
+    if ((E.state === 'cry' || E.state === 'plead' || E.state === 'approach') && !E.gone && E.dist(T) < 62) {
+      if (!E.watch) E.watch = { x: b.x + (b.x - T.x) * 0.9, y: b.y + (b.y - T.y) * 0.9 + 14 };
+      if (!E.flags.shown) { E.flags.shown = 1; E.say(doe, ['There. Three brambles, on her leg.', 'Tap a bramble. Your mother takes hold of it.', 'Then tap it again to pull. Three pulls each.'], { delay: 0.2 }); }
+      E.panic = 0; E.go('free');
+    }
     if ((E.state === 'approach' || E.state === 'free') && E.flags.shown && !E.flags.plz && b.moving && E.dist(T) > 96 && E.onScreen(doe) && !E.talking) { E.flags.plz = 1; E.say(doe, ['Please.']); } // walking away from it
     if (E.state === 'cry' || E.state === 'plead' || E.state === 'approach' || E.state === 'free') { // she cries; she pulls
       E.bleat -= dt;
@@ -321,27 +327,23 @@ const FAWN = {
       update(E, dt) {
         const doe = E.doe, f = E.fawn, b = E.w.bear, T = E.T, d = E.dist(T);
         f.pose = E.panic > 0 || E.strug > 0 ? 'pull' : null; f.jx = E.panic > 0 ? Math.sin(E.w.t * 40) : 0;
-        if (E.panic > 0) { // a bear at a run: everything goes wrong at once
-          E.panic -= dt; E.walk(doe, T.x + 96, T.y - 6, 62, dt);
-          if (E.panic <= 0 && b.run && b.moving) E.panic = 0.5;
-          return;
-        }
-        if (b.run && b.moving && d < 115 && d > 30) { E.panic = 2.6; E.G.sfx('bleat', { x: f.x, y: f.y }); E.say(doe, [E.once('p1') ? 'Slowly!' : "You're frightening her."]); return; }
+        if (E.panic > 0) E.panic -= dt; // a bear at a run: the fawn thrashes and the doe says so, and that is all
+        if (b.run && b.moving && d < 115 && d > 62 && E.panic <= 0 && !E.flags.p2) { E.panic = 1.6; E.G.sfx('bleat', { x: f.x, y: f.y }); if (!E.once('p1')) E.flags.p2 = 1; E.say(doe, [E.flags.p2 ? "You're frightening her." : 'Slowly!']); }
         if (!E.walk(doe, E.d2.x, E.d2.y, 30, dt)) { /* coming back */ } else E.face(doe, d < 70 ? b.x : T.x, d < 70 ? b.y : T.y, dt);
         if (d < 105 && !E.watch) E.watch = { x: b.x, y: b.y };
         FAWN.cubsBack(E, d < 115);
-        if (d < 36 && !b.run) { E.say(doe, E.flags.shown ? ['Please.'] : ['There. Three brambles, on her leg.', 'Tap a bramble. Your mother takes hold of it.', 'Then tap it again to pull. Three pulls each.'], { delay: 0.2 }); E.flags.shown = 1; E.go('free'); }
       },
     },
     free: { // three canes; each one: hold until she flinches, then let go
       live: true,
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, f = E.fawn, doe = E.doe, T = E.T, c = E.cur;
-        E.face(doe, T.x, T.y, dt); f.jx = 0;
+        if (E.dist(doe, E.d2) > 5) E.walk(doe, E.d2.x, E.d2.y, 38, dt); else E.face(doe, T.x, T.y, dt);
+        f.jx = 0;
         const close = w.cubs.some(q => E.dist(q, T) < 32);
         FAWN.cubsBack(E, true);
         if (close && !E.talking && E.once('cubs')) E.say(doe, ['Not the little ones. Please.', 'They frighten her.']);
-        if (E.dist(T) > 80 && !E.cur) { E.go('approach'); return; }
+        if (E.dist(T) > 120 && !E.cur) { E.go('approach'); return; }
         f.pose = E.yelp > 0 ? 'pull' : c && c.s > CUE ? 'flinch' : (E.strug > 0 || close) && !(c && c.s > 0) ? 'pull' : null; // the flinch is the cue and nothing else looks like it
         if (E.yelp > 0) { E.yelp -= dt; f.jx = Math.sin(w.t * 44); }
         if (E.tugT > 0) { E.tugT -= dt; f.pose = 'flinch'; f.jx = Math.sin(w.t * 44) * (E.tugT > 0.25 ? 1 : 0); }
@@ -413,7 +415,8 @@ const FAWN = {
     after: {},
   },
   tap(E, wx, wy) {
-    if ((E.state !== 'free' && E.state !== 'approach') || E.gone || E.yelp > 0 || E.panic > 0) return false;
+    if (!(E.state === 'free' || E.state === 'approach' || E.state === 'cry' || E.state === 'plead') || E.done) return false;
+    if (E.state !== 'free' && E.dist(E.T) > 150) return false; // too far off to mean the brambles
     const w = E.w, T = E.T; if (Math.hypot(wx - T.x, (wy - (T.y - 2)) / w.ysc) > 46) return false;
     // a tap anywhere on the thicket: on the bramble she is holding it is a pull; otherwise it picks the nearest one
     let best = null, bd = 1e9; for (const c of E.canes) { if (c.gone) continue; const d = Math.hypot(wx - (c.x + c.dx * 0.5), (wy - (c.y - 3)) / w.ysc); if (d < bd) { bd = d; best = c; } }
@@ -432,7 +435,7 @@ const FAWN = {
   },
   things(E, out) { for (const s of E.bushes) out.push(s); for (const c of E.canes) if (c.drop < 1) out.push(c); },
   overlay(E, ctx, view) { // every bramble left has a ring on it; the one in her teeth shows how many pulls it has had
-    if (E.state !== 'free' || E.gone) return; const t = view.t;
+    if (!(E.state === 'free' || ((E.state === 'approach' || E.state === 'cry' || E.state === 'plead') && E.dist(E.T) < 150)) || E.done) return; const t = view.t;
     for (const c of E.canes) { if (c.gone) continue;
       const [sx, sy] = view.fine(c.x + c.dx * 0.5, c.y - 4), cur = c === E.cur, r = (cur ? 8 : 6.5) + Math.sin(t * 5 + c.i * 2) * 1.2;
       ctx.fillStyle = cur ? '#fff2a0' : '#ffffff';

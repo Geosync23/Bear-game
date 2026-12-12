@@ -10,7 +10,7 @@ export function install(G, opts) {
   w.ext.push({
     update(dt) {
       T.t += dt;
-      if (T.t > 1.2 && T.t - dt <= 1.2 && first && G.music) G.music(S.night ? 'moonrise' : 'arrive');
+      // the area's own song starts by itself a few seconds after arriving (audio.js)
       if (T.leaving) {
         T.leaving += dt; b.lock = true;
         if (T.leaving > 1.7 && !T.left) { T.left = true; if (opts && opts.onLeave) opts.onLeave(); }

@@ -78,7 +78,7 @@ const JAY = {
   states: {
     wait: { update(E) { if (E.t > 2.2 && !E.G.intro && !(E.G.travel && E.G.travel.t < 5)) E.go('hello'); } },
     hello: {
-      enter(E) { E.say(E.jay, ['Bears! In the old forest!', 'Now? You ARE late.', "Everyone's gone up. Days ago.", "The lake's two days on. Up the stream."], { delay: 0.2 }); },
+      enter(E) { E.say(E.jay, ['Bears! In the old forest!', 'Now? You ARE late.', "Everyone's gone up. Long since.", "The lake's a long way yet. Up the stream."], { delay: 0.2 }); },
       update(E, dt) { E.face(E.jay, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) E.go(E.bush ? 'point' : 'off'); },
     },
     point: {
@@ -457,7 +457,7 @@ const HONEY = {
     },
     ask: {
       live: true,
-      enter(E) { E.say(E.wp, ['You! Bear! You like honey.', "Course you do. You're a bear.", "There's a tree. Full of it. To the top.", "Four days I've been at it. Wrong beak.", 'You, though. You have paws.', 'Follow me. Follow the hum.'], { delay: 0.2 }); },
+      enter(E) { E.say(E.wp, ['You! Bear! You like honey.', "Course you do. You're a bear.", "There's a tree. Full of it. To the top.", "I've been at it since the thaw. Wrong beak.", 'You, though. You have paws.', 'Follow me. Follow the hum.'], { delay: 0.2 }); },
       update(E, dt) { HONEY.fly(E, E.fork.x - 14, E.fork.y - 4, dt); E.face(E.wp, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) E.go('lead'); },
     },
     lead: {
@@ -596,7 +596,7 @@ const STAG = teller({ id: 'stag', title: 'The old stag', kind: 'deer', actor: { 
   at: E => [E.G.spots.giants[0] - 34, E.G.spots.giants[1] + 30],
   chapters: [
     ['Mm. Bears.', 'Stay, if you like. I am not going anywhere.'],
-    ['The herd went up nine days ago.', 'I was too slow this year. So they left me the big trees.', 'It is not a bad trade.'],
+    ['The herd went up a good while back.', 'I was too slow this year. So they left me the big trees.', 'It is not a bad trade.'],
     ['You will know the lake before you see it.', 'The air changes. Colder. Sweeter.', 'Then the trees stop, all at once, and there it is.'],
     ['Everyone is there. Things that would eat each other, down here.', 'Up there they only drink, and look.', 'Nobody has ever explained it to me.'],
     ['Our matriarch leads the herd. She has done it longer than I have been alive.', 'She remembers every animal that ever walked up.', 'If you see her, tell her the old fool is still standing.'],
@@ -607,7 +607,7 @@ const STAG = teller({ id: 'stag', title: 'The old stag', kind: 'deer', actor: { 
 const TOAD = teller({ id: 'toad', title: 'The toad on the stone', kind: 'frog', actor: { sh: 3, bh: 9, voice: 'frog', z: 4 }, yaw: 0.4, r: 52, gap: 3.2, cubDx: -8,
   at: E => [streamX(E.w, 1240) - 26, 1242],
   chapters: [
-    ['Hrrp.', 'Lake water, this. Every drop of it.', 'Two days to get down here. I have counted.'],
+    ['Hrrp.', 'Lake water, this. Every drop of it.', 'A long time getting down here. I have watched it come.'],
     ['It leaves the lake cold as a stone.', 'Goes through the gorge in the dark, shouting.', 'By the time it reaches me it has calmed down.'],
     ['I have never been up. Why would I?', 'It all comes down to me in the end.'],
     ['The otters say there is a flat rock at the lake. In the shallows.', 'Best fishing there is.', 'Always a bear on it, they say. Always has been.'],

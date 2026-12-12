@@ -121,7 +121,7 @@ export function install(G) {
         update(E, dt) {
           const owl = E.owl; E.face(owl, b.x, b.y, dt);
           if (!E.flags.hello) { if (E.t > 5.5 && E.near(owl, 190) && !sleeping()) { E.flags.hello = 1; owl.pose = 'talk'; G.sfx('hoot', { x: owl.x, y: owl.y, vol: 0.8 });
-            E.say(owl, ['Late to be walking, bears.', 'The lake is a day up yet.', 'You will not lose the water. It is loud in the dark.', 'Keep the sound of it on one side.', 1.2, 'Eat first. Night berries. The pale ones, by the water.'], { delay: 0.6 }); E.after(15, () => { if (G.food && G.food.hint) G.food.hint('berries'); }); } return; }
+            E.say(owl, ['Late to be walking, bears.', 'The lake is a good climb yet.', 'You will not lose the water. It is loud in the dark.', 'Keep the sound of it on one side.', 1.2, 'Eat first. Night berries. The pale ones, by the water.'], { delay: 0.6 }); E.after(15, () => { if (G.food && G.food.hint) G.food.hint('berries'); }); } return; }
           owl.pose = E.talking ? 'talk' : null;
           if (!E.talking || !E.near(owl, 260)) { owl.pose = null; flyTo(owl, owl.x - 90, owl.y - 150, 60, 1.6); E.go('roost'); }
         },
@@ -203,7 +203,7 @@ export function install(G) {
           E.say(E.owl, ['She is up. She is up.', 'Thank you, bear.', 1.6,
             'Sleep under my tree, if you are tired. Dry needles. No wind.', 'And pale berries behind the root. Eat.', 2,
             'I have watched bears go up this way every spring.', 'The old one from the low den always slept under my tree.', 'She snored.', 2,
-            'One more day of climbing. Then the trees stop.', 'The stream is east of here. You can hear it.', 'Keep it on one side, and go up.'], { delay: 0.8 });
+            'A good climb still. Then the trees stop.', 'The stream is east of here. You can hear it.', 'Keep it on one side, and go up.'], { delay: 0.8 });
         },
         update(E, dt) { const owl = E.owl; owl.pose = E.talking ? 'talk' : null; E.face(owl, b.x, b.y, dt); if (!E.talking || (E.t > 8 && !E.near(TR, 120))) E.go('after'); },
       },
@@ -329,7 +329,7 @@ export function install(G) {
           for (let i = 0; i < 46; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()); w.glows.push([MC.x + Math.cos(a) * r * 96, MC.y + Math.sin(a) * r * 44 - 3]); }
           E.say(E.kp, ['There. THERE. That is how it should be.', 1.4, 'Eat. The white ones, by my foot.', 'Not the blue. Never the blue.', 2,
             'The lights are how small things find the stream at night.', 'Every patch points downhill, to the water.', 'When the lake freezes, far up, the lights go out.', 'That is how we know.', 'My mother kept them. Hers before her.', 2,
-            'The water is west of here. Follow the lights down to it.', 'Then up. One more day.'], { delay: 0.6 });
+            'The water is west of here. Follow the lights down to it.', 'Then up. Further than you would think.'], { delay: 0.6 });
         },
         update(E, dt) {
           const k = E.kp, W0 = E.white; k.pose = null; E.face(k, b.x, b.y, dt);
@@ -434,7 +434,7 @@ export function install(G) {
           E.done = true; soothe(90, 0.25); if (N) N.add('mother', 'health', 0.12); G.note('crossing', 'The crossing in the dark'); G.sfx('chime', { x: TN.x, y: TN.y, vol: 0.6 });
           E.say(E.tf, ['Shh. He is not lost.', 'He found the moon.', 1.4, 'It lives in this pool. Most nights.', 'He has been telling it things.', 2,
             'The lake is a pool like this one.', 'Only you cannot see the other side.', 'The moon goes there too. You will see.', 'My cousins went up, one spring. They do not write.', 2,
-            'Sit a while. It is a good pool for sitting.', 'Then back over the stones, and up the stream. One more day.'], { delay: 0.6 });
+            'Sit a while. It is a good pool for sitting.', 'Then back over the stones, and up the stream. A way yet.'], { delay: 0.6 });
         },
         update(E, dt) {
           E.face(E.tf, b.x, b.y, dt);
@@ -489,7 +489,7 @@ export function install(G) {
        ['And bears. Four dens of them, weeks ago.', 'And now you. That makes five.']],
       [['The lake? I was born there.', 'I came down the whole stream as a tadpole. By accident.', 'I do not recommend it.'],
        ['It is so wide the far side is a different colour.', 'At night it holds every star at once.', 'I have this pool. It holds about nine.'],
-       ['One more day up. Keep the water on one side.', 'Tell the lake the pool is fine.']]);
+       ['A way up yet. Keep the water on one side.', 'Tell the lake the pool is fine.']]);
     // the hare at the fallen log knows the old stories about this climb
     const lg = w.props.log3 || { x: 700, y: 1290 };
     teller('hare', "The hare's stories", 'rabbit', lg.x + 8, lg.y + 14, { sh: 4, bh: 14, yaw: 2.2, bye: 'Nobody stays. Go on, then.', sit: 'Sit, and I will tell you the old one. About the lake.' },
@@ -509,7 +509,7 @@ export function install(G) {
        ['Everyone is there. Things that would eat each other, down here.', 'At the lake they mostly look at one another.', 'And eat. Everyone eats.']],
       [['The old ones have their places. The elk mother, her shallow. The heron, his stone.', 'There is a great flat rock where the bears fish.', 'There is always a bear on it.'],
        ['It lasts a few weeks. Then the cold comes down off the top.', 'So nobody wastes a day of it. You will see.'],
-       ['One more day. Straight up the water from here.', 'Save me some grass.']]);
+       ['Not so far now. Straight up the water from here.', 'Save me some grass.']]);
   }
   // ==END==
 }

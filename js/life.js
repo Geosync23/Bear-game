@@ -56,7 +56,7 @@ const NIGHT_SOLO = {
   rabbit: ['Should be asleep.', 'Shh.', 'Is it morning? No.'],
 };
 const NIGHT_WATER = {
-  frog: ['Keep the water on one side of you.', 'Up. The lake is up. One more day.', 'Lost? Listen for us. We are always by the water.'],
+  frog: ['Keep the water on one side of you.', 'Up. The lake is up. A way yet.', 'Lost? Listen for us. We are always by the water.'],
   hedgehog: ['Stream. That way. Loud thing.', 'Everything goes up the water. Even at night.'],
   rabbit: ['The stream is never quiet. Follow that.'],
 };

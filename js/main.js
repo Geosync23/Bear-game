@@ -3,6 +3,7 @@ import { World } from './world.js';
 import { AREAS } from './areas2.js';
 import { attach } from './game.js';
 import * as audio from './audio.js';
+import * as saves from './save.js';
 import { Creature, setBear } from './creatures.js';
 
 const $ = id => document.getElementById(id);
@@ -39,7 +40,7 @@ STYLES.forEach((s, i) => {
   $('grid').appendChild(b);
 });
 
-let fromSplash = false, areaIdx = 0;
+let fromSplash = false, areaIdx = 0, pendingLoad = null;
 // through the brush at the top of one area, or a night's sleep, and the next one begins
 function nextArea() {
   if (areaIdx + 1 >= AREAS.length) { // as far as the path is built
@@ -47,7 +48,8 @@ function nextArea() {
     scene = null; areaIdx = 0; try { localStorage.setItem('bear-area', '0'); } catch (e) { /* not saved */ }
     cv2.style.display = 'none'; hud.style.display = 'none'; load.style.display = 'flex';
     load.innerHTML = '<span style="max-width:300px;line-height:1.5">The trees stop here. The lake is one more day up.<br><br>To be continued.<br><br><small style="color:#9cc08a">tap to return to the title</small></span>';
-    load.onclick = () => { load.onclick = null; load.style.display = 'none'; load.textContent = ''; splash.style.display = 'flex'; };
+    saves.clear();
+    load.onclick = () => { load.onclick = null; load.style.display = 'none'; load.textContent = ''; splash.style.display = 'flex'; titleState(); };
     return;
   }
   areaIdx = (areaIdx + 1) % AREAS.length; fromSplash = false; try { localStorage.setItem('bear-area', String(areaIdx)); } catch (e) { /* not saved */ } show('play'); }
@@ -72,7 +74,7 @@ async function show(i) {
   try {
     let sc;
     if (S.mode === '3d') { const m = await import('./scene3d.js'); sc = new m.Scene3D(cv3, W, H); }
-    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea }); }
+    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea, load: pendingLoad }); pendingLoad = null; }
     if (my !== token) { if (sc.dispose) sc.dispose(); return; }
     scene = sc;
   } catch (e) {
@@ -171,7 +173,21 @@ function drawSplash(now) {
   for (const [, x, y, , , ] of fam) for (let j = -4; j <= 4; j++) { const w = (x === 132 ? 56 : 26) * Math.sqrt(1 - (j / 4.5) ** 2); fctx.fillRect(Math.round(x - w), y + j, Math.round(w * 2), 1); }
   for (const [C, x, y, dir, off] of fam) fctx.drawImage(C.sprite(dir, 'idle', Math.floor((now / 1000 * 0.32 + off) * C.frames) % C.frames, (now / 1000 + off * 7) % 4.2 < 0.15), x - C.ax, y - C.ay);
 }
-splash.onclick = () => { audio.unlock(); splash.style.display = 'none'; fromSplash = true; show('play'); };
+// the title: carry on from the last save if there is one, or start again
+const newGame = $('newgame');
+function titleState() {
+  const s = saves.read(), go = splash.querySelector('.go');
+  go.textContent = s ? `Tap to continue · day ${s.area + 1}, ${s.name}` : 'Tap to start';
+  newGame.style.display = s ? 'block' : 'none';
+}
+splash.onclick = () => {
+  audio.unlock(); splash.style.display = 'none'; newGame.style.display = 'none';
+  const s = saves.read();
+  if (s && s.area < AREAS.length) { areaIdx = s.area; pendingLoad = s; fromSplash = false; } else { areaIdx = 0; fromSplash = true; }
+  show('play');
+};
+newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); } catch (err) { /* fine */ } titleState(); };
+titleState();
 const mute = $('mute');
 const muteLabel = () => { mute.textContent = audio.isMuted() ? 'sound off' : 'sound on'; };
 mute.onclick = () => { audio.unlock(); audio.setMuted(!audio.isMuted()); muteLabel(); };
