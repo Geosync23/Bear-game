@@ -45,7 +45,21 @@
   #bearbtn, #walkbtn { position: fixed; left: 8px; bottom: 8px; display: none; font: inherit; color: inherit; cursor: pointer; font-size: 14px; line-height: 1;
     background: rgba(8, 18, 14, .72); border: 2px solid rgba(232, 240, 208, .35); padding: 6px 10px; }
   #bearbtn:active, #walkbtn:active { background: rgba(60, 90, 50, .9); }
-  #load { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0a1410; font-size: 18px; color: #9cc08a; text-align: center; padding: 20px; }
+  #splash { position: fixed; inset: 0; z-index: 5; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px; text-align: center;
+    background: radial-gradient(ellipse at 50% 62%, #2f6a2c 0%, #1d3a26 38%, #0a1410 78%); border: 0; width: 100%; height: 100%; font: inherit; color: inherit; }
+  #splash h1 { font-size: clamp(64px, 22vw, 132px); letter-spacing: 8px; text-shadow: 0 6px 0 #3a752d, 0 12px 0 #12301f; line-height: 0.95; }
+  #splash .strip { display: flex; width: min(78vw, 420px); height: 12px; margin: 10px 0 8px; }
+  #splash .strip i { flex: 1; }
+  #splash .tag { font-size: clamp(17px, 4.6vw, 24px); color: #e8f0d0; margin: 0; }
+  #splash .tag2 { font-size: clamp(14px, 3.8vw, 19px); color: #9cc08a; margin: 0; }
+  #splash canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: min(94vw, 600px); height: auto; margin: 4px 0 0; }
+  #splash .go { font-size: 16px; color: #f3ea78; animation: blink 1.4s steps(2) infinite; margin-top: 4px; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { #splash .go { animation: none; } }
+  #splash .dlc { position: absolute; right: -6px; bottom: 34px; transform: rotate(-9deg); background: #e8402a; color: #fff6e8; border: 3px solid #fff6e8; outline: 3px solid #7a1a10;
+    padding: 8px 22px 8px 16px; font-size: clamp(15px, 4.2vw, 22px); font-weight: 600; letter-spacing: 1px; box-shadow: 4px 4px 0 rgba(0, 0, 0, .45); }
+  #load::before { content: 'BEAR'; display: block; font-size: 44px; letter-spacing: 4px; color: #f3ea78; text-shadow: 0 4px 0 #3a752d; font-weight: 600; margin-bottom: 10px; }
+  #load { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #0a1410; font-size: 18px; color: #9cc08a; text-align: center; padding: 20px; }
 </style>
 </head>
 <body>
@@ -57,6 +71,15 @@
   <button id="next" aria-label="Next style">&#9654;</button>
 </div>
 <div id="hint">Tap to walk &middot; hold to keep walking</div>
+<button id="splash" aria-label="Start">
+  <h1>BEAR</h1>
+  <div class="strip"><i style="background:#12301f"></i><i style="background:#2f6a2c"></i><i style="background:#7fae36"></i><i style="background:#f0e66b"></i><i style="background:#e59a3a"></i><i style="background:#96552a"></i></div>
+  <p class="tag">The game about being a bear.</p>
+  <p class="tag2">Be a bear in over 40 bear scenarios.</p>
+  <canvas id="family" width="250" height="128"></canvas>
+  <span class="go">Tap to start</span>
+  <span class="dlc">BEAR DLC INCLUDED</span>
+</button>
 <div id="menu"><div class="in">
   <h1>BEAR</h1>
   <p class="sub">Art-style tech demo &mdash; four living forests. Pick one, then tap or hold to walk a mother bear and her two cubs.</p>

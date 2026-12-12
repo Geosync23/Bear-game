@@ -363,7 +363,7 @@ export class Creature {
         if (buf.get(px, py) !== -1 && pid[px + py * w] >= 0 && parts[pid[px + py * w]][7] !== 'eye' && (buf.get(px + lit, py) === -1 || buf.get(px, py - 1) === -1 && hash2(px, 3, 1) > 0.25)) add.push(px + py * w);
       }
       for (const i of add) buf.d[i] = rc;
-    } else if (O !== 'none') buf.outline(this.out);
+    } else if (O !== 'none') for (let i = 0; i < (K.ow || 1); i++) buf.outline(this.out);
     if (q === 1) return buf.toCanvas();
     const big = new Buf(this.w, this.h);
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) big.d[x + y * this.w] = buf.get((x / q) | 0, (y / q) | 0);

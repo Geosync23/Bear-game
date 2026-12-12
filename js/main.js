@@ -1,5 +1,6 @@
 import { STYLES } from './styles.js';
 import { World } from './world.js';
+import { Creature, setBear } from './creatures.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv2 = $('view'), cv3 = $('view3d'), ctx = cv2.getContext('2d');
@@ -80,12 +81,31 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if 
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
-  if (!scene) return;
+  if (!scene) { if (splash.style.display !== 'none') drawSplash(now); return; }
   scene.update(dt);
   scene.draw(ctx);
 }
 requestAnimationFrame(frame);
 
+// ----- splash: the family, ray-cast large so the pixels carry more detail
+const splash = $('splash');
+function bigBear(kind, k) {
+  if (kind === 'bear') setBear('level', 'lumber');
+  const C = new Creature(kind, Object.assign({}, STYLES[0], { ysc: 0.32, light: [-0.6, -0.8] }));
+  C.look = Object.assign({}, C.look, { scale: (C.look.scale || 1) * k, ow: 2 });
+  C.w = Math.ceil(60 * k); C.h = Math.ceil(52 * k); C.ax = Math.round(30 * k); C.ay = Math.round(41 * k);
+  return C;
+}
+const fam = [[bigBear('bear', 3), 132, 118, 1, 0], [bigBear('cub0', 3), 62, 124, 15, 0.3], [bigBear('cub1', 3), 204, 125, 5, 0.6]];
+const fctx = $('family').getContext('2d');
+function drawSplash(now) {
+  fctx.clearRect(0, 0, 250, 128);
+  fctx.fillStyle = 'rgba(8,20,12,.45)';
+  for (const [, x, y, , , ] of fam) for (let j = -4; j <= 4; j++) { const w = (x === 132 ? 56 : 26) * Math.sqrt(1 - (j / 4.5) ** 2); fctx.fillRect(Math.round(x - w), y + j, Math.round(w * 2), 1); }
+  for (const [C, x, y, dir, off] of fam) fctx.drawImage(C.sprite(dir, 'idle', Math.floor((now / 1000 * 0.32 + off) * C.frames) % C.frames, (now / 1000 + off * 7) % 4.2 < 0.15), x - C.ax, y - C.ay);
+}
+splash.onclick = () => { splash.style.display = 'none'; };
+
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
-if (h0 >= 0) show(h0);
+if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
 window.__bear = { get scene() { return scene; } };
