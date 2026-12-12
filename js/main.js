@@ -35,7 +35,16 @@ STYLES.forEach((s, i) => {
 
 let fromSplash = false, areaIdx = 0;
 // through the brush at the top of one area, or a night's sleep, and the next one begins
-function nextArea() { areaIdx = (areaIdx + 1) % AREAS.length; fromSplash = false; try { localStorage.setItem('bear-area', String(areaIdx)); } catch (e) { /* not saved */ } show('play'); }
+function nextArea() {
+  if (areaIdx + 1 >= AREAS.length) { // as far as the path is built
+    token++; if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
+    scene = null; areaIdx = 0; try { localStorage.setItem('bear-area', '0'); } catch (e) { /* not saved */ }
+    cv2.style.display = 'none'; hud.style.display = 'none'; load.style.display = 'flex';
+    load.innerHTML = '<span style="max-width:300px;line-height:1.5">The trees stop here. The lake is one more day up.<br><br>To be continued.<br><br><small style="color:#9cc08a">tap to return to the title</small></span>';
+    load.onclick = () => { load.onclick = null; load.style.display = 'none'; load.textContent = ''; splash.style.display = 'flex'; };
+    return;
+  }
+  areaIdx = (areaIdx + 1) % AREAS.length; fromSplash = false; try { localStorage.setItem('bear-area', String(areaIdx)); } catch (e) { /* not saved */ } show('play'); }
 async function show(i) {
   const my = ++token;
   const play = i === 'play';

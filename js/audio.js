@@ -88,6 +88,8 @@ const SFX = {
   bleat: (t, v) => { tone(t, 0.3, 620, 470, 0.14 * v, 'sawtooth'); noise(t, 0.28, 'bandpass', 1500, 1100, 0.1 * v, 5); },
   grumble: (t, v) => { tone(t, 0.34, 92, 70, 0.26 * v, 'sawtooth'); noise(t, 0.3, 'lowpass', 300, 160, 0.2 * v); },
   chitter: (t, v) => { for (let i = 0; i < 4; i++) tone(t + i * 0.055, 0.04, 1500 + (i % 2) * 380, 1250, 0.07 * v, 'square'); },
+  slap: (t, v) => { noise(t, 0.09, 'lowpass', 1400, 300, 0.5 * v, 0.8); tone(t, 0.1, 160, 70, 0.3 * v); },
+  buzz: (t, v) => { tone(t, 0.5, 210, 190, 0.07 * v, 'sawtooth'); tone(t, 0.5, 224, 200, 0.06 * v, 'square'); },
   groan: (t, v) => { tone(t, 0.7, 70, 52, 0.3 * v, 'sawtooth'); noise(t, 0.6, 'lowpass', 260, 120, 0.25 * v); },
   hoot: (t, v) => { for (const [o, d] of [[0, 0.32], [0.42, 0.16], [0.62, 0.5]]) tone(t + o, d, 330, 300, 0.16 * v, 'sine', 0.8); },
   hiss: (t, v) => noise(t, 0.55, 'bandpass', 5200, 3600, 0.12 * v, 1.4, 0.5),

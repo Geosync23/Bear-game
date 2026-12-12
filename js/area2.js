@@ -16,8 +16,9 @@ import { OLD_FOREST } from './areas2.js';
   W.clear.push([dx, dy + 44, 84], [dx - 90, dy + 96, 84], [dx - 40, dy + 20, 60], [dx - 150, dy + 60, 60],
     [P[0] - pd[2] - 20, P[1] + 56, 86], [P[0] - pd[2] - 60, P[1] + 20, 60], [P[0] + pd[2] + 14, P[1] + 56, 74], [P[0] + 40, P[1] + 96, 66],
     [sp.honeyTree[0], sp.honeyTree[1] + 84, 66], [sp.honeyTree[0] + 70, sp.honeyTree[1] + 60, 50], [sp.foxDen[0], sp.foxDen[1] + 62, 62], [sp.fernDell[0] + 26, sp.fernDell[1] + 62, 58],
-    [W.exits[0].x, W.exits[0].y + 150, 70], [W.exits[0].x - 30, W.exits[0].y + 96, 50]);
-  (W.open = W.open || []).push([dx - 96, dy + 46, 30], [dx - 44, dy - 18, 16], [dx - 22, dy + 10, 22], [P[0] - pd[2] - 16, P[1] + 4, 40], [P[0] - pd[2] - 30, P[1] + 34, 26], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26]);
+    [W.exits[0].x, W.exits[0].y + 150, 70], [W.exits[0].x - 30, W.exits[0].y + 96, 50],
+    [sp.giants[0] - 34, sp.giants[1] + 96, 64], [sx(1240) - 30, 1300, 60], [300, 2410, 64]);
+  (W.open = W.open || []).push([dx - 96, dy + 46, 30], [dx - 44, dy - 18, 16], [dx - 22, dy + 10, 22], [P[0] - pd[2] - 16, P[1] + 4, 40], [P[0] - pd[2] - 30, P[1] + 34, 26], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26], [sx(1240) - 26, 1242, 14], [300, 2336, 18]);
 }
 
 const TAU = Math.PI * 2;
@@ -532,6 +533,74 @@ const HONEY = {
   },
 };
 
+
+// ================================================================================================
+// The ones who only talk. No task: stay near and they go on, a few bubbles at a time; sit down and
+// there is more. Each knows something particular about the lake, the mountain, who went up this year.
+function teller(o) {
+  return {
+    id: o.id, first: 'quiet',
+    setup(E) { const p = o.at(E); E.a = E.actor(o.kind, p[0], p[1], Object.assign({ yaw: o.yaw || 1.2, pose: o.rest || null }, o.actor)); E.ch = 0; E.sitN = 0; E.gapT = 0; E.sat = false; if (o.setup) o.setup(E); },
+    settle(E, on) { E.w.cubs.forEach((c, i) => { if (on) { if (leadCub(c, E.a.x + (i ? 12 : -12) + (o.cubDx || 0), E.a.y + 5 + i * 2, 'teller') && d2(c.x, c.y, c.lead.x, c.lead.y, E.w.ysc) < 5) { c.pose = E.sat > 8 ? 'lie' : 'sit'; c.poseBy = 'teller'; } } else freeCubs(E, 'teller'); }); },
+    idle(E, dt) { const a = E.a; if (E.state !== 'quiet' && E.state !== 'done') E.face(a, E.w.bear.x, E.w.bear.y, dt * 0.5); if (o.idle) o.idle(E, dt); },
+    states: {
+      quiet: { update(E, dt) { const a = E.a; a.pose = o.rest || null; if (E.near(a, o.r || 58) && E.onScreen(a) && !E.sys.busy && !E.w.bear.lock) E.go('talk'); } },
+      talk: {
+        enter(E) { const first = E.once('met'); E.say(E.a, first ? o.chapters[E.ch] : [o.again || 'Where was I.', ...o.chapters[E.ch]], { delay: 0.3 }); E.ch++; },
+        update(E, dt) { E.a.pose = o.talk || null; if (!E.talking) { E.gapT = 0; E.go('pause'); } },
+      },
+      pause: { // listening for whether you are still there
+        update(E, dt) {
+          const a = E.a, B = E.w.bear, d = E.dist(a), def = E.def; a.pose = o.rest || null; E.gapT += dt;
+          if (d > 130) { def.settle(E, false); E.sat = 0; if (E.once('bye' + E.ch)) E.say(a, [o.bye]); E.go('quiet'); return; }
+          const sitting = d < 64 && !B.moving && B.idle > 3.2 && !B.lock; E.sat = sitting ? (E.sat || 0) + dt : 0; def.settle(E, sitting);
+          if (sitting && E.sitN < o.sit.length && E.gapT > 2.2) { E.say(a, o.sit[E.sitN++], { delay: 0.2 }); E.go('saying'); return; }
+          if (E.gapT > (o.gap || 3.4) && d < 90) { if (E.ch < o.chapters.length) E.go('talk'); else if (E.once('end')) { E.say(a, o.end, { delay: 0.2 }); E.G.note(o.id, o.title); E.done = true; E.go('saying'); } }
+        },
+      },
+      saying: { update(E, dt) { E.a.pose = o.talk || null; E.def.settle(E, E.sat > 0 && E.near(E.a, 64)); if (!E.talking) { E.gapT = 0; E.go('pause'); } } },
+    },
+    things: o.things, overlay: o.overlay,
+  };
+}
+const STAG = teller({ id: 'stag', title: 'The old stag', kind: 'deer', actor: { sh: 9, bh: 41, voice: 'badger' }, yaw: 0.9, rest: 'idle', r: 70, gap: 3.6,
+  at: E => [E.G.spots.giants[0] - 34, E.G.spots.giants[1] + 30],
+  chapters: [
+    ['Mm. Bears.', 'Stay, if you like. I am not going anywhere.'],
+    ['The herd went up nine days ago.', 'I was too slow this year. So they left me the big trees.', 'It is not a bad trade.'],
+    ['You will know the lake before you see it.', 'The air changes. Colder. Sweeter.', 'Then the trees stop, all at once, and there it is.'],
+    ['Everyone is there. Things that would eat each other, down here.', 'Up there they only drink, and look.', 'Nobody has ever explained it to me.'],
+    ['Our matriarch leads the herd. She has done it longer than I have been alive.', 'She remembers every animal that ever walked up.', 'If you see her, tell her the old fool is still standing.'],
+  ],
+  sit: [['These trees were here before the trail.', 'Bears made the trail. Your kind. Going up, coming down.'], ['A long line of you. I have watched a good many.', 'The little ones always come back bigger.'], ["...You don't say much.", 'Good.']],
+  bye: 'The water is that way. Keep to it.', again: 'Ah. You came back.',
+  end: ['That is all I know.', 'Follow the water. It is the only thing up here that knows where it is going.'] });
+const TOAD = teller({ id: 'toad', title: 'The toad on the stone', kind: 'frog', actor: { sh: 3, bh: 9, voice: 'frog', z: 4 }, yaw: 0.4, r: 52, gap: 3.2, cubDx: -8,
+  at: E => [streamX(E.w, 1240) - 26, 1242],
+  chapters: [
+    ['Hrrp.', 'Lake water, this. Every drop of it.', 'Two days to get down here. I have counted.'],
+    ['It leaves the lake cold as a stone.', 'Goes through the gorge in the dark, shouting.', 'By the time it reaches me it has calmed down.'],
+    ['I have never been up. Why would I?', 'It all comes down to me in the end.'],
+    ['The otters say there is a flat rock at the lake. In the shallows.', 'Best fishing there is.', 'Always a bear on it, they say. Always has been.'],
+    ['They say the lake is so still you can see the mountain twice.', 'Once the right way up.', 'I should like to see a mountain upside down.'],
+  ],
+  sit: [['You are good at sitting. Most are not.'], ['Sit long enough and the water tells you things.', 'Mostly it says: down. But still.']],
+  bye: 'Hrrp. Mind you keep beside it.', again: 'Hrrp. Still here.',
+  end: ['Go on, then. Up. Against it.', 'It will not mind. It likes the company.'],
+  things(E, out) { out.push(E.stone || (E.stone = { k: 3, x: E.a.x, y: E.a.y - 0.5, draw(ctx, sx, sy) { px(ctx, sx - 7, sy - 4, 14, 5, '#6a6e72'); px(ctx, sx - 6, sy - 5, 11, 1, '#9aa0a4'); px(ctx, sx - 5, sy - 6, 7, 1, '#b4babc'); px(ctx, sx - 7, sy, 14, 1, '#3e4246'); px(ctx, sx + 2, sy - 5, 3, 1, '#5e8030'); } })); } });
+const GRAN = teller({ id: 'gran', title: 'The hedgehog who counts bears', kind: 'hedgehog', actor: { sh: 4, bh: 10, voice: 'hedgehog' }, yaw: 0.6, r: 54, gap: 3.2,
+  at: () => [300, 2336],
+  chapters: [
+    ['Oh! Feet. Big feet.', 'Bears! I thought the bears had all gone through.'],
+    ['They come up this trail every spring. I count them.', 'Eleven, this year. You make twelve. And two halves.'],
+    ['The first ones through are always in a hurry.', 'The last ones never are.', 'I like the last ones.'],
+    ['My mother told me of a bear who slept a whole summer in that hollow log.', 'Never went up at all. Said the lake could come to him.', 'It did not.'],
+    ['Up top, they say, the water is so cold it rings.', 'And there are flowers right down to the edge of it.', 'I have only the telling. My legs are this long.'],
+  ],
+  sit: [['Sit, sit. Nobody sits any more.'], ['The little ones can keep their noses to themselves.', '...Oh, go on, then. Gently.']],
+  bye: 'Back to the water with you. Straight up it.', again: 'Twelve and two halves. Yes. Where was I.',
+  end: ['That is my counting done for the year.', 'It gets steep after the big trees. Keep to the water, all three of you.'] });
+
 // ================================================================================================
 // The small things. Each is a one-off that happens when the family comes near and is then left alone.
 function small(G, sys) {
@@ -597,5 +666,7 @@ export function install(G) {
   if (sp.dam) ev.add(BEAVER);
   if (sp.pool) ev.add(OTTERS);
   if (sp.honeyTree) ev.add(HONEY);
+  if (sp.giants) ev.add(STAG);
+  ev.add(TOAD); ev.add(GRAN);
   G.area2 = { small: small(G, ev) };
 }

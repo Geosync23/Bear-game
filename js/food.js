@@ -306,7 +306,7 @@ export function install(G) {
       // ----- nursing: sit still with a hungry cub and they come to feed
       nurseCool -= dt;
       if (!nurse) {
-        if (!act && !pending && !heaving && nurseCool < 0 && !b.moving && b.idle > 3 && !b.wet && !(G.life && G.life.opening) && (N.state[1].hunger > 0.55 || N.state[2].hunger > 0.55)) nurse = { t: 0, fed: false, hT: 0, who: [N.state[1].hunger > 0.4, N.state[2].hunger > 0.4] };
+        if (!act && !pending && !heaving && nurseCool < 0 && !b.moving && b.idle > 3 && !b.wet && !(G.life && G.life.opening) && !(G.events && G.events.busy) && (N.state[1].hunger > 0.55 || N.state[2].hunger > 0.55)) nurse = { t: 0, fed: false, hT: 0, who: [N.state[1].hunger > 0.4, N.state[2].hunger > 0.4] };
       } else {
         nurse.t += dt; pose('sit');
         let hungry = false;

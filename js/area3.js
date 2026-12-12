@@ -454,5 +454,56 @@ export function install(G) {
   };
   const crossE = G.events.add(CROSS);
   for (const q of [[PL.x, PL.y, 110], [SIT.x, SIT.y, 70], [TN.x, TN.y, 90], [(EB.x + SIT.x) / 2, (EB.y + SIT.y) / 2, 70]]) openUp(q[0], q[1], q[2]);
+
+  // ============================================================================================
+  // animals with nothing to ask of you. Stay near and they talk; sit down and they say the rest.
+  const teller = (id, label, kind, x, y, opts, hello, chapters, sitting) => G.events.add({
+    id, first: 'idle',
+    setup(E) { E.a = E.actor(kind, x, y, opts); E.ch = 0; E.sx = 0; E.gap = 2; openUp(x, y, 54); },
+    states: { idle: { update(E, dt) {
+      const a = E.a, d = E.dist(a), near = d < 86, sit = near && !b.moving && b.idle > 3.5;
+      if (d < 120) E.face(a, b.x, b.y, dt);
+      if (kind === 'frog') a.pose = null; else if (kind === 'deer') a.pose = E.talking ? null : (near ? null : 'graze');
+      cubs(sit && E.flags.hi && !G.events.busy, [[a.x - 13, a.y + 9, a.x, a.y], [a.x + 12, a.y + 10, a.x, a.y]], ['sit', 'lie']);
+      if (sleeping() || G.events.busy || E.talking) return;
+      if (!E.flags.hi) { if (d < 66 && E.onScreen(a)) { E.flags.hi = 1; E.say(a, hello, { delay: 0.2 }); E.gap = 2.4; } return; }
+      if (!near) { if (E.ch > 0 && (E.ch < chapters.length || E.sx < sitting.length) && d < 130 && E.once('bye' + E.ch + E.sx)) E.say(a, [opts.bye || 'Go well. Keep to the water.']); return; }
+      E.gap -= dt; if (E.gap > 0) return;
+      if (E.ch < chapters.length) { E.say(a, chapters[E.ch++]); E.gap = 3; }
+      else if (E.sx < sitting.length) { if (sit) { E.say(a, sitting[E.sx++]); E.gap = 3.6; if (E.sx === sitting.length) { G.note(id, label); soothe(60); } } else if (E.once('sitHint')) { E.say(a, [opts.sit || 'Sit down, if you like. There is more.']); E.gap = 8; } }
+    } } },
+  });
+  { // the toad by the lower pool keeps count of everyone who has gone up
+    const pl = pools[2] || pools[0], pd = (w.S.world.ponds || [])[2] || [pl.x, pl.y, 76, 28]; let tx = pl.x, ty = pl.y + 46;
+    for (const an of [2.2, 2.6, 1.8, 3.0, 1.4, 0.9, 3.6]) { const x = pl.x + Math.cos(an) * (pd[2] + 12), y = pl.y + Math.sin(an) * (pd[3] + 9); if (w.kindAt(x, y) !== 2 && w.inside(x, y) > 12) { tx = Math.round(x); ty = Math.round(y); break; } } // on the bank of his pool
+    teller('toad', 'The toad who counts', 'frog', tx, ty, { sh: 2, bh: 10, yaw: 2.4, bye: 'Mind the edge. It is deeper than it looks.', sit: 'Sit. You are making the pool nervous, standing.' },
+      ['Bears. At this hour.', 'You are the last ones up, you know.', 'I count. There is nothing else to do.'],
+      [['Elk first. Two hundred, in a line, in the rain.', 'Then the otters. Loud. Then the deer.', 'Then the moose. Alone. As always.'],
+       ['A wolf went up this year. An old one, by himself.', 'He drank here. He did not eat me.', 'I respect that.'],
+       ['And bears. Four dens of them, weeks ago.', 'And now you. That makes five.']],
+      [['The lake? I was born there.', 'I came down the whole stream as a tadpole. By accident.', 'I do not recommend it.'],
+       ['It is so wide the far side is a different colour.', 'At night it holds every star at once.', 'I have this pool. It holds about nine.'],
+       ['One more day up. Keep the water on one side.', 'Tell the lake the pool is fine.']]);
+    // the hare at the fallen log knows the old stories about this climb
+    const lg = w.props.log3 || { x: 700, y: 1290 };
+    teller('hare', "The hare's stories", 'rabbit', lg.x + 8, lg.y + 14, { sh: 4, bh: 14, yaw: 2.2, bye: 'Nobody stays. Go on, then.', sit: 'Sit, and I will tell you the old one. About the lake.' },
+      ['Oh! Bears. You gave me a turn.', 'Stay a moment. Nobody ever stays.'],
+      [['This is the steep part. The old ones call it the Stair.', 'Every bear that goes to the lake climbs it.', 'Mostly in daylight.'],
+       ['My grandmother saw a bear climb it in snow.', 'A she-bear, with a cub on her back. Late, like you.', 'They made it. In the story they always make it.'],
+       ['At night the mountain talks. Hear it?', 'That is the stream. That is the frogs.', 'That other one, I do not know. I never ask.']],
+      [['They say the first bear dug the lake.', 'She was thirsty, and she was stubborn.', 'The stream is where she dragged her claws, coming down.'],
+       ['So when you follow the water, you walk in her scratch.', 'I like that. I do not know if it is true.'],
+       ['Go on up when you are rested.', 'The Stair is shorter than it looks. From the top.']]);
+    // the old stag on the ledge is going up by night, slowly, and has seen the lake many times
+    const ld = P(sp.ledge || [330, 520]);
+    teller('stag', 'The stag on the ledge', 'deer', ld.x + 16, ld.y - 6, { sh: 9, bh: 40, yaw: 0.9, bye: 'I will be along. Eventually.', sit: 'Lie down a while. I will tell you what it is like, up there.' },
+      ['Come up, bears. There is room on the ledge.', 'By day you can see a long way from here.'],
+      [['My herd is at the lake already.', 'I had a bad winter. I am slow.', 'So I go up by night, when nobody hurries me.'],
+       ['The lake sits in a ring of stone, right under the sky.', 'Grass to the water. Flowers in the grass.', 'Fish in the water like rain falling upward.'],
+       ['Everyone is there. Things that would eat each other, down here.', 'At the lake they mostly look at one another.', 'And eat. Everyone eats.']],
+      [['The old ones have their places. The elk mother, her shallow. The heron, his stone.', 'There is a great flat rock where the bears fish.', 'There is always a bear on it.'],
+       ['It lasts a few weeks. Then the cold comes down off the top.', 'So nobody wastes a day of it. You will see.'],
+       ['One more day. Straight up the water from here.', 'Save me some grass.']]);
+  }
   // ==END==
 }
