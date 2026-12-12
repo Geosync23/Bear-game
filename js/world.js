@@ -200,6 +200,7 @@ export class World {
     this.bearC.sprite(0, 'idle', 0);
   }
 
+  setBear() { this.bearC = new Creature('bear', this.S); this.dots = new Map(); }
   kindAt(x, y) { return this.kind[clamp(x >> 1, 0, this.kw - 1) + clamp(y >> 1, 0, this.kh - 1) * this.kw]; }
   gust(x, y, t) { return 0.3 + 0.7 * Math.max(0, Math.sin(t * 0.35 + x * 0.004 - y * 0.003)) ** 2; }
   wind(x, y, t) { const g = this.gust(x, y, t); return (Math.sin(t * 2.3 + x * 0.05 + y * 0.07) * 0.55 + Math.sin(t * 0.9 + x * 0.013) * 0.45 + 0.35) * g; }

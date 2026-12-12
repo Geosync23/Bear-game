@@ -13,31 +13,53 @@ function legs(B, walk, a, defs, amp, lift, up, paw) {
   });
 }
 
+
+const TAN = ['#8a6038', '#b08450', '#d6ac76', '#ecd09e'], INK = ['#140d0b', '#1c1210', '#2c1e1a'];
+const NIGHT = ['#12121a', '#20202c', '#323242', '#48485c', '#64647a'], NIGHTD = ['#0c0c12', '#181822', '#282834', '#3a3a4a'];
+export const BEARS = [
+  { id: 'grizzly', name: 'Grizzly', blurb: 'Big, brown, shoulder hump', out: '#22130c', bulk: 1, len: 1, head: 1, snout: 1, ear: 1, leg: 1,
+    ramps: { fur: ['#3b2115', '#5b3520', '#7d4d2c', '#a2693a', '#c48c52'], furD: ['#2e1a11', '#4a2a1a', '#653c24', '#855330'], snout: TAN, dark: INK } },
+  { id: 'black', name: 'Black Bear', blurb: 'Sleek, tall ears, tan muzzle', out: '#08080c', bulk: 0.93, len: 0.98, head: 0.97, snout: 1.1, ear: 1.2, leg: 1.04,
+    ramps: { fur: NIGHT, furD: NIGHTD, snout: ['#7a5632', '#a47a48', '#c89c66', '#e0bc88'], dark: ['#050507', '#0a0a0e', '#16161c'] } },
+  { id: 'polar', name: 'Polar Bear', blurb: 'Long neck, small ears, snow white', out: '#3a4654', bulk: 0.98, len: 1.08, head: 0.92, snout: 1.28, ear: 0.72, leg: 1.1,
+    ramps: { fur: ['#8a98a8', '#b4c0cc', '#d8e0e8', '#f0f4f7', '#ffffff'], furD: ['#7a8898', '#a2aebc', '#c6d0da', '#e4eaee'], snout: ['#b4c0cc', '#d8e0e8', '#f0f4f7', '#ffffff'], dark: INK } },
+  { id: 'panda', name: 'Panda', blurb: 'Round, black and white', out: '#0a0a0e', bulk: 1.06, len: 0.94, head: 1.1, snout: 0.8, ear: 1.2, leg: 0.96, band: true, patch: true,
+    ramps: { fur: ['#94948c', '#c0c0b6', '#e2e2d8', '#f6f6ee', '#ffffff'], furD: NIGHTD, snout: ['#c0c0b6', '#e2e2d8', '#f6f6ee', '#ffffff'], dark: ['#050507', '#0a0a0e', '#16161c'] } },
+  { id: 'moon', name: 'Moon Bear', blurb: 'Black coat, cream chest crescent, big ears', out: '#08080c', bulk: 0.96, len: 0.96, head: 1, snout: 1, ear: 1.4, leg: 1, chest: true,
+    ramps: { fur: NIGHT, furD: NIGHTD, snout: ['#b89a68', '#dcc08c', '#f4e0b0', '#fff4d4'], dark: ['#050507', '#0a0a0e', '#16161c'] } },
+  { id: 'cub', name: 'Honey Cub', blurb: 'Small, golden, big head and ears', out: '#3a2008', bulk: 0.9, len: 0.76, head: 1.2, snout: 0.8, ear: 1.4, leg: 0.8,
+    ramps: { fur: ['#6a4018', '#946024', '#be8434', '#e0a84c', '#f6cc74'], furD: ['#543210', '#78501c', '#9c702a', '#c0903c'], snout: ['#c09a5c', '#e0c080', '#f6e0a8', '#fff2cc'], dark: INK } },
+];
+let BEAR = BEARS[0];
+export const setBear = id => { BEAR = BEARS.find(b => b.id === id) || BEARS[0]; return BEAR; };
+
 const MODELS = {
   bear: {
-    box: [54, 46, 27, 36], out: '#22130c', frames: 8,
-    ramps: {
-      fur: ['#3b2115', '#5b3520', '#7d4d2c', '#a2693a', '#c48c52'],
-      furD: ['#2e1a11', '#4a2a1a', '#653c24', '#855330'],
-      snout: ['#8a6038', '#b08450', '#d6ac76', '#ecd09e'],
-      dark: ['#140d0b', '#1c1210', '#2c1e1a'],
-    },
+    box: [60, 52, 30, 41], frames: 8,
+    get out() { return BEAR.out; },
+    get ramps() { return BEAR.ramps; },
     build(pose, ph, blink) {
-      const p = [], B = (...v) => p.push(v), walk = pose === 'walk', a = ph * TAU;
-      const bob = walk ? Math.sin(a * 2) * 0.5 : Math.sin(a) * 0.25, br = walk ? 1 : 1 + Math.sin(a) * 0.035;
-      const hb = walk ? -Math.sin(a * 2 + 0.6) * 0.5 : Math.sin(a) * 0.2;
-      B(-4.6, 0, 9.6 + bob, 7.4, 6.6, 6.4 * br, 'fur');
-      B(1, 0, 9.6 + bob, 8, 6.3, 6 * br, 'fur');
-      B(5.2, 0, 10.7 + bob, 6.2, 6.2, 6.3 * br, 'fur');
-      B(-11.4, 0, 10.6 + bob, 1.6, 1.6, 1.6, 'fur');
-      B(11.2, 0, 10.6 + hb, 5, 4.9, 4.6, 'fur');
-      B(15.4, 0, 9.3 + hb, 3, 2.4, 2.1, 'snout');
-      B(17.9, 0, 9.9 + hb, 1.25, 1.25, 1.05, 'dark');
+      const D = BEAR, p = [], B = (...v) => p.push(v), walk = pose === 'walk', a = ph * TAU;
+      const k = D.bulk, L = D.len, hs = D.head, sl = D.snout, es = D.ear, lg = D.leg, up = (lg - 1) * 5;
+      const bob = up + (walk ? Math.sin(a * 2) * 0.5 : Math.sin(a) * 0.25), br = walk ? 1 : 1 + Math.sin(a) * 0.035;
+      const hb = up + (walk ? -Math.sin(a * 2 + 0.6) * 0.5 : Math.sin(a) * 0.2);
+      B(-4.6 * L, 0, 9.6 + bob, 7.4 * L, 6.6 * k, 6.4 * k * br, 'fur');
+      B(1 * L, 0, 9.6 + bob, 8 * L, 6.3 * k, 6 * k * br, 'fur');
+      B(5.2 * L, 0, 10.7 + bob, 6.2 * L, 6.2 * k, 6.3 * k * br, D.band ? 'furD' : 'fur');
+      B(-11.4 * L, 0, 10.6 + bob, 1.6, 1.6, 1.6, 'fur');
+      if (D.chest) B(9.4 * L, 0, 6.6 + bob, 2.6, 3.8 * k, 2.3, 'snout');
+      const hx = 11.2 * L, hz = 10.6 + hb + (hs - 1) * 2;
+      B(hx, 0, hz, 5 * hs, 4.9 * hs, 4.6 * hs, 'fur');
+      const sx = hx + 4.2 * hs + (sl - 1) * 1.5;
+      B(sx, 0, hz - 1.3 * hs, 3 * sl * hs, 2.4 * hs, 2.1 * hs, 'snout');
+      B(sx + 2.5 * sl * hs, 0, hz - 0.7 * hs, 1.25, 1.25, 1.05, 'dark');
       for (const s of [-1, 1]) {
-        B(9.6, s * 3.9, 14.7 + hb, 1.7, 1.6, 1.8, 'furD');
-        B(13.9, s * 3.3, 11.9 + hb, 1, 1, 1, blink ? 'fur' : 'dark');
+        B(hx - 1.6 * hs, s * 3.9 * hs, hz + 4.1 * hs, 1.7 * es, 1.6 * es, 1.8 * es, 'furD');
+        if (D.patch) B(hx + 2.5 * hs, s * 3.1 * hs, hz + 1.1 * hs, 1.9, 1.6, 2, 'furD');
+        B(hx + 2.7 * hs, s * 3.3 * hs, hz + 1.3 * hs, 1, 1, 1, blink ? (D.patch ? 'furD' : 'fur') : 'dark');
       }
-      legs(B, walk, a, [[6.4, 4.2, 0], [-6, -4.2, 0], [6.4, -4.2, 0.5], [-6, 4.2, 0.5]], 3.3, 2.4, [3.3, 3.1, 5.2, 'fur'], [3.4, 2.9, 1.6, 'furD', 0.8]);
+      const lr = D.band ? 'furD' : 'fur';
+      legs(B, walk, a, [[6.4 * L, 4.2 * k, 0], [-6 * L, -4.2 * k, 0], [6.4 * L, -4.2 * k, 0.5], [-6 * L, 4.2 * k, 0.5]], 3.3 * lg, 2.4, [3.3 * k, 3.1 * k, 5.2 * lg, lr], [3.4 * k, 2.9 * k, 1.6, 'furD', 0.8]);
       return p;
     },
   },

@@ -1,5 +1,6 @@
 import { STYLES } from './styles.js';
 import { World } from './world.js';
+import { BEARS, setBear, Creature } from './creatures.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv2 = $('view'), cv3 = $('view3d'), ctx = cv2.getContext('2d');
@@ -15,6 +16,32 @@ function measure() {
   ctx.imageSmoothingEnabled = false;
 }
 
+// ----- bear picker
+let bearId = BEARS[0].id;
+try { bearId = localStorage.getItem('bear-design') || bearId; } catch (e) { /* storage is optional */ }
+const bearBtn = $('bearbtn'), bearCards = [];
+function pickBear(id) {
+  const B = setBear(id); bearId = B.id;
+  try { localStorage.setItem('bear-design', bearId); } catch (e) { /* storage is optional */ }
+  bearCards.forEach(c => c.setAttribute('aria-pressed', c.dataset.id === bearId));
+  bearBtn.textContent = 'Bear: ' + B.name + ' ▸';
+  if (scene) scene.setBear();
+}
+BEARS.forEach(B => {
+  const b = document.createElement('button');
+  b.className = 'bear'; b.dataset.id = B.id;
+  const c = document.createElement('canvas'); c.width = 48; c.height = 36;
+  setBear(B.id);
+  const C = new Creature('bear', STYLES[0]);
+  c.getContext('2d').drawImage(C.sprite(1, 'idle', 0), 24 - C.ax, 30 - C.ay);
+  b.appendChild(c);
+  b.insertAdjacentHTML('beforeend', `<b>${B.name}</b><span>${B.blurb}</span>`);
+  b.onclick = () => pickBear(B.id);
+  $('bears').appendChild(b); bearCards.push(b);
+});
+pickBear(bearId);
+bearBtn.onclick = () => pickBear(BEARS[(BEARS.findIndex(b => b.id === bearId) + 1) % BEARS.length].id);
+
 STYLES.forEach((s, i) => {
   const b = document.createElement('button');
   b.className = 'card';
@@ -29,7 +56,7 @@ async function show(i) {
   const S = STYLES[i];
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = i;
-  menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex';
+  menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex'; bearBtn.style.display = 'block';
   load.textContent = 'Growing a forest…';
   $('name').textContent = S.name;
   try { history.replaceState(null, '', '#' + S.id); } catch (e) { /* hash is a convenience only */ }
@@ -57,7 +84,7 @@ function home() {
   token++;
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = -1;
-  menu.style.display = 'block'; hud.style.display = 'none'; load.style.display = 'none';
+  menu.style.display = 'block'; hud.style.display = 'none'; load.style.display = 'none'; bearBtn.style.display = 'none';
   cv2.style.display = cv3.style.display = 'none';
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
 }

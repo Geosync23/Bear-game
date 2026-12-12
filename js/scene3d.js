@@ -175,6 +175,7 @@ export class Scene3D {
       grp.scale.setScalar(scale); scene.add(grp);
       return { grp, pose(p, ph, blink) { M.build(p, ph, blink).forEach((q, i) => { const m = meshes[i]; m.position.set(q[0], q[2], q[1]); m.scale.set(q[3], q[5], q[4]); m.material = mats[q[6]]; }); } };
     };
+    this.bearScale = 0.105;
     this.bear = Object.assign(this.animal('bear', 0.105, true), { x: 0, z: 2, tx: 0, tz: 2, yaw: 0.5, ph: 0, go: false, moving: false, run: false, blink: 2 });
     this.critters = [];
     for (const [k, n, sc, sp] of [['rabbit', 7, 0.085, 3], ['deer', 3, 0.1, 2], ['fox', 2, 0.085, 2.6]]) for (let i = 0; i < n; i++) {
@@ -264,6 +265,13 @@ export class Scene3D {
         + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + body);
     };
     return mat;
+  }
+
+  setBear() {
+    const old = this.bear; this.scene.remove(old.grp);
+    old.grp.traverse(o => { if (o.material && o.material.isMeshToonMaterial) o.material.dispose(); });
+    const nb = this.animal('bear', this.bearScale, true);
+    this.bear = Object.assign({}, old, nb);
   }
 
   resize(W, H) {
