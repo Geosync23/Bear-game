@@ -93,7 +93,7 @@ export function install(G) {
   }
 
   // ---------- berries
-  const berries = ['berry0', 'berry1', 'berry2'].map(id => props[id]).filter(Boolean).map(p => ({ p, it: p.item, x: p.x, y: p.y, bites: 0, r: p.r || 12, col: p.dots }));
+  const berries = ['berry1', 'berry2', 'berry0'].map(id => props[id]).filter(Boolean).map(p => ({ p, it: p.item, x: p.x, y: p.y, bites: 0, r: p.r || 12, col: p.dots }));
   for (const B of berries) { fatten(B); B.birds = []; B.fl = 2 + R() * 4; B.gl = R() * 3; }
   for (const B of berries) for (let i = 0; i < 3; i++) world.birds.push(B.birds[i] = { x: B.x + (i - 1) * 7, y: B.y + 2, z: 8 + (i & 1) * 5, vx: 0, vy: 0, t: R() * 3, fly: false, ph: R() * 9, col: ['#e05a3a', '#5a9ae0', '#f0c040'][i] });
   function fatten(B) { // each single berry dot becomes a small lit cluster, so a full bush reads from across the meadow
