@@ -29,6 +29,11 @@ export function setMuted(m) { muted = m; try { localStorage.setItem('bear-mute',
 export const isMuted = () => muted;
 
 const hz = n => 440 * 2 ** ((n - 69) / 12);
+// music has its own bus, so a scene can fall silent in the middle of a phrase
+let mus = null;
+const bus = () => { if (!mus) { mus = AC.createGain(); mus.gain.value = 1; mus.connect(master); const s2 = AC.createGain(); s2.gain.value = 0.75; mus.connect(s2); s2.connect(wet); } return mus; };
+export function hushMusic(fade = 1.6) { if (!AC || !mus) return; const old = mus, t = AC.currentTime; old.gain.setValueAtTime(old.gain.value, t); old.gain.linearRampToValueAtTime(0, t + fade); mus = null; }
+const outM = node => node.connect(bus());
 const out = (node, send = 0.5) => { node.connect(master); if (send) { const s = AC.createGain(); s.gain.value = send; node.connect(s); s.connect(wet); } };
 
 function piano(n, when, vol = 0.2, len = 2.6) {
@@ -38,19 +43,19 @@ function piano(n, when, vol = 0.2, len = 2.6) {
   for (const [m, a, type] of [[1, 1, 'triangle'], [2, 0.32, 'sine'], [3, 0.12, 'sine'], [1.003, 0.5, 'sine']]) {
     const o = AC.createOscillator(), og = AC.createGain(); o.type = type; o.frequency.value = f * m; og.gain.value = a; o.connect(og); og.connect(lp); o.start(when); o.stop(when + len + 0.1);
   }
-  lp.connect(g); out(g, 0.7);
+  lp.connect(g); outM(g);
 }
 function pad(notes, when, len, vol = 0.05) {
   const g = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.4;
   g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + len * 0.35); g.gain.setValueAtTime(vol, when + len * 0.6); g.gain.linearRampToValueAtTime(0.0001, when + len);
   for (const n of notes) for (const det of [-5, 4]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = det; o.connect(lp); o.start(when); o.stop(when + len + 0.1); }
-  lp.connect(g); out(g, 0.8);
+  lp.connect(g); outM(g);
 }
 function bell(n, when, vol = 0.08, len = 5) { // a soft glassy note for the night
   const g = AC.createGain(), f = hz(n);
   g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
   for (const [m, a] of [[1, 1], [2.76, 0.18], [5.4, 0.05]]) { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.value = f * m; og.gain.value = a; o.connect(og); og.connect(g); o.start(when); o.stop(when + len + 0.1); }
-  out(g, 0.9);
+  outM(g);
 }
 function noise(when, len, type, f0, f1, vol, q = 1, send = 0.3) {
   const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
@@ -180,7 +185,7 @@ export function install(G) {
     SFX[name](AC.currentTime + 0.005, v);
   };
   G.music = name => { if (ready() && CUES[name]) CUES[name](AC.currentTime + 0.05); };
-  G.audio = { unlock, setMuted, isMuted, quiet: 0 }; // quiet > 0 hushes the forest (cutscenes)
+  G.audio = { unlock, setMuted, isMuted, quiet: 0, hushMusic: (fade, hold = 60) => { hushMusic(fade); st.mus = Math.max(st.mus, hold); } }; // hushMusic: stop the song now and keep the area's song away for `hold` seconds // quiet > 0 hushes the forest (cutscenes)
   // recorded loops, fetched once sound is allowed; each sits behind its own gain
   const startLoops = () => {
     st.on = true;
