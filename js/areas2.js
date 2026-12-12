@@ -106,6 +106,6 @@ NIGHT_CLIMB.world.glowSpots = [[1000, 1955, 85, 46], [285, 1500, 46, 14], [600, 
 for (const A of [OLD_FOREST, NIGHT_CLIMB]) { const [x, y] = A.world.start; A.world.clear.push([x, y + 95, 160], [x - 90, y + 30, 90], [x + 90, y + 30, 90]); }
 
 // how long the sun takes to cross each area, in seconds: long enough to do everything there
-DEN_MEADOW.dayLen = 900; OLD_FOREST.dayLen = 1500;
+DEN_MEADOW.dayLen = 900; OLD_FOREST.dayLen = 900;
 
 export const AREAS = [DEN_MEADOW, OLD_FOREST, NIGHT_CLIMB];
