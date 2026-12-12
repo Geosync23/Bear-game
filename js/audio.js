@@ -142,6 +142,7 @@ const CUES = {
     [[35, 0], [31, 13], [28, 26]].forEach(([n, o]) => piano(n, t + o, 0.1, 9)); },
   // the elk: one low string, and the family's four notes so far apart they are almost not a tune
   elk(t) { pad([35, 47], t, 12, 0.05); pad([31, 43, 50], t + 10, 9, 0.05); pad([38, 45, 54, 57], t + 18, 16, 0.055); piano(66, t + 1, 0.1, 6); piano(69, t + 5.5, 0.1, 6); piano(64, t + 11, 0.1, 8); piano(62, t + 19, 0.11, 10); piano(50, t + 19, 0.08, 10); piano(74, t + 26, 0.06, 8); },
+  ending(t) { const len = playSong(SONGS.ending); const t2 = AC.currentTime + len + 1.5; [[66, 0], [69, 2.4], [64, 5], [62, 8.4]].forEach(([n, o]) => piano(n, t2 + o, 0.1, 7)); piano(50, t2 + 8.4, 0.07, 9); },
   nod(t) { piano(74, t, 0.06, 2); piano(78, t + 0.16, 0.05, 2.4); },
 };
 
@@ -184,6 +185,17 @@ SONGS['far-stream'] = { beat: 0.6, voice: 'piano', len: 78,
 SONGS.home = { beat: 1.1, voice: 'piano', len: 66,
   chords: [[0, 8, [38, 45, 53]], [8, 8, [34, 46, 53, 58]], [16, 8, [36, 43, 52, 55]], [24, 8, [33, 45, 52, 57]], [32, 8, [38, 45, 53]], [40, 8, [31, 43, 50, 58]], [48, 8, [33, 45, 49, 55]], [56, 10, [38, 45, 54, 57]]],
   mel: [[1, 65], [4, 69], [9, 62], [13, 65], [17, 64], [20, 67], [25, 61], [29, 64], [33, 65], [36, 69], [38, 74], [41, 70], [45, 67], [49, 64], [52, 61], [56, 66], [58, 69], [60, 64], [62, 62]] };
+// the ending: the whole of the family's theme, the only time all of it is heard at once. It grows through the years
+// and is at its fullest as the two walk away; what is left after that is one piano, alone.
+SONGS.ending = { beat: 0.74, voice: 'piano', len: 116, cresc: 0.9,
+  chords: [[0, 8, [38, 45, 54, 57]], [8, 8, [35, 47, 54, 59]], [16, 8, [43, 50, 55, 59]], [24, 8, [45, 52, 57, 61]],
+    [32, 8, [38, 45, 54, 57]], [40, 8, [42, 49, 54, 57]], [48, 8, [43, 50, 59, 62]], [56, 8, [45, 52, 61, 64]],
+    [64, 8, [35, 47, 54, 59]], [72, 8, [43, 50, 59, 62]], [80, 8, [42, 50, 57, 62]], [88, 8, [45, 52, 61, 64]],
+    [96, 8, [43, 50, 59, 62]], [104, 12, [38, 50, 57, 62, 66]]],
+  mel: [[0, 66], [2, 69], [4, 64], [6, 62], [8, 66], [10, 71], [12, 69], [14, 66], [16, 67], [18, 71], [20, 74], [22, 71], [24, 73], [26, 69], [28, 64], [30, 61],
+    [32, 66], [34, 69], [36, 76], [38, 74], [40, 73], [42, 69], [44, 73], [46, 78], [48, 79], [50, 78], [52, 74], [54, 71], [56, 76], [58, 73], [60, 81], [62, 78],
+    [64, 78], [66, 81], [68, 76], [70, 74], [72, 79], [74, 83], [76, 86], [78, 83], [80, 81], [82, 78], [84, 86], [86, 90], [88, 88], [90, 85], [92, 81], [94, 85],
+    [96, 90], [98, 93], [100, 88], [102, 86], [104, 90], [108, 86]] };
 function playSong(sg) {
   const t0 = AC.currentTime + 0.15, B = sg.beat, v = sg.voice === 'bell' ? bell : piano, L = sg.len, C = sg.cresc || 0;
   // a song marked `cresc` grows as it goes: louder, then a bass an octave down, then the tune in octaves,
@@ -207,7 +219,7 @@ function playSong(sg) {
   return sg.len * B * (sg.twice ? 2 : 1) + 4;
 }
 // for listening outside the game: the menu's music list
-export const TRACKS = [['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['Night camp', 'cue:night']];
+export const TRACKS = [['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['The ending', 'cue:ending'], ['Night camp', 'cue:night']];
 export function playTrack(id) {
   if (!unlock()) return; hushMusic(0.4);
   setTimeout(() => { if (id.startsWith('cue:')) CUES[id.slice(4)](AC.currentTime + 0.1); else playSong(SONGS[id]); }, 500);

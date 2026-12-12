@@ -20,6 +20,7 @@ import * as tutorial from './tutorial.js';
 import * as events from './events.js';
 import * as travel from './travel.js';
 import * as save from './save.js';
+import * as ending from './ending.js';
 import * as area2 from './area2.js';
 import * as area3 from './area3.js';
 import * as area4 from './area4.js';
@@ -33,6 +34,6 @@ export function attach(world, opts) {
   G.say = () => {}; // replaced by life.js
   G.sfx = () => {}; // replaced by audio.js: G.sfx(name, { x, y, vol }) plays a short synthesized sound
   G.intro = false;  // true while the opening cutscene has control
-  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, events, travel, area2, area3, area4, area5, area6, area7, save, intro]) m.install(G, opts);
+  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, events, travel, area2, area3, area4, area5, area6, area7, save, ending, intro]) m.install(G, opts);
   return G;
 }

@@ -371,15 +371,25 @@ export function install(G) {
     ['Your two are asleep on my rock.', 'Nothing has slept near me in three winters.', 'Do not wake them yet.'],
     ['Go on down, when they stir. The low valley takes the snow last.', 'You have time. Not a great deal.'],
   ];
-  function drawWolf(ctx, sx, sy, world) { const C = this.E.sys.cr('wolf'), spr = C.sprite(world.dirOf(this.yaw), 'idle', (this.ph * C.frames) | 0), cut = Math.round(C.ay * 0.22), h = C.ay - cut; ctx.drawImage(spr, 0, 0, C.w, h, Math.round(sx) - C.ax, Math.round(sy) - C.ay - Math.round(this.z) + cut, C.w, h); }
+  function drawWolf(ctx, sx, sy, world) { const C = this.E.sys.cr('wolf'), pose = this.pose || 'lie', spr = C.sprite(world.dirOf(this.yaw), pose, (this.ph * C.frames) | 0, pose === 'lie' && (world.t % 5) < 0.18); ctx.drawImage(spr, Math.round(sx) - C.ax, Math.round(sy) - C.ay - Math.round(this.z)); }
+  // his rock: a broad flat slab, with room for a wolf to lie along it
+  const slab = { k: 3, x: wr.x + 2, y: wr.y + 10, draw(ctx, sx, sy) {
+    sx = Math.round(sx); sy = Math.round(sy);
+    for (let j = 0; j < 30; j++) { const top = j < 16, u = top ? (j - 8) / 8 : 0, hw = top ? Math.round(34 * Math.sqrt(1 - u * u * 0.9)) : Math.round(34 - (j - 16) * 0.5 - ((j - 16) > 10 ? (j - 26) * 3 : 0)), y = sy - 27 + j;
+      ctx.fillStyle = '#1a1a22'; ctx.fillRect(sx - hw - 1, y, hw * 2 + 2, 1);
+      for (let i = -hw; i < hw; i += 2) { const n = hash2(i >> 1, j, 51); ctx.fillStyle = top ? (n < 0.12 ? '#9aa0aa' : n < 0.5 ? '#7c828e' : '#6c727e') : (n < 0.2 ? '#4a4e5a' : n < 0.7 ? '#3c404c' : '#30343e'); ctx.fillRect(sx + i, y, 2, 1); } }
+    ctx.fillStyle = '#7a9a4a'; for (let i = 0; i < 9; i++) ctx.fillRect(sx - 30 + ((hash2(i, 1, 52) * 60) | 0), sy - 13 + ((hash2(i, 2, 52) * 3) | 0), 3, 1);
+    ctx.fillStyle = '#c8702a'; for (let i = 0; i < 6; i++) ctx.fillRect(sx - 28 + ((hash2(i, 3, 52) * 56) | 0), sy - 24 + ((hash2(i, 4, 52) * 10) | 0), 2, 1);
+  } };
   G.events.add({
     id: 'wolf', first: 'idle',
-    setup(E) { E.a = E.actor('wolf', wr.x + 2, wr.y + 3, { z: 15, sh: 0, bh: 44, yaw: 0.9, draw: drawWolf, voice: 'fox' }); E.ch = 0; E.sx = 0; E.gap = 2; openUp(wr.x, wr.y - 20, 80, 150); },
+    setup(E) { E.a = E.actor('wolf', wr.x + 2, wr.y + 11, { z: 19, sh: 0, bh: 52, yaw: 0.9, pose: 'liehead', draw: drawWolf, voice: 'fox' }); const rk = (w.props || {}).wolfRock; if (rk && rk.item) rk.item.hidden = true; E.ch = 0; E.sx = 0; E.gap = 2; openUp(wr.x, wr.y - 20, 80, 150); },
     states: { idle: { update(E, dt) {
       const a = E.a, d = E.dist(a), near = d < 130, sit = near && !b.moving && b.idle > 3.5;
       if (d < 140) E.face(a, b.x, b.y, dt * 0.25);
+      a.pose = E.talking ? 'talk' : near && E.flags.hi && E.gap < 2.2 ? 'lie' : 'liehead';
       const deep = E.sx >= 2 && sit;
-      cubs(near && E.flags.hi && !G.events.busy, deep ? [[wr.x - 14, wr.y + 20], [wr.x + 16, wr.y + 22]] : [[b.x - 16, b.y + 20], [b.x + 12, b.y + 22]], deep ? ['lie', 'lie'] : ['sit', 'sit'], 'wolf');
+      cubs(near && E.flags.hi && !G.events.busy, deep ? [[wr.x - 22, wr.y + 24], [wr.x + 22, wr.y + 26]] : [[b.x - 16, b.y + 20], [b.x + 12, b.y + 22]], deep ? ['lie', 'lie'] : ['sit', 'sit'], 'wolf');
       for (const c of w.cubs) if (c.leadBy === 'wolf') c.asleep = deep && c.pose === 'lie';
       if (G.events.busy || E.talking || (D && D.phase === 'night')) return;
       if (!E.flags.hi) { if (d < 116 && E.onScreen(a)) { E.flags.hi = 1; E.say(a, ['Do not stop the cubs\' ears. I am past all that.', 'There is enough. I am not what I was.'], { delay: 0.3 }); for (const n of ['bramble', 'moss']) N.add(n, 'fear', 0.25); E.gap = 3; } return; }
@@ -388,6 +398,7 @@ export function install(G) {
       if (E.ch < WOLF.length) { E.say(a, WOLF[E.ch++]); E.gap = 3.4; }
       else if (E.sx < WSIT.length) { if (sit) { E.say(a, WSIT[E.sx++]); E.gap = 4; if (E.sx === WSIT.length) { G.note('wolf', 'The old wolf'); soothe(); if (G.music) G.music('nod'); E.done = true; } } else if (E.once('sitHint')) { E.say(a, ['Sit, if the small ones will let you. There is a little more.']); E.gap = 8; } }
     } } },
+    things(E, out) { out.push(slab); },
   });
 
   // ============================================================================================

@@ -589,8 +589,78 @@ MODELS.badgerkit = Object.assign({}, MODELS.badger, { look: Object.assign({}, MO
   MODELS.moosecalf = mk(0.8, ['#4a2e1c', '#6e4428', '#946038', '#b47e4c', '#d0a068'], ['#a88a62', '#d4bc90', '#f0e0bc']);
 }
 // the way down: an old grey wolf (the fox's frame, bigger and grey), a hare caught between coats, the yellow songbird of the first morning
-MODELS.wolf = Object.assign({}, MODELS.fox, { look: Object.assign({}, MODELS.fox.look, { scale: ((MODELS.fox.look || {}).scale || 1) * 1.55 }), ramps: Object.assign({}, MODELS.fox.ramps, { fur: ['#3a3a40', '#56565e', '#787880', '#9c9ca4', '#c0c0c6'], white: ['#a8a8ac', '#d0d0d2', '#ececec'] }) });
-MODELS.hare = Object.assign({}, MODELS.rabbit, { look: Object.assign({}, MODELS.rabbit.look, { scale: ((MODELS.rabbit.look || {}).scale || 1) * 1.25 }), ramps: Object.assign({}, MODELS.rabbit.ramps, { fur: ['#6a5644', '#8e7658', '#cdbfa6', '#f6f2e8'] }) });
+// The old wolf: his own frame. Long legs, long muzzle, pale chest and muzzle, a darker saddle; head and tail carried low.
+// Poses: idle, walk, sit, lie (sphinx, head up), liehead (chin on his paws), talk (lying, jaw working), look (lying, head turned).
+MODELS.wolf = {
+  box: [84, 64, 42, 50], out: '#16141a', frames: 8, look: { scale: 1.3 },
+  ramps: {
+    fur: ['#3a3a42', '#56565e', '#787880', '#9c9ca4', '#bebec6'],
+    pale: ['#a6a29a', '#d4d0c8', '#f2f0ea'],
+    saddle: ['#1e1e26', '#34343e', '#4e4e5a'],
+    dark: ['#121016', '#1c1a22', '#2a2832'],
+  },
+  build(pose, ph, blink) {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', br = Math.sin(a) * 0.18;
+    // the head, built about its own centre so it can turn and drop
+    const head = (hx, hy, hz, turn, drop, jaw, shut) => {
+      const ct = Math.cos(turn), st = Math.sin(turn), H = (dx, dy, dz, rx, ry, rz, r, tag) => B(hx + dx * ct - dy * st, hy + dx * st + dy * ct, hz + dz - dx * drop, rx, ry, rz, r, tag);
+      H(0, 0, 0, 2.9, 2.5, 2.4, 'fur');
+      H(-0.8, 0, 1.2, 2.2, 2.1, 1.5, 'saddle');
+      for (const s of [-1, 1]) { H(-1.1, s * 1.7, 2.9, 0.85, 0.75, 1.7, 'saddle'); H(-0.9, s * 1.6, 2.6, 0.45, 0.4, 1, 'pale'); H(-0.6, s * 2.2, -0.9, 1.5, 0.9, 1.4, 'pale'); H(1.7, s * 1.5, 0.8, 0.55, 0.55, 0.55, shut ? 'fur' : 'dark', 'eye'); }
+      H(3.2, 0, -0.5, 2.7, 1.35, 1.15, 'pale'); H(3.4, 0, 0.3, 2.3, 1.1, 0.6, 'fur');
+      H(3.0, 0, -1.5 - jaw, 2.1, 1, 0.5, 'pale');
+      H(5.7, 0, -0.2, 0.8, 0.8, 0.7, 'dark');
+    };
+    const tail = (x, z, down) => { B(x, 0, z, 1.5, 1.4, 1.5, 'fur'); B(x - 1.3, 0, z - down * 0.5, 1.5, 1.3, 1.5 + down * 0.25, 'fur'); B(x - 2.3, 0, z - down, 1.3, 1.2, 1.3 + down * 0.2, 'saddle'); B(x - 3 - (down < 1 ? 1.6 : 0), 0, z - down * 1.5, 1.1, 1, 1.1, 'dark'); };
+    if (pose === 'lie' || pose === 'liehead' || pose === 'talk' || pose === 'look') {
+      const z0 = 3.4 + br * 0.5;
+      B(-6, 0, z0, 3.6, 3, 2.9, 'fur'); B(-1.4, 0, z0 + 0.3, 5.6, 2.9, 2.9, 'fur'); B(3.6, 0, z0 + 0.8, 4, 3, 3.3, 'fur');
+      B(-1.6, 0, z0 + 2.2, 6.4, 2.3, 1.5, 'saddle'); B(5.6, 0, z0 - 0.4, 2.4, 2.3, 2.3, 'pale');
+      for (const s of [-1, 1]) { B(8.6, s * 1.8, 1.1, 3.6, 1, 1.05, 'fur'); B(11.9, s * 1.8, 0.95, 1.25, 1.05, 0.95, 'pale'); B(-5.2, s * 3, 1.5, 2.8, 1.3, 1.5, 'fur'); B(-2.9, s * 3.4, 0.9, 1.3, 1, 0.9, 'pale'); }
+      B(-9.4, 1.6, 1.6, 2.6, 1.3, 1.3, 'fur'); B(-8.4, 3.6, 1.4, 2.4, 1.2, 1.2, 'saddle'); B(-6, 4.6, 1.2, 1.3, 1, 1, 'dark');
+      if (pose === 'liehead') { B(7.2, 0, z0 + 0.6, 2.8, 2.3, 2.1, 'fur'); head(10.2, 0, 3.3 + br * 0.3, 0, 0.12, 0, true); }
+      else { B(6.4, 0, z0 + 3.2, 2.4, 2.2, 2.9, 'fur'); B(7.1, 0, z0 + 2.2, 1.6, 1.9, 2.2, 'pale'); head(8.6, 0, z0 + 6.9 + br * 0.4, pose === 'look' ? 0.85 : 0, 0.1, pose === 'talk' ? Math.max(0, Math.sin(a * 2)) * 0.8 : 0, blink); }
+      return p;
+    }
+    if (pose === 'sit') {
+      B(-4.6, 0, 4.4, 3.6, 3.1, 3.6, 'fur'); B(-1.4, 0, 7.6 + br, 4.4, 2.8, 3.4, 'fur'); B(2.4, 0, 10.6 + br, 3.6, 2.9, 3.4, 'fur');
+      B(-2.6, 0, 9.6 + br, 4, 2.2, 1.6, 'saddle'); B(4.2, 0, 9.4 + br, 2, 2.2, 3, 'pale');
+      for (const s of [-1, 1]) { B(4.6, s * 1.7, 4.6, 1.05, 1, 4.6, 'fur'); B(5.2, s * 1.7, 1, 1.2, 1, 1, 'pale'); B(-2.6, s * 3, 2.2, 2.6, 1.3, 2.2, 'fur'); B(-0.4, s * 3.2, 0.9, 1.5, 1, 0.9, 'pale'); }
+      B(-8.4, 0, 1.4, 2.6, 1.3, 1.3, 'fur'); B(-11, 0, 1.2, 1.8, 1.1, 1.1, 'saddle'); B(-12.6, 0, 1.1, 1, 0.9, 0.9, 'dark');
+      B(4.6, 0, 13.4 + br, 2.3, 2.1, 2.6, 'fur'); head(6.6, 0, 16 + br, 0, 0.14, 0, blink);
+      return p;
+    }
+    // standing and walking: an old dog's gait, short steps, the head below the shoulder
+    const bob = walk ? Math.sin(a * 2) * 0.35 : br, z = 11.2 + bob;
+    legs(B, walk, a, [[5.4, 1.9, 0], [-5.6, -1.9, 0], [5.4, -1.9, 0.5], [-5.6, 1.9, 0.5]], 2.2, 1.5, [1.1, 1.05, 4.5, 'fur'], [1.15, 1, 1.1, 'pale', 0.4]);
+    B(-5.6, 0, z - 0.2, 3.5, 2.7, 3.1, 'fur'); B(-1.2, 0, z, 5.8, 2.6, 2.9, 'fur'); B(3.8, 0, z + 0.2, 4.2, 2.9, 3.5, 'fur');
+    B(-1.4, 0, z + 1.9, 6.6, 2.2, 1.5, 'saddle'); B(-0.4, 0, z - 2.1, 5, 2, 1.2, 'pale'); B(6.4, 0, z - 1.2, 2.2, 2.2, 2.6, 'pale');
+    B(7.6, 0, z + 0.9, 2.6, 2.2, 2.5, 'fur');
+    head(10.6, 0, z + 1.2 + (walk ? Math.sin(a * 2 + 1) * 0.3 : 0), 0, 0.16, 0, blink);
+    tail(-8.6, z - 0.6, 2.6 + (walk ? Math.sin(a) * 0.3 : 0));
+    return p;
+  },
+};
+// the hare between coats: brown saddle, crown and ears; white flanks, legs and tail
+MODELS.hare = Object.assign({}, MODELS.rabbit, {
+  look: Object.assign({}, MODELS.rabbit.look, { scale: ((MODELS.rabbit.look || {}).scale || 1) * 1.3 }),
+  ramps: { fur: ['#5e4a38', '#86694c', '#aa8a66', '#c4a680'], white: ['#b8b4ac', '#ece8e0', '#ffffff'], dark: ['#1c1410', '#1c1410'] },
+  build(pose, ph) {
+    const p = [], B = (...v) => p.push(v), walk = pose === 'walk', a = ph * TAU;
+    const hop = walk ? Math.max(0, Math.sin(a)) * 3.2 : 0, st = walk ? Math.sin(a) * 0.8 : 0;
+    B(0, 0, 3.4 + hop, 4 + st, 2.8, 3, 'white'); B(-1.4, 0, 3.8 + hop, 3.2, 2.9, 3.2, 'white');
+    B(-0.8, 0, 5.6 + hop, 3.6 + st, 2.3, 1.7, 'fur'); B(-2.6, 0, 5 + hop, 1.8, 2.2, 1.6, 'fur');
+    B(-4.3, 0, 4.2 + hop, 1.3, 1.3, 1.3, 'white');
+    B(3.8 + st, 0, 5.6 + hop, 2.4, 2.1, 2.1, 'white'); B(3.4 + st, 0, 6.6 + hop, 2.1, 1.9, 1.3, 'fur');
+    for (const s of [-1, 1]) {
+      B(3 + st, s * 0.9, 9.4 + hop, 0.9, 0.7, 3, 'fur');
+      B(5.2 + st, s * 1.4, 6.1 + hop, 0.6, 0.6, 0.6, 'dark');
+      B(2.4 + st * 2, s * 1.6, 0.9 + hop * 0.7, 1.4, 1, 0.9, 'white');
+      B(-2.6 - st * 2, s * 2, 0.9 + hop * 0.8, 2, 1.1, 0.9, 'white');
+    }
+    return p;
+  },
+});
 MODELS.snowhare = Object.assign({}, MODELS.rabbit, { ramps: Object.assign({}, MODELS.rabbit.ramps, { fur: ['#a8a8b4', '#d0d0d8', '#eeeef2', '#ffffff'] }) });
 MODELS.songbird = Object.assign(birdM(['#8a6a10', '#c89a1c', '#f0c838', '#ffe880'], ['#c8b890', '#f0e4c0', '#fffbe8']), { look: { scale: 1.25 } });
 export const DIRS = 16;

@@ -115,8 +115,18 @@ const PATH = ['#3a2618', '#583a20', '#7c562e', '#a27840', '#c69a56', '#e4be78'].
 const BLOOM = [['#ff5a78', '#ffb0c0'], ['#ffffff', '#ffe98a'], ['#ffd23a', '#fff4a0'], ['#b47aff', '#e2c8ff'], ['#ff8a3a', '#ffd08a'], ['#5aa8ff', '#c8e4ff'], ['#ff4040', '#ff9a8a']].map(p => p.map(hex));
 
 // The door of the den from outside, close. Spring has got here first: flowers on every ledge.
-function denCard() {
+// the same door in each season, for the ending: the ground, the rock's moss and the path change; the stone does not
+const SEAS = {
+  spring: { g: GRASS, r: ROCK, p: PATH },
+  summer: { g: ['#0c3020', '#14482a', '#1e6630', '#308636', '#4ea63c', '#7cc446', '#b0e060'].map(hex), r: ROCK, p: PATH },
+  autumn: { g: ['#1a180e', '#2e2a16', '#4a441e', '#6c6226', '#94822e', '#bca23c', '#e0c456'].map(hex), r: ROCK, p: PATH },
+  winter: { g: ['#6a82ac', '#8aa0c6', '#a8bcda', '#c6d6ea', '#dee8f4', '#f0f6fb', '#ffffff'].map(hex), r: ['#1c1a24', '#302e3c', '#4a4a5a', '#6a6c7c', '#8e94a2', '#b4bcc8', '#dce4ec'].map(hex), p: ['#5a6a8c', '#7486a8', '#90a2c0', '#aebcd4', '#cad6e6', '#e4ecf6'].map(hex) },
+};
+const FALLEN = ['#de3a1c', '#f45e28', '#b82416', '#f6a23c', '#f6c23c', '#c82c2a'].map(hex);
+export function denCard(opt = {}) {
   const W = 184, H = 132, buf = new Buf(W, H), R = rng(23);
+  const SE = opt.season || 'spring', WIN = SE === 'winter', AUT = SE === 'autumn', sn = opt.snow || 0, FL = SE === 'spring' ? 1 : SE === 'summer' ? 0.4 : 0;
+  const GRASS = SEAS[SE].g, ROCK = SEAS[SE].r, PATH = SEAS[SE].p, IVY = AUT ? FALLEN : GRASS;
   const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const pick = (ramp, v, x, y) => ramp[cl(Math.floor(v * ramp.length + (hash2(x, y, 3) - 0.5) * 0.7), 0, ramp.length - 1)];
   const mx = 88, gy = 96, mw = 36, mh = 56; // the mouth: an arch standing on the ground line
@@ -126,6 +136,7 @@ function denCard() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const g = ground(x), lv = light(x, y);
     if (inMouth(x, y)) { // dark, with a little of the floor showing at the lip
+      if (WIN && y > g - 2 - sn * 11 + (vnoise(x * 0.2, 1, 44) - 0.5) * 4) { buf.px(x, y, pick(GRASS, 0.5 + lv * 0.3 - (g - y) * 0.02, x, y)); continue; } // snow drifting in at the door
       const d = ((x - mx) / mw) ** 2 + ((y - gy) / mh) ** 2, lip = cl((y - g + 10) / 10);
       buf.px(x, y, pick(EARTH, 0.03 + lip * 0.3 * (1 - d * 0.5) + (d > 0.86 ? 0.1 : 0), x, y)); continue;
     }
@@ -145,7 +156,7 @@ function denCard() {
   // roots and ivy over the arch
   for (let i = 0; i < 12; i++) {
     const a = Math.PI * (1.08 + i * 0.076); let x = mx + Math.cos(a) * (mw + 1), y = gy + Math.sin(a) * (mh + 1); const len = 4 + R() * 16, ivy = i % 2;
-    for (let k = 0; k < len; k++) { x += (R() - 0.5) * 1.1; y++; if (y > ground(x) - 2) break; buf.px(x, y, ivy ? GRASS[2 + (k % 3)] : ROCK[1 + (k % 2)]); if (ivy && k % 3 === 0) { buf.px(x + 1, y, GRASS[5]); buf.px(x - 1, y + 1, GRASS[4]); } }
+    for (let k = 0; k < len; k++) { x += (R() - 0.5) * 1.1; y++; if (y > ground(x) - 2) break; buf.px(x, y, ivy ? IVY[2 + (k % 3)] : ROCK[1 + (k % 2)]); if (ivy && k % 3 === 0) { buf.px(x + 1, y, GRASS[5]); buf.px(x - 1, y + 1, GRASS[4]); } }
   }
   const bloom = (x, y, s, c) => { // a flower: stem, petals, a bright heart
     const [a, b2] = BLOOM[c % BLOOM.length]; x = Math.round(x); y = Math.round(y);
@@ -157,7 +168,7 @@ function denCard() {
   };
   const blade = (x, y, h, v) => { for (let k = 0; k < h; k++) buf.px(Math.round(x + Math.sin(k * 0.5 + x) * 0.9), y - k, GRASS[cl(Math.round(v + k / h * 2.4), 0, 6)]); };
   // flowers on the ledges of the rock, along the top, and thick on the ground, larger toward us
-  for (let i = 0; i < 70; i++) { const x = R() * W, y = 4 + R() * (gy - 12); if (inMouth(x, y + 3) || inMouth(x, y - 3)) continue; if (vnoise(x * 0.06, y * 0.11, 12) - y / H * 0.25 > 0.3 || y < 26) bloom(x, y, 1 + (R() < 0.3 ? 1 : 0), (R() * 7) | 0); }
+  for (let i = 0; i < 70; i++) { const x = R() * W, y = 4 + R() * (gy - 12); if (FL < 1 && hash2(i, 5, 61) > FL) continue; if (inMouth(x, y + 3) || inMouth(x, y - 3)) continue; if (vnoise(x * 0.06, y * 0.11, 12) - y / H * 0.25 > 0.3 || y < 26) bloom(x, y, 1 + (R() < 0.3 ? 1 : 0), (R() * 7) | 0); }
   const items = [];
   for (let i = 0; i < 230; i++) {
     const x = R() * W, y = gy - 2 + R() * (H - gy + 4), u = cl((y - gy) / (H - gy));
@@ -165,9 +176,17 @@ function denCard() {
     items.push([x, y, R() < 0.42 ? 0 : 1, (R() * 7) | 0, u]);
   }
   items.sort((a, b2) => a[1] - b2[1]);
-  for (const [x, y, kind, c, u] of items) { if (kind === 0) blade(Math.round(x), Math.round(y), 3 + ((u * 7) | 0) + (hash2(x | 0, y | 0, 4) * 3 | 0), 2 + (x > 120 ? 1 : 0)); else bloom(x, y - 2 - u * 3, 1 + Math.round(u * 2.4 + hash2(x | 0, y | 0, 5) * 0.8), c); }
+  for (const [x, y, kind, c, u] of items) { if (kind === 1 && FL < 1 && hash2(x | 0, y | 0, 62) > FL) continue; if (WIN && hash2(x | 0, y | 0, 63) > 0.12) continue; if (kind === 0) blade(Math.round(x), Math.round(y), 3 + ((u * 7) | 0) + (hash2(x | 0, y | 0, 4) * 3 | 0), 2 + (x > 120 ? 1 : 0)); else bloom(x, y - 2 - u * 3, 1 + Math.round(u * 2.4 + hash2(x | 0, y | 0, 5) * 0.8), c); }
   // light falling across the doorstep
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s2 = x + (H - y) * 0.9; if (((s2 > 196 && s2 < 222) || (s2 > 150 && s2 < 164)) && !inMouth(x, y) && hash2(x, y, 31) > 0.72) { const c = buf.get(x, y); if (c >= 0) buf.px(x, y, ((Math.min(255, ((c >> 16) & 255) + 34) << 16) | (Math.min(255, ((c >> 8) & 255) + 30) << 8) | Math.min(255, (c & 255) + 10))); } }
+  if (AUT) for (let i = 0; i < 420; i++) { const x = (hash2(i, 1, 71) * W) | 0, y = (hash2(i, 2, 71) * H) | 0; if (inMouth(x, y)) continue; const c = FALLEN[(hash2(i, 3, 71) * FALLEN.length) | 0]; buf.px(x, y, c); if (hash2(i, 4, 71) > 0.5) buf.px(x + 1, y, c); } // leaves lying on everything
+  if (opt.year) { // the sapling by the door: a little taller every year
+    const sx = 152, sy = Math.round(ground(sx)) + 3, h = 8 + opt.year * 11, tk = ['#2a1c18', '#4a3024', '#6e4a30'].map(hex);
+    for (let k = 0; k < h; k++) { buf.px(sx + Math.round(Math.sin(k * 0.3) * 0.8), sy - k, tk[1]); if (opt.year > 1) buf.px(sx + 1 + Math.round(Math.sin(k * 0.3) * 0.8), sy - k, tk[2]); }
+    const cr = 4 + opt.year * 3.2, cy = sy - h - cr * 0.5, LR = WIN ? null : AUT ? FALLEN : GRASS;
+    if (LR) for (let y = -cr; y <= cr; y++) for (let x = -cr * 1.2; x <= cr * 1.2; x++) { const d = Math.hypot(x / 1.2, y) / cr + (vnoise((sx + x) * 0.5, (cy + y) * 0.5, 81) - 0.5) * 0.5; if (d < 1) buf.px(sx + x, cy + y, AUT ? LR[(hash2((sx + x) >> 1, (cy + y) >> 1, 82) * LR.length) | 0] : pick(LR, 0.45 - y / cr * 0.3 + x / cr * 0.12, (sx + x) | 0, (cy + y) | 0)); }
+    else for (let i = 0; i < 4 + opt.year * 2; i++) { const a = -Math.PI / 2 + (i - 2 - opt.year) * 0.34; for (let k = 0; k < cr * 1.3; k++) buf.px(sx + Math.cos(a) * k, sy - h + 2 + Math.sin(a) * k, tk[1]); }
+  }
   return { c: buf.toCanvas(), mx, gy, mw, mh };
 }
 
@@ -236,7 +255,7 @@ function mountains(W, H) {
   return { sky: sky.toCanvas(), L, LW, hor };
 }
 
-function big(kind, k, S) {
+export function big(kind, k, S) {
   if (kind === 'bear') setBear('level', 'lumber');
   const C = new Creature(kind, Object.assign({}, S, { ysc: 0.3 }));
   C.look = Object.assign({}, C.look, { scale: (C.look.scale || 1) * k });

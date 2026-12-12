@@ -47,6 +47,12 @@ STYLES.forEach((s, i) => {
 
 let fromSplash = false, areaIdx = 0, pendingLoad = null;
 // through the brush at the top of one area, or a night's sleep, and the next one begins
+// after the ending: the save is spent, and the title is waiting
+function theEnd() {
+  token++; if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
+  scene = null; areaIdx = 0; saves.clear(); try { localStorage.removeItem('bear-fat'); } catch (e) { /* nothing stored */ }
+  cv2.style.display = 'none'; hud.style.display = 'none'; load.style.display = 'none'; splash.style.display = 'flex'; titleState();
+}
 function nextArea() {
   if (areaIdx + 1 >= AREAS.length) { // as far as the path is built
     token++; if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
@@ -79,7 +85,7 @@ async function show(i) {
   try {
     let sc;
     if (S.mode === '3d') { const m = await import('./scene3d.js'); sc = new m.Scene3D(cv3, W, H); }
-    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea, load: pendingLoad }); pendingLoad = null; }
+    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea, onEnd: theEnd, load: pendingLoad }); pendingLoad = null; }
     if (my !== token) { if (sc.dispose) sc.dispose(); return; }
     scene = sc;
   } catch (e) {
