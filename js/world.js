@@ -194,7 +194,7 @@ export class World {
     const bcol = S.pal.flowers.concat(['#ffffff', '#ffb040']);
     for (let i = 0; i < (S.critters.butterfly || 0); i++) { const [x, y] = spot(i < 5 ? 150 : 0); this.flies.push({ hx: x, hy: y, x, y, z: 8, ph: R() * 99, col: pk(bcol) }); }
     this.leaves = []; this.motes = []; this.fire = []; this.ripples = []; this.emotes = [];
-    this.cam = { x: 0, y: 0 };
+    this.cam = { x: 0, y: 0 }; this.seen = 0; this.dots = new Map();
     this.resize(W, H);
     this.cam.x = this.camTX(); this.cam.y = this.camTY();
     this.bearC.sprite(0, 'idle', 0);
@@ -438,12 +438,12 @@ export class World {
     const x0 = Math.max(0, ((cx - 24) / BC) | 0), x1 = Math.min(this.bcols - 1, ((cx + W + 24) / BC) | 0);
     const y0 = Math.max(0, (cy / BC) | 0), y1 = Math.min(((this.BH / BC) | 0), ((cy + H + 26) / BC) | 0);
     for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) { const a = this.buckets[bx + by * this.bcols]; for (let i = 0; i < a.length; i++) vis.push(a[i]); }
-    const bsy = b.y - 10;
+    const bsy = b.y - 10; let hidden = false;
     for (const tr of this.trees) {
       const s = tr.s;
       if (tr.x + s.w < cx || tr.x - s.w > cx + W || tr.y < cy - 4 || tr.y - s.h > cy + H) continue;
       const hide = tr.y > b.y && (Math.abs(b.x - tr.x) < s.cw * 0.85 && bsy > tr.y - s.cTop && bsy < tr.y - s.cBot + 10 || Math.abs(b.x - tr.x) < s.rad + 9 && bsy > tr.y - s.cTop);
-      tr.a += ((hide ? 0.28 : 1) - tr.a) * 0.15;
+      if (hide) hidden = true;
       vis.push(tr);
     }
     for (const c of this.critters) if (c.x > cx - 30 && c.x < cx + W + 30) vis.push(c);
@@ -462,6 +462,9 @@ export class World {
       else this.drawCritter(ctx, it, sx, sy);
     }
     ctx.globalAlpha = 1;
+    // behind a tree the bear shows through as a dotted version of itself
+    this.seen += ((hidden ? 1 : 0) - this.seen) * 0.2;
+    if (this.seen > 0.05) { ctx.globalAlpha = Math.min(1, this.seen * 1.2); this.drawBear(ctx, Math.round(b.x) - cx, Math.round(b.y) - cy, true); ctx.globalAlpha = 1; }
 
     // birds, butterflies, falling leaves
     for (const bd of this.birds) {
@@ -550,11 +553,21 @@ export class World {
   }
   dirOf(yaw) { return ((Math.round(yaw / TAU * DIRS) % DIRS) + DIRS) % DIRS; }
 
-  drawBear(ctx, sx, sy) {
+  drawBear(ctx, sx, sy, dotted) {
     const b = this.bear, C = this.bearC;
-    const spr = C.sprite(this.dirOf(b.yaw), b.moving ? 'walk' : 'idle', (b.ph * C.frames) | 0, b.blink < 0);
+    let spr = C.sprite(this.dirOf(b.yaw), b.moving ? 'walk' : 'idle', (b.ph * C.frames) | 0, b.blink < 0);
+    if (dotted) {
+      let m = this.dots.get(spr);
+      if (!m) {
+        m = makeCanvas(spr.width, spr.height); const x = m.getContext('2d');
+        x.drawImage(spr, 0, 0); x.globalCompositeOperation = 'destination-out';
+        for (let j = 0; j < m.height; j++) for (let i = (j & 1); i < m.width; i += 2) x.fillRect(i, j, 1, 1);
+        this.dots.set(spr, m);
+      }
+      spr = m;
+    }
     if (b.wet) ctx.drawImage(spr, 0, 0, C.w, C.ay - 3, sx - C.ax, sy - C.ay + 3, C.w, C.ay - 3);
-    else { this.shadow(ctx, sx, sy, 12); ctx.drawImage(spr, sx - C.ax, sy - C.ay); }
+    else { if (!dotted) this.shadow(ctx, sx, sy, 12); ctx.drawImage(spr, sx - C.ax, sy - C.ay); }
   }
   drawCritter(ctx, c, sx, sy) {
     const C = this.kinds[c.kind];
