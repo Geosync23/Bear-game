@@ -131,7 +131,7 @@ const BADGER = {
         const b = E.bd, d = E.dist(b); b.pose = 'sleep';
         if (d < 150) E.minD = Math.min(E.minD, d);
         E.hum -= dt;
-        if (d < 150 && E.hum < 0 && E.onScreen(b) && !E.flags.shout) { E.hum = 9; E.say(b, E.once('h1') ? ['Mm. Sun. Finally.'] : E.once('h2') ? ['Hrm. Hm-hm.'] : []); }
+        if (d < 150 && E.hum < 0 && E.onScreen(b) && !E.flags.shout && !(E.G.life && E.G.life.opening)) { E.hum = 9; E.say(b, E.once('h1') ? ['Mm. Sun. Finally.'] : E.once('h2') ? ['Hrm. Hm-hm.'] : []); }
         if (d < 62) { E.go('notice'); return; }
         // skirted round him: he calls after them, so the food is always told
         if (E.minD < 150 && d > E.minD + 34 && d > 92 && E.onScreen(b) && E.once('shout')) { E.say(b, ['Suit yourself.', 'Berries west, fish at the stones!']); BADGER.tell(E); }
@@ -161,7 +161,10 @@ const BADGER = {
     },
     hungry: {
       live: true,
-      enter(E) { E.say(E.bd, ["You'll be hungry. All of you.", 'Winter takes it out of a body.', "Berries. West glade. I'll walk you.", 'Slowly, mind.'], { delay: 0.5 }); BADGER.tell(E); },
+      enter(E) {
+        const ate = E.G.notes.some(n => n.id === 'berries'); // the bush by the den, usually
+        E.say(E.bd, ate ? ["You've eaten. Good. I can smell it on you.", 'One bush is not a winter, mind.', "There's more. West glade. I'll walk you.", 'Slowly, mind.'] : ["You'll be hungry. All of you.", 'Winter takes it out of a body.', "Berries. West glade. I'll walk you.", 'Slowly, mind.'], { delay: 0.5 }); BADGER.tell(E);
+      },
       update(E, dt) { const b = E.bd; b.pose = 'talk'; E.face(b, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) { b.pose = null; E.go('escort'); } },
     },
     escort: {
@@ -463,12 +466,12 @@ class Events {
     if (G.intro || (G.day && G.day.phase === 'night')) return;
     for (const E of this.list) E.update(dt);
     // nobody has fed the cubs and nobody has said so yet: somebody small says so
-    this.hungryT -= dt;
+    this.hungryT -= dt; this.ctlT = (this.ctlT || 0) + dt; // only if the first bush was somehow missed
     if (this.hungryT < 0) {
       this.hungryT = 3;
       const fed = G.notes.some(n => n.id === 'berries' || n.id === 'logs' || n.id === 'dig'), bg = this.by.badger, dk = G.life && G.life.duck;
       const hungry = G.needs && w.cubs.some(c => { const s = G.needs.get(c); return s && s.hunger > 0.45; });
-      if (!this.said && hungry && !fed && !(bg && (bg.flags.told || (bg.state !== 'sun' && bg.state !== 'nap'))) && !this.list.some(E => E.talking) && !(dk && (dk.state === 'cross' || dk.state === 'count'))) {
+      if (!this.said && this.ctlT > 100 && hungry && !fed && !(bg && (bg.flags.told || (bg.state !== 'sun' && bg.state !== 'nap'))) && !this.list.some(E => E.talking) && !(dk && (dk.state === 'cross' || dk.state === 'count'))) {
         if (G.gossip(w.bear, ['Those two look hungry.', 'Berries. Or fish at the stones.'], { delay: 0.3 })) { this.said = true; if (bg) BADGER.tell(bg); }
       }
     }

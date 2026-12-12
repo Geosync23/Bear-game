@@ -77,3 +77,13 @@ export const DEN_MEADOW = Object.assign(base('meadow'), {
 // the riffle is kept clear of reeds and bushes so the fish can be seen from the trail
 DEN_MEADOW.world.open = [[DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle[1], 46]];
 DEN_MEADOW.world.clear.push([DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle[1] + 40, 50]);
+{ // a berry bush a few steps from the den: the first meal, and the lesson that food is something you look for
+  const W = DEN_MEADOW.world, S = DEN_MEADOW.spots;
+  W.props.push({ id: 'berry0', type: 'bush', x: 616, y: 1152, r: 13, dots: '#c8386a' });
+  W.clear.push([616, 1172, 50]); W.open.push([616, 1152, 16]);
+  // the flood at the pond (events.js): the muskrat's burrow on the north bank, her kits' log out on
+  // the water, the jam where the stream leaves the pond, and her winter store in the bank
+  S.muskrat = { home: [1338, 552], bank: [1340, 540], burrow: [1346, 537], log: [1296, 584], jam: [1180, 619], store: [1372, 532] };
+  W.clear.push([1345, 560, 60], [1180, 646, 64], [1372, 552, 40]); W.open.push([1180, 620, 30], [1345, 540, 20], [1372, 532, 12]);
+}
+

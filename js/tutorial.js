@@ -54,6 +54,7 @@ export function install(G) {
   const F = () => G.food || {};
   let prog0 = null;
   tip('walk', 'Tap to walk. Hold to keep going.', () => true, () => T.walked > 40, 1e9);
+  tip('eat0', 'Tap the berry bush.', () => { const g = G.life && G.life.guide; return !!g && g.state === 'bush' && g.t > 20; }, () => { const g = G.life && G.life.guide; return !g || !g.bush || g.bush.bites >= 4 || (g.state !== 'bush' && g.state !== 'come' && g.state !== 'tobush' && g.state !== 'wait'); }, 30);
   tip('stream', 'Follow the stream.', () => T.tips[0].over, () => {
     const p = nearestOn([trail], b.x, b.y); if (prog0 === null) prog0 = p[3];
     return p[3] - prog0 > 250 && p[0] < 90;

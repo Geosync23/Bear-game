@@ -93,7 +93,7 @@ export function install(G) {
   }
 
   // ---------- berries
-  const berries = ['berry1', 'berry2'].map(id => props[id]).filter(Boolean).map(p => ({ p, it: p.item, x: p.x, y: p.y, bites: 0, r: p.r || 12, col: p.dots }));
+  const berries = ['berry0', 'berry1', 'berry2'].map(id => props[id]).filter(Boolean).map(p => ({ p, it: p.item, x: p.x, y: p.y, bites: 0, r: p.r || 12, col: p.dots }));
   for (const B of berries) { fatten(B); B.birds = []; B.fl = 2 + R() * 4; B.gl = R() * 3; }
   for (const B of berries) for (let i = 0; i < 3; i++) world.birds.push(B.birds[i] = { x: B.x + (i - 1) * 7, y: B.y + 2, z: 8 + (i & 1) * 5, vx: 0, vy: 0, t: R() * 3, fly: false, ph: R() * 9, col: ['#e05a3a', '#5a9ae0', '#f0c040'][i] });
   function fatten(B) { // each single berry dot becomes a small lit cluster, so a full bush reads from across the meadow
@@ -126,9 +126,11 @@ export function install(G) {
   function bite(B) {
     if (B.bites >= 4) return;
     act = { type: 'bite', t: 0, lock: true, B }; pose('eat'); face(B.x, B.y); sfx('munch', B.x, B.y); if (G.fx) G.fx.burst(B.x, B.y - 4, 'leaf', 4, 8);
+    const first = B.p.id === 'berry0'; if (first) B.bites = 3; // the bush by the den: one go, and everybody eats
     B.bites++; pickBerries(B);
     for (let i = 0; i < 5; i++) puff(B.x + (R() - 0.5) * B.r, B.y - 2, 6 + R() * 8, (R() - 0.5) * 22, (R() - 0.5) * 6, 14 + R() * 18, 0.6, i & 1 ? B.col : '#4aa448');
-    N.feed('family', 0.13); G.note('berries', 'Ate berries');
+    if (first) { N.feed('mother', 0.42); N.feed('bramble', 0.5); N.feed('moss', 0.5); } else N.feed('family', 0.13);
+    G.note('berries', 'Ate berries');
   }
 
   // ---------- the rub tree: the nearest real tree to the spot, and a sapling for the cubs

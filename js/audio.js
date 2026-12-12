@@ -81,6 +81,8 @@ const SFX = {
   heart: (t, v) => { piano(81, t, 0.07 * v, 1.2); piano(85, t + 0.11, 0.06 * v, 1.4); },
   bleat: (t, v) => { tone(t, 0.3, 620, 470, 0.14 * v, 'sawtooth'); noise(t, 0.28, 'bandpass', 1500, 1100, 0.1 * v, 5); },
   grumble: (t, v) => { tone(t, 0.34, 92, 70, 0.26 * v, 'sawtooth'); noise(t, 0.3, 'lowpass', 300, 160, 0.2 * v); },
+  chitter: (t, v) => { for (let i = 0; i < 4; i++) tone(t + i * 0.055, 0.04, 1500 + (i % 2) * 380, 1250, 0.07 * v, 'square'); },
+  groan: (t, v) => { tone(t, 0.7, 70, 52, 0.3 * v, 'sawtooth'); noise(t, 0.6, 'lowpass', 260, 120, 0.25 * v); },
   step: (t, v) => noise(t, 0.06, 'lowpass', 520, 200, 0.1 * v),
 };
 

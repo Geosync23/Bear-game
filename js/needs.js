@@ -64,9 +64,9 @@ const ICON = {
 export function install(G) {
   const world = G.world, b = world.bear, cubs = world.cubs, ysc = world.ysc;
   const st = [
-    { hunger: 0.3, tired: 0.05, cold: 0, fear: 0, health: 1 },
-    { hunger: 0.2, tired: 0.05, cold: 0, fear: 0, health: 1 },
-    { hunger: 0.24, tired: 0.08, cold: 0, fear: 0, health: 1 },
+    { hunger: 0.62, tired: 0.05, cold: 0, fear: 0, health: 1 },
+    { hunger: 0.54, tired: 0.05, cold: 0, fear: 0, health: 1 },
+    { hunger: 0.545, tired: 0.08, cold: 0, fear: 0, health: 1 },
   ];
   const ix = who => who === 'mother' || who === b ? 0 : who === 0 || who === 'bramble' || who === cubs[0] ? 1 : who === 1 || who === 'moss' || who === cubs[1] ? 2 : -1;
   const moods = [0, 1, 2].map(() => ({ lag: 0, sit: false, close: false }));
@@ -101,7 +101,7 @@ export function install(G) {
       return m;
     },
     show() { /* the panel is always up now; kept so old callers still work */ },
-    reset() { const z = [[0.3, 0.05], [0.2, 0.05], [0.24, 0.08]]; st.forEach((q, i) => { q.hunger = z[i][0]; q.tired = z[i][1]; q.cold = 0; q.fear = 0; q.health = Math.min(1, q.health + 0.2); }); }, // a new morning
+    reset() { const z = [[0.62, 0.05], [0.54, 0.05], [0.545, 0.08]]; st.forEach((q, i) => { q.hunger = z[i][0]; q.tired = z[i][1]; q.cold = 0; q.fear = 0; q.health = Math.min(1, q.health + 0.2); }); }, // a new morning
     get open() { return hud.open; }, set open(v) { hud.open = !!v; },
   };
 
@@ -148,7 +148,8 @@ export function install(G) {
     },
     update(dt) {
       // hunger climbs all day: an unfed cub is plainly hungry about three minutes in
-      st[0].hunger += dt * 0.0011; st[1].hunger += dt * 0.0023; st[2].hunger += dt * 0.0025;
+      // they wake hungry; after that hunger creeps, so one proper meal carries the family through an area
+      st[0].hunger += dt * 0.0003; st[1].hunger += dt * 0.0004; st[2].hunger += dt * 0.00042;
       const rest = !b.moving && b.idle > 3;
       for (let i = 0; i < 3; i++) {
         const s = st[i], e = i ? cubs[i - 1] : b, k = i ? 1 : 0.5, u = ui[i];

@@ -42,8 +42,15 @@ const CONVOS = [
   ['rabbit', 'squirrel', [0, 'You ran.'], [1, 'I climbed. It is different.']],
   ['bird', 'bird', [0, 'She keeps looking back at them.'], [1, 'They do that.']],
 ];
+const WATER = {
+  bird: ['Up the stream, bears. Up!', 'The lake is at the top of the water.', 'Keep the stream on one side of you.'],
+  squirrel: ['Stream is that way. Not here. That way.', 'Everything big follows the water up.'],
+  rabbit: ['Stay by the water. It is easy to get turned round.', 'The stream goes where you are going.'],
+  frog: ['The water came from the lake. Go and ask it.', 'Lost? Listen. It is never quiet, the stream.'],
+  hedgehog: ['Water. Up. Go.'],
+};
 const FLUSH = ['Rude.', 'Honestly.', 'Every time.', 'I was eating!'];
-const VOICE_SFX = { bird: 'chirp', duck: 'quack', duckling: 'peep', frog: 'frog', squirrel: 'squeak', rabbit: 'bubble', hedgehog: 'bubble' };
+const VOICE_SFX = { bird: 'chirp', duck: 'quack', duckling: 'peep', frog: 'frog', squirrel: 'squeak', rabbit: 'bubble', hedgehog: 'bubble', badger: 'grumble', doe: 'bleat', deer: 'bleat', fawn: 'bleat', muskrat: 'chitter', muskit: 'peep' };
 
 function drawEnt(ctx, sx, sy, world) { world.game.life.draw(ctx, this, sx, sy); }
 
@@ -203,6 +210,10 @@ class Life {
         }
       }
     }
+    if (R() < 0.3 || (this.G.tutorial && this.G.tutorial.far > 6)) { // keep to the water: said often, never the same way twice
+      const who = sp.filter(s => WATER[s.voice] && WATER[s.voice].some(l => !this.used.has(l)));
+      if (who.length) { const s = who[(R() * who.length) | 0], free = WATER[s.voice].filter(l => !this.used.has(l)), line = free[(R() * free.length) | 0]; this.used.add(line); this.say(s, line); return true; }
+    }
     const e = sp[(R() * sp.length) | 0], pool = SOLO[e.voice]; if (!pool) return false;
     let free = pool.filter(l => !this.used.has(l));
     if (!free.length) { for (const l of pool) this.used.delete(l); free = pool; }
@@ -236,16 +247,45 @@ class Life {
     const prog = () => { let best = 0, bd = 1e9; for (let s = 0; s <= this.tlen; s += 12) { const q = this.along(s), d = Math.hypot(q[0] - b.x, (q[1] - b.y) / w.ysc); if (d < bd) { bd = d; best = s; } } return [best, bd]; };
     const flyTo = (x, y) => { const dd = Math.hypot(x - e.x, (y - e.y) / w.ysc); e.state = 'fly'; e.u = 0; e.fx = e.x; e.fy = e.y; e.gx = x; e.gy = y; e.T = 0.35 + dd / 150; e.zh = 10 + dd * 0.12; e.tx = undefined; e.yaw = Math.atan2((y - e.y) / w.ysc, x - e.x); G.sfx('chirp', { x: e.x, y: e.y, vol: 0.5 }); };
     if (e.state === 'ground') e.state = 'staged'; // landed: she waits, and is not scared off
+    // why the family is walking at all, in four breaths
+    const goal = at => { for (const [l, d] of [['Hard winter. Your den opened late.', 2.9], ["Everyone's gone up to the lake.", 2.7], ['Follow the stream up. Come on!', 2.7]]) at = this.say(e, l, { delay: at + 0.25, dur: d }); return at; };
     if (e.state === 'staged') this.face(e, b.x, b.y, dt);
     g.t += dt;
     if (g.state === 'wait') { if (this.live > 0.7) { flyTo(g.at[0], g.at[1]); g.state = 'come'; g.t = 0; } }
     else if (g.state === 'come') {
       if (e.state !== 'staged') return;
+      // first things first: they have been asleep all winter, and there are berries a few steps away
+      const B0 = g.bush = G.food && G.food.berries && G.food.berries.find(B => B.p && B.p.id === 'berry0');
       let at = this.say(e, "Oh! Someone's still here.", { delay: 0.2, dur: 2.2 });
-      at = this.say(e, 'Hard winter. Your den opened late.', { delay: at + 0.25, dur: 2.9 });
-      at = this.say(e, "Everyone's gone up to the lake.", { delay: at + 0.25, dur: 2.7 });
-      at = this.say(e, 'Follow the stream up. Come on!', { delay: at + 0.25, dur: 2.7 });
-      g.state = 'talk'; g.t = 0; g.end = at; this.quiet = Math.max(this.quiet, at + 8); g.s0 = prog()[0];
+      g.s0 = prog()[0];
+      if (B0 && B0.bites < 4) {
+        at = this.say(e, "You've been in there a long time.", { delay: at + 0.25, dur: 2.6 });
+        at = this.say(e, 'You must be starving. All three of you.', { delay: at + 0.25, dur: 2.9 });
+        at = this.say(e, 'Berries. Right here. Look.', { delay: at + 0.25, dur: 2.6 });
+        g.state = 'tobush'; g.t = 0; g.end = at - 2.4; this.quiet = Math.max(this.quiet, at + 30);
+      } else { at = goal(at); g.state = 'talk'; g.t = 0; g.end = at; this.quiet = Math.max(this.quiet, at + 8); }
+    } else if (g.state === 'tobush') {
+      if (g.t > g.end) { e.z = 0; flyTo(g.bush.x + 1, g.bush.y - 1); g.state = 'bush'; g.t = 0; g.hintT = 0; g.perch = true; }
+    } else if (g.state === 'bush') {
+      const B0 = g.bush;
+      if (e.state === 'staged' && g.perch) { e.z += (B0.r * 1.25 - e.z) * Math.min(1, dt * 10); e.x = B0.x + 1; e.y = B0.y - 1; } // up on top of it
+      g.hintT -= dt; if (g.hintT < 0 && e.state === 'staged') { g.hintT = 5.5; G.food.hint('berries'); }
+      if (B0.bites >= 4) { g.state = 'ate'; g.t = 0; return; }
+      if (g.t > 8 && !g.nudge && e.state === 'staged') { g.nudge = 1; this.say(e, 'Go on. Tap them.'); }
+      if (prog()[0] > g.s0 + 90) { // she has gone without eating: say the rest on the wing
+        e.z = 0; g.perch = false; this.say(e, 'Not hungry? Well. There is food all up the stream.'); const at = goal(3.2);
+        g.state = 'talk'; g.t = 0; g.end = at; g.s0 = prog()[0];
+      }
+    } else if (g.state === 'ate') {
+      // both cubs get their noses in, then the reason for the day
+      const B0 = g.bush;
+      w.cubs.forEach((c, i) => { if (g.t < 4.2) { if (!c.lead || c.leadBy === 'guide') { c.lead = { x: B0.x + (i ? 11 : -12), y: B0.y + 6 + i }; c.leadBy = 'guide'; if (this.dist(c, c.lead) < 5) { c.pose = 'eat'; c.poseBy = 'guide'; c.yaw = Math.atan2((B0.y - c.y) / w.ysc, B0.x - c.x); } } } else if (c.leadBy === 'guide') { c.lead = null; c.leadBy = null; if (c.poseBy === 'guide') { c.pose = null; c.poseBy = null; } } });
+      if (g.t > 1.6 && !g.told) {
+        g.told = 1; let at = this.say(e, 'Better. Now you know what to look for.', { dur: 2.8 });
+        at = this.say(e, 'Eat when you come to a new place. Once is plenty.', { delay: at + 0.25, dur: 3.2 });
+        g.end = goal(at); this.quiet = Math.max(this.quiet, g.end + 8);
+      }
+      if (g.told && g.t > 4.3) { g.state = 'talk'; g.t = 4.3 - 1.6; g.s0 = prog()[0]; e.z = 0; g.perch = false; }
     } else if (g.state === 'talk') {
       // she starts to lead as she finishes, or at once if the family is already on its way
       if (g.t > g.end - 1.2 || prog()[0] > g.s0 + 34) { g.state = 'lead'; g.s = g.s0; g.t = 9; }
@@ -254,13 +294,15 @@ class Life {
       const [ps, pd] = prog();
       if (ps > g.s0 + 270 && pd < 90) { this.say(e, "That's it. Keep to the water."); g.state = 'done'; this.stageOut = w.t + 4; return; }
       // hop on ahead whenever she has nearly caught up (or straight away, the first time)
-      if (g.t > 8.5 || ps > g.s - 34 && pd < 70) { g.s = Math.max(g.s, ps) + 62; const q = this.along(g.s); flyTo(q[0] + 9, q[1] - 2); g.t = 0; g.nag += 0; }
+      if (g.t > 8.5 || ps > g.s - 34 && pd < 70) { g.s = Math.max(g.s, ps) + 62; let q = this.along(g.s); const bg = G.spots && G.spots.badger; if (bg && Math.hypot(q[0] - bg[0], (q[1] - bg[1]) / w.ysc) < 44) { g.s += 46; q = this.along(g.s); } flyTo(q[0] + 9, q[1] - 2); g.t = 0; g.nag += 0; }
       else if (g.t > 7 && g.nag < 2 && ps < g.s - 50) { g.nag++; g.t = 0; this.say(e, g.nag === 1 ? 'This way!' : 'Up the stream. Come on.'); }
       if (this.live > 150) { g.state = 'done'; this.stageOut = w.t + 1; }
     }
   }
   onScreen(e) { const w = this.w; return e.x > w.cam.x + 12 && e.x < w.cam.x + w.W - 12 && e.y > w.cam.y + 30 && e.y < w.cam.y + w.H - 8; }
   // the staged voices of day one, and the small remarks that follow things the family does
+  // true until the songbird by the den has said her piece: everyone else holds their tongue
+  get opening() { const g = this.guide; return !!g && (g.state === 'wait' || g.state === 'come' || g.state === 'tobush' || g.state === 'bush' || g.state === 'ate' || g.state === 'talk' && g.t < g.end); }
   story(dt) {
     const w = this.w, G = this.G, b = w.bear, D = this.duck;
     this.live += dt;
@@ -278,6 +320,7 @@ class Life {
       if (e.state === 'staged') this.face(e, b.x, b.y, dt);
       if (e.kind === 'squirrel' && e.state === 'staged') e.pose = 'alert';
       if (this.live < s.delay || e.hidden || this.dist(e, b) > s.r || !this.onScreen(e)) continue;
+      if (this.opening) continue;
       if (D && (D.state === 'cross' || D.state === 'count')) continue;
       let at = 0; for (let i = 0; i < s.lines.length; i++) at = this.say(e, s.lines[i], { delay: at + (i ? 0.35 : 0) });
       if (s.reply) { const rp = s.reply; this.after = this.after || []; this.after.push([w.t + at + 0.5, () => this.gossip(e, rp, { r: 120 })]); at += 1; } // someone nearby has an opinion about that
@@ -341,7 +384,7 @@ class Life {
     // cross-talk
     this.quiet -= dt; this.frogsQuiet -= dt;
     this.chatT -= dt * (b.moving ? 1 : 0.6);
-    if (this.chatT <= 0 && this.quiet <= 0 && t > this.lastSay + 3) this.chatT = this.chat() ? 20 + R() * 18 : 3;
+    if (this.chatT <= 0 && this.quiet <= 0 && !this.opening && t > this.lastSay + 3) this.chatT = this.chat() ? 20 + R() * 18 : 3;
     if (this.bub.length && this.bub[0].end < t) this.bub.shift();
     for (let i = this.bub.length - 1; i > 0; i--) if (this.bub[i].end < t) this.bub.splice(i, 1);
   }
@@ -503,6 +546,17 @@ class Life {
   }
   overlay(ctx, view) {
     const t = this.w.t, { W, H } = view, rects = this.rects; rects.length = 0;
+    const gd = this.guide;
+    if (gd && gd.state === 'bush' && gd.bush) { // the first meal: a ring of light that nobody could miss
+      const B0 = gd.bush, [sx, sy] = view.fine(B0.x, B0.y - B0.r * 0.6), ph = (t * 0.9) % 1;
+      for (const [u, a0] of [[ph, 0.9], [(ph + 0.5) % 1, 0.9]]) {
+        const rad = B0.r * (0.9 + u * 1.1); ctx.globalAlpha = a0 * (1 - u); ctx.fillStyle = '#fff6a8';
+        for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; ctx.fillRect(Math.round(sx + Math.cos(a) * rad), Math.round(sy + Math.sin(a) * rad * 0.62), 1, 1); }
+      }
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 6; i++) { const a = t * 1.3 + i * 1.047, rad = B0.r * 1.05; ctx.fillRect(Math.round(sx + Math.cos(a) * rad), Math.round(sy + Math.sin(a) * rad * 0.62), 1, 1); ctx.fillRect(Math.round(sx + Math.cos(a) * rad) - 1, Math.round(sy + Math.sin(a) * rad * 0.62), 3, 1); ctx.fillRect(Math.round(sx + Math.cos(a) * rad), Math.round(sy + Math.sin(a) * rad * 0.62) - 1, 1, 3); }
+      ctx.globalAlpha = 1;
+    }
     ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
     for (const b of this.bub) {
       if (b.start > t || b.end < t || b.e.hidden) continue;
