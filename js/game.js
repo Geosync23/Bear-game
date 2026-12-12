@@ -17,6 +17,7 @@ import * as intro from './intro.js';
 import * as audio from './audio.js';
 import * as fx from './fx.js';
 import * as tutorial from './tutorial.js';
+import * as events from './events.js';
 
 export function attach(world, opts) {
   const G = world.game = { world, area: world.S.area, spots: world.S.spots, notes: [] };
@@ -24,6 +25,6 @@ export function attach(world, opts) {
   G.say = () => {}; // replaced by life.js
   G.sfx = () => {}; // replaced by audio.js: G.sfx(name, { x, y, vol }) plays a short synthesized sound
   G.intro = false;  // true while the opening cutscene has control
-  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, intro]) m.install(G, opts);
+  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, events, intro]) m.install(G, opts);
   return G;
 }
