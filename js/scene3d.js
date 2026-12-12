@@ -162,15 +162,15 @@ export class Scene3D {
     inst(lg, new THREE.MeshBasicMaterial({ color: '#ffffff' }), lily, (o, p) => { o.position.set(p.x, 0, p.z); o.scale.setScalar(p.s); o.rotation.y = p.rot; }, false);
 
     // ----- animals from the same ellipsoid models as the 2D sprites
-    const sph = new THREE.SphereGeometry(1, 12, 9);
+    const sph = new THREE.SphereGeometry(1, 12, 9), cube = new THREE.BoxGeometry(2, 2, 2);
     const ghost = new THREE.MeshBasicMaterial({ color: '#f0b878', depthFunc: THREE.GreaterDepth, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
     ghost.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\n if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;'); };
     this.animal = (kind, scale, xray) => {
-      const M = modelOf(kind), mats = {}, grp = new THREE.Group(), n = M.build('idle', 0).length, meshes = [];
+      const M = modelOf(kind), mats = {}, grp = new THREE.Group(), proto = M.build('idle', 0), n = proto.length, meshes = [];
       for (const k in M.ramps) { const rp = M.ramps[k]; mats[k] = toon(rp[Math.max(0, rp.length - 2)], xray ? { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp } : {}); }
       for (let i = 0; i < n; i++) {
-        const m = new THREE.Mesh(sph, mats.fur); m.castShadow = true; if (xray) m.renderOrder = 5; grp.add(m); meshes.push(m);
-        if (xray) { const g = new THREE.Mesh(sph, ghost); g.renderOrder = 10; m.add(g); }
+        const geo = proto[i][7] === 'box' ? cube : sph, m = new THREE.Mesh(geo, mats.fur); m.castShadow = true; if (xray) m.renderOrder = 5; grp.add(m); meshes.push(m);
+        if (xray) { const g = new THREE.Mesh(geo, ghost); g.renderOrder = 10; m.add(g); }
       }
       grp.scale.setScalar(scale); scene.add(grp);
       return { grp, pose(p, ph, blink) { M.build(p, ph, blink).forEach((q, i) => { const m = meshes[i]; m.position.set(q[0], q[2], q[1]); m.scale.set(q[3], q[5], q[4]); m.material = mats[q[6]]; }); } };
@@ -298,14 +298,14 @@ export class Scene3D {
     const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz), wet = pondF(b.x, b.z) > 0;
     if (b.go && d > 0.2) {
       b.run = d > (b.run ? 4 : 7.5);
-      const sp = (b.run ? 7 : 3.8) * (wet ? 0.6 : 1), st = Math.min(d, sp * dt);
+      const gait = modelOf('bear').gait, sp = (b.run ? 7 : 3.8) * (wet ? 0.6 : 1) * gait.speed, st = Math.min(d, sp * dt);
       b.x += dx / d * st; b.z += dz / d * st;
       let da = Math.atan2(dz, dx) - b.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); b.yaw += clamp(da, -dt * 9, dt * 9);
-      b.ph = (b.ph + dt * sp / 2.6) % 1; b.moving = true;
+      b.ph = (b.ph + dt * sp / (gait.stride * 0.104)) % 1; b.moving = true;
       for (const tr of this.trees) { const ex = b.x - tr.x, ez = b.z - tr.z, dd = Math.hypot(ex, ez), rr = 0.62 * tr.s + 0.75; if (dd < rr && dd > 0.001) { b.x += ex / dd * (rr - dd); b.z += ez / dd * (rr - dd); } }
-    } else { b.go = false; b.moving = false; b.ph = (b.ph + dt * 0.3) % 1; }
+    } else { b.go = false; b.moving = false; b.ph = (b.ph + dt * 0.3 * modelOf('bear').gait.idleRate) % 1; }
     b.blink -= dt; if (b.blink < -0.14) b.blink = 2 + R() * 4;
-    b.pose(b.moving ? 'walk' : 'idle', b.ph, b.blink < 0);
+    { const g = modelOf('bear').gait; b.pose(b.moving ? 'walk' : 'idle', g.step ? Math.floor(b.ph * g.frames) / g.frames : b.ph, b.blink < 0); }
     b.grp.position.set(b.x, wet ? -0.4 : 0, b.z); b.grp.rotation.y = -b.yaw;
     this.mark.visible = b.go; this.mark.position.set(b.tx, 0.05, b.tz); this.mark.scale.setScalar(1 + Math.sin(t * 7) * 0.2);
 

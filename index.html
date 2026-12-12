@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bear — pixel forest art style demos</title>
-<meta name="claude:search" content="A tech demo for a pixel art game about being a bear in a living forest. Pick one of six bear designs and one of six art styles, then tap or hold to walk the bear through swaying trees, falling leaves, water and wildlife. Five procedural 2D pixel art scenes plus one real-time 3D scene filtered to look like pixel art.">
+<meta name="claude:search" content="A tech demo for a pixel art game about being a bear in a living forest. Pick one of ten bear art styles, each with its own animation, and one of six art styles, then tap or hold to walk the bear through swaying trees, falling leaves, water and wildlife. Five procedural 2D pixel art scenes plus one real-time 3D scene filtered to look like pixel art.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -33,11 +33,12 @@
   .sw { display: flex; height: 26px; }
   .sw i { flex: 1; }
   h2 { font-size: 15px; font-weight: 400; color: #6a8c66; text-transform: uppercase; letter-spacing: 2px; margin: 18px 0 8px; }
-  .bears { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .bears { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .bear { font: inherit; color: inherit; cursor: pointer; background: #10201a; border: 2px solid #2c4a34; padding: 6px 4px 8px; text-align: center; }
-  .bear canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 96px; height: 72px; display: block; margin: 0 auto; background: #2f6a2c; }
+  .bear canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 120px; height: 92px; display: block; margin: 0 auto; background: #2f6a2c; }
   .bear b { display: block; font-size: 15px; font-weight: 600; margin-top: 5px; }
   .bear span { display: block; color: #9cc08a; font-size: 11px; line-height: 1.2; margin-top: 2px; }
+  .bear small { display: block; color: #6a8c66; font-size: 10px; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
   .bear[aria-pressed="true"] { border-color: #f3ea78; background: #1c3424; }
   #bearbtn { position: fixed; left: 8px; bottom: 8px; display: none; font: inherit; color: inherit; cursor: pointer; font-size: 14px; line-height: 1;
     background: rgba(8, 18, 14, .72); border: 2px solid rgba(232, 240, 208, .35); padding: 6px 10px; }
@@ -58,7 +59,7 @@
 <div id="menu"><div class="in">
   <h1>BEAR</h1>
   <p class="sub">Art-style tech demo &mdash; six living forests. Choose a bear and a style, then tap or hold to walk.</p>
-  <h2>Your bear</h2>
+  <h2>Bear style &mdash; ten takes</h2>
   <div class="bears" id="bears"></div>
   <h2>Art style</h2>
   <div class="grid" id="grid"></div>

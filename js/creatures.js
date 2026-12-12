@@ -1,6 +1,8 @@
-// Animals are modelled as a handful of ellipsoids and ray-cast into tiny sprites,
-// which gives every facing and walk frame from one definition.
-import { Buf, ramp, rgb, tint, clamp, bayer } from './util.js';
+// Animals are modelled as a handful of ellipsoids (or boxes) and ray-cast into tiny
+// sprites, which gives every facing and walk frame from one definition. The bear
+// comes in ten art styles: each changes proportions, how the ray-cast result is
+// turned into pixels (outline, tones, texture, pixel size) and how it moves.
+import { Buf, ramp, rgb, tint, clamp, bayer, hash2 } from './util.js';
 
 const TAU = Math.PI * 2;
 
@@ -13,55 +15,113 @@ function legs(B, walk, a, defs, amp, lift, up, paw) {
   });
 }
 
+const GAIT = { frames: 8, swing: 1, lift: 1, bob: 1, head: 1, roll: 0, hop: 0, bound: false, stride: 25, speed: 1, breathe: 1, sniff: 0, idleRate: 1, step: false };
+const INK = ['#140d0b', '#1c1210', '#2c1e1a'];
 
-const TAN = ['#8a6038', '#b08450', '#d6ac76', '#ecd09e'], INK = ['#140d0b', '#1c1210', '#2c1e1a'];
-const NIGHT = ['#12121a', '#20202c', '#323242', '#48485c', '#64647a'], NIGHTD = ['#0c0c12', '#181822', '#282834', '#3a3a4a'];
+function stdBear(D, pose, ph, blink) {
+  const G = D.gait, p = [], B = (...v) => p.push(v), walk = pose === 'walk', a = ph * TAU;
+  const k = D.bulk, L = D.len, hs = D.head, sl = D.snout, es = D.ear, lg = D.leg, ey = D.eye || 1, up = (lg - 1) * 5;
+  const hop = walk && G.hop ? Math.abs(Math.sin(a)) * G.hop : 0;
+  const bob = up + hop + (walk ? Math.sin(a * 2) * 0.5 * G.bob : Math.sin(a) * 0.25 * G.breathe);
+  const br = walk ? 1 : 1 + Math.sin(a) * 0.035 * G.breathe, roll = walk ? Math.sin(a) * G.roll : 0;
+  const hb = up + hop + (D.headLow || 0) + (walk ? -Math.sin(a * 2 + 0.6) * 0.5 * G.head : Math.sin(a) * 0.2 + Math.sin(a * 3) * G.sniff);
+  B(-4.6 * L, -roll, 9.6 + bob, 7.4 * L, 6.6 * k, 6.4 * k * br, 'fur');
+  B(1 * L, 0, 9.6 + bob, 8 * L, 6.3 * k, 6 * k * br, 'fur');
+  B(5.2 * L, roll, 10.7 + bob, 6.2 * L, 6.2 * k, 6.3 * k * br, D.saddle ? 'accent' : 'fur');
+  B(-11.4 * L, -roll, 10.6 + bob, 1.6, 1.6, 1.6, 'fur');
+  if (D.belly) B(0.5 * L, 0, 7.4 + bob, 7 * L, 5.4 * k, 4.4 * k, 'snout');
+  const hx = 11.2 * L, hy = roll * 1.2, hz = 10.6 + hb + (hs - 1) * 2;
+  B(hx, hy, hz, 5 * hs, 4.9 * hs, 4.6 * hs, 'fur');
+  const sx = hx + 4.2 * hs + (sl - 1) * 1.5;
+  B(sx, hy, hz - 1.3 * hs, 3 * sl * hs, 2.4 * hs, 2.1 * hs, 'snout');
+  B(sx + 2.5 * sl * hs, hy, hz - 0.7 * hs, 1.25, 1.25, 1.05, 'dark');
+  const eyeR = D.ramps.eye ? 'eye' : 'dark';
+  for (const s of [-1, 1]) {
+    B(hx - 1.6 * hs, hy + s * 3.9 * hs, hz + 4.1 * hs, 1.7 * es, 1.6 * es, 1.8 * es, 'furD');
+    B(hx + 2.7 * hs, hy + s * 3.3 * hs, hz + 1.3 * hs, ey, ey, ey, blink ? 'fur' : eyeR, 'eye');
+  }
+  const pairs = G.bound ? [0, 0.5, 0, 0.5] : [0, 0, 0.5, 0.5];
+  legs(B, walk, a, [[6.4 * L, 4.2 * k, pairs[0]], [-6 * L, -4.2 * k, pairs[1]], [6.4 * L, -4.2 * k, pairs[2]], [-6 * L, 4.2 * k, pairs[3]]],
+    3.3 * lg * G.swing, 2.4 * G.lift, [3.3 * k, 3.1 * k, 5.2 * lg, D.darkLegs ? 'furD' : 'fur'], [3.4 * k, 2.9 * k, 1.6, 'furD', 0.8]);
+  return p;
+}
+
+function voxBear(D, pose, ph, blink) {
+  const G = D.gait, p = [], B = (...v) => p.push([...v, 'box']), walk = pose === 'walk', a = ph * TAU;
+  const br = walk ? 0 : Math.sin(a) * 0.3;
+  B(-1, 0, 10.5 + br * 0.5, 10, 5.5, 5 + br * 0.5, 'fur');
+  B(12.5, 0, 12.5 + br, 4.5, 4.5, 4.5, 'fur');
+  B(18, 0, 11 + br, 2, 2.4, 1.9, 'snout');
+  B(20.2, 0, 12 + br, 0.7, 1.2, 0.8, 'dark');
+  B(-11.6, 0, 12, 1, 1.5, 1.5, 'furD');
+  for (const s of [-1, 1]) {
+    B(11, s * 3.3, 18 + br, 1.2, 1.4, 1.2, 'furD');
+    B(16.9, s * 2.6, 13.6 + br, 0.4, 0.9, 0.9, blink ? 'fur' : 'dark');
+  }
+  [[6.5, 3.2, 0], [-7.5, -3.2, 0], [6.5, -3.2, 0.5], [-7.5, 3.2, 0.5]].forEach(([fx, sy, off]) => {
+    const th = a + off * TAU, sw = walk ? -Math.cos(th) * 3.6 * G.swing : 0, lf = walk ? Math.max(0, Math.sin(th)) * 2 : 0;
+    B(fx + sw, sy, 3.2 + lf, 2.5, 2.3, 3.4, 'furD');
+  });
+  return p;
+}
+
+// The ten bear art styles. `look` drives the pixel conversion, `gait` the motion.
 export const BEARS = [
-  { id: 'grizzly', name: 'Grizzly', blurb: 'Big, brown, shoulder hump', out: '#22130c', bulk: 1, len: 1, head: 1, snout: 1, ear: 1, leg: 1,
-    ramps: { fur: ['#3b2115', '#5b3520', '#7d4d2c', '#a2693a', '#c48c52'], furD: ['#2e1a11', '#4a2a1a', '#653c24', '#855330'], snout: TAN, dark: INK } },
-  { id: 'black', name: 'Black Bear', blurb: 'Sleek, tall ears, tan muzzle', out: '#08080c', bulk: 0.93, len: 0.98, head: 0.97, snout: 1.1, ear: 1.2, leg: 1.04,
-    ramps: { fur: NIGHT, furD: NIGHTD, snout: ['#7a5632', '#a47a48', '#c89c66', '#e0bc88'], dark: ['#050507', '#0a0a0e', '#16161c'] } },
-  { id: 'polar', name: 'Polar Bear', blurb: 'Long neck, small ears, snow white', out: '#3a4654', bulk: 0.98, len: 1.08, head: 0.92, snout: 1.28, ear: 0.72, leg: 1.1,
-    ramps: { fur: ['#8a98a8', '#b4c0cc', '#d8e0e8', '#f0f4f7', '#ffffff'], furD: ['#7a8898', '#a2aebc', '#c6d0da', '#e4eaee'], snout: ['#b4c0cc', '#d8e0e8', '#f0f4f7', '#ffffff'], dark: INK } },
-  { id: 'panda', name: 'Panda', blurb: 'Round, black and white', out: '#0a0a0e', bulk: 1.06, len: 0.94, head: 1.1, snout: 0.8, ear: 1.2, leg: 0.96, band: true, patch: true,
-    ramps: { fur: ['#94948c', '#c0c0b6', '#e2e2d8', '#f6f6ee', '#ffffff'], furD: NIGHTD, snout: ['#c0c0b6', '#e2e2d8', '#f6f6ee', '#ffffff'], dark: ['#050507', '#0a0a0e', '#16161c'] } },
-  { id: 'moon', name: 'Moon Bear', blurb: 'Black coat, cream chest crescent, big ears', out: '#08080c', bulk: 0.96, len: 0.96, head: 1, snout: 1, ear: 1.4, leg: 1, chest: true,
-    ramps: { fur: NIGHT, furD: NIGHTD, snout: ['#b89a68', '#dcc08c', '#f4e0b0', '#fff4d4'], dark: ['#050507', '#0a0a0e', '#16161c'] } },
-  { id: 'cub', name: 'Honey Cub', blurb: 'Small, golden, big head and ears', out: '#3a2008', bulk: 0.9, len: 0.76, head: 1.2, snout: 0.8, ear: 1.4, leg: 0.8,
-    ramps: { fur: ['#6a4018', '#946024', '#be8434', '#e0a84c', '#f6cc74'], furD: ['#543210', '#78501c', '#9c702a', '#c0903c'], snout: ['#c09a5c', '#e0c080', '#f6e0a8', '#fff2cc'], dark: INK } },
+  { id: 'clay', name: 'Soft Clay', blurb: 'No outline, soft rounded shading. Heavy lumbering sway.', ref: 'your isometric bear',
+    bulk: 1.12, len: 0.92, head: 1.05, snout: 0.95, ear: 1, leg: 0.9, out: '#3a2018',
+    look: { outline: 'none', fur: 'strand', furAmt: 0.22, dither: 0.06 }, gait: { roll: 1.3, bob: 0.8, head: 0.6, stride: 30, speed: 0.85 },
+    ramps: { fur: ['#58362a', '#744634', '#8e553c', '#a46546', '#b87856', '#cc9068'], furD: ['#4a2c22', '#643c2e', '#7c4c38', '#925c40'], snout: ['#8a6a50', '#b08a68', '#cfa983', '#e0c09a'], dark: INK } },
+  { id: 'outline', name: 'Storybook Outline', blurb: 'Bold dark outline, three flat tones. Snappy four-frame walk.', ref: 'your side-view bear',
+    bulk: 1.04, len: 1, head: 1, snout: 1, ear: 1.1, leg: 1, out: '#1a0e08',
+    look: { outline: 'full', dither: 0 }, gait: { frames: 4, swing: 1.15, bob: 1.1, step: true },
+    ramps: { fur: ['#6a3a1c', '#96552a', '#b87038'], furD: ['#4a260f', '#6a3a1c', '#96552a'], snout: ['#b87038', '#dca060'], dark: ['#1a0e08'] } },
+  { id: 'mini', name: 'Mini Flat', blurb: 'Tiny, flat colour blocks, no shading. Two-frame patter.', ref: 'your tiny flat bear',
+    bulk: 1.05, len: 0.95, head: 1.05, snout: 1.05, ear: 1, leg: 1.05, out: '#3a2420', saddle: true, darkLegs: true,
+    look: { outline: 'none', flat: true, scale: 0.62, crease: false, dither: 0 }, gait: { frames: 2, stride: 11, bob: 1.6, swing: 1.2, step: true, idleRate: 0.6 },
+    ramps: { fur: ['#c8a084'], furD: ['#6c3c30'], snout: ['#ecd4b0'], accent: ['#d2622c'], dark: ['#2c2c50'] } },
+  { id: 'fluffy', name: 'Fluffy Cub', blurb: 'Shaggy textured fur, big shiny eyes. Bouncy bounding hop.', ref: 'your fluffy front-facing cub',
+    bulk: 1.02, len: 0.76, head: 1.3, snout: 0.75, ear: 1.4, leg: 0.86, eye: 1.5, out: '#3a1a08',
+    look: { outline: 'ragged', fur: 'noise', furAmt: 0.42, dither: 0.12, shine: true }, gait: { frames: 6, bound: true, hop: 2.6, bob: 0, stride: 20, speed: 1.1, breathe: 1.6 },
+    ramps: { fur: ['#5a2c10', '#7a3e16', '#9a5420', '#b46a2c', '#c8803a'], furD: ['#3e1c0a', '#5a2c10', '#7a3e16', '#93501e'], snout: ['#c89a60', '#e0b880', '#f0d0a0'], dark: ['#000000', '#0a0604'] } },
+  { id: 'chunky', name: '8-bit Chunky', blurb: 'Double-size pixels, three colours. Two-frame retro stomp.', ref: 'retro take',
+    bulk: 1.05, len: 0.98, head: 1.08, snout: 1, ear: 1.2, leg: 1, eye: 1.3, out: '#201008',
+    look: { outline: 'full', px: 2, dither: 0, crease: false }, gait: { frames: 2, stride: 16, bob: 1.5, step: true, idleRate: 0.6 },
+    ramps: { fur: ['#7a3a10', '#b8642a', '#e8a060'], furD: ['#4a2008', '#7a3a10', '#b8642a'], snout: ['#e8a060', '#ffd8a0'], dark: ['#201008'] } },
+  { id: 'painterly', name: '16-bit Painterly', blurb: 'Dithered, hue-shifted fur, realistic build. Smooth twelve-frame stride, sniffs when idle.', ref: 'matches the forest art',
+    bulk: 1, len: 1.04, head: 0.96, snout: 1.18, ear: 0.9, leg: 1.04, out: '#1a0e1a',
+    look: { outline: 'select', fur: 'strand', furAmt: 0.14, dither: 0.42, scale: 1.1 }, gait: { frames: 12, bob: 0.6, roll: 0.6, head: 0.9, stride: 27, sniff: 0.5 },
+    ramps: { fur: ['#2e1a2e', '#4a2630', '#6e3a2c', '#96562c', '#be7c34', '#e0a850', '#f6d47c'], furD: ['#241426', '#3c1e2a', '#5a2e28', '#7c4628', '#9c6230'], snout: ['#8a6048', '#b88a60', '#deb888', '#f6dcb0'], dark: INK } },
+  { id: 'shadow', name: 'Shadow & Rim', blurb: 'Dark silhouette, golden rim light, glowing eyes. Low slow prowl.', ref: 'your dark backlit forests',
+    bulk: 1, len: 1.04, head: 1, snout: 1.1, ear: 1.1, leg: 1, eye: 1.1, headLow: -2.2, out: '#05070a',
+    look: { outline: 'rim', rimCol: '#ffcf70', dither: 0.05, crease: false }, gait: { bob: 0.3, lift: 0.6, head: 0.3, stride: 31, speed: 0.8 },
+    ramps: { fur: ['#0a0e14', '#10161e', '#18202c'], furD: ['#070a10', '#0c1118', '#121924'], snout: ['#18202c', '#222e40'], dark: ['#05070a'], eye: ['#ffd060'] } },
+  { id: 'plush', name: 'Plush Toy', blurb: 'Round teddy shapes, cream belly, button eyes. Side-to-side waddle.', ref: 'cosy take',
+    bulk: 1.14, len: 0.8, head: 1.26, snout: 0.7, ear: 1.5, leg: 0.76, eye: 1.3, belly: true, out: '#6a3c18',
+    look: { outline: 'full', dither: 0, shine: true }, gait: { frames: 6, roll: 2.2, bob: 1.1, swing: 0.7, stride: 16, speed: 0.8, breathe: 1.4 },
+    ramps: { fur: ['#b07840', '#cc9450', '#e4b068', '#f4cc88'], furD: ['#8e5c2c', '#b07840', '#cc9450'], snout: ['#e8d0a0', '#f8e8c4', '#fff6dc'], dark: ['#201410'] } },
+  { id: 'voxel', name: 'Voxel Block', blurb: 'Built from cubes, one flat tone per face. Stiff toy-soldier march.', ref: 'blocky take',
+    out: '#20120a', build: voxBear,
+    look: { outline: 'none', dither: 0, crease: false, hard: true }, gait: { frames: 4, swing: 1.3, step: true, idleRate: 0.7 },
+    ramps: { fur: ['#5a3420', '#7c4a2a', '#a2663a', '#c08448'], furD: ['#3e2416', '#5a3420', '#7c4a2a', '#96603a'], snout: ['#b89060', '#d8b480', '#f0d4a4'], dark: ['#18100c'] } },
+  { id: 'sketch', name: 'Ink Sketch', blurb: 'Paper-white with a wobbling hand-drawn line and hatching. The line boils even standing still.', ref: 'hand-drawn take',
+    bulk: 1.04, len: 0.98, head: 1.05, snout: 1, ear: 1.1, leg: 1, out: '#2a2420',
+    look: { outline: 'boil', fur: 'hatch', dither: 0, crease: false }, gait: { frames: 6, bob: 0.9, stride: 22, step: true, idleRate: 3 },
+    ramps: { fur: ['#d8cdb4', '#efe6d0', '#fbf6e8'], furD: ['#c8bca0', '#e0d6bc', '#efe6d0'], snout: ['#efe6d0', '#fffdf4'], dark: ['#2a2420'] } },
 ];
+for (const b of BEARS) b.gait = Object.assign({}, GAIT, b.gait);
 let BEAR = BEARS[0];
 export const setBear = id => { BEAR = BEARS.find(b => b.id === id) || BEARS[0]; return BEAR; };
 
 const MODELS = {
   bear: {
-    box: [60, 52, 30, 41], frames: 8,
+    box: [60, 52, 30, 41],
+    get frames() { return BEAR.gait.frames; },
     get out() { return BEAR.out; },
     get ramps() { return BEAR.ramps; },
-    build(pose, ph, blink) {
-      const D = BEAR, p = [], B = (...v) => p.push(v), walk = pose === 'walk', a = ph * TAU;
-      const k = D.bulk, L = D.len, hs = D.head, sl = D.snout, es = D.ear, lg = D.leg, up = (lg - 1) * 5;
-      const bob = up + (walk ? Math.sin(a * 2) * 0.5 : Math.sin(a) * 0.25), br = walk ? 1 : 1 + Math.sin(a) * 0.035;
-      const hb = up + (walk ? -Math.sin(a * 2 + 0.6) * 0.5 : Math.sin(a) * 0.2);
-      B(-4.6 * L, 0, 9.6 + bob, 7.4 * L, 6.6 * k, 6.4 * k * br, 'fur');
-      B(1 * L, 0, 9.6 + bob, 8 * L, 6.3 * k, 6 * k * br, 'fur');
-      B(5.2 * L, 0, 10.7 + bob, 6.2 * L, 6.2 * k, 6.3 * k * br, D.band ? 'furD' : 'fur');
-      B(-11.4 * L, 0, 10.6 + bob, 1.6, 1.6, 1.6, 'fur');
-      if (D.chest) B(9.4 * L, 0, 6.6 + bob, 2.6, 3.8 * k, 2.3, 'snout');
-      const hx = 11.2 * L, hz = 10.6 + hb + (hs - 1) * 2;
-      B(hx, 0, hz, 5 * hs, 4.9 * hs, 4.6 * hs, 'fur');
-      const sx = hx + 4.2 * hs + (sl - 1) * 1.5;
-      B(sx, 0, hz - 1.3 * hs, 3 * sl * hs, 2.4 * hs, 2.1 * hs, 'snout');
-      B(sx + 2.5 * sl * hs, 0, hz - 0.7 * hs, 1.25, 1.25, 1.05, 'dark');
-      for (const s of [-1, 1]) {
-        B(hx - 1.6 * hs, s * 3.9 * hs, hz + 4.1 * hs, 1.7 * es, 1.6 * es, 1.8 * es, 'furD');
-        if (D.patch) B(hx + 2.5 * hs, s * 3.1 * hs, hz + 1.1 * hs, 1.9, 1.6, 2, 'furD');
-        B(hx + 2.7 * hs, s * 3.3 * hs, hz + 1.3 * hs, 1, 1, 1, blink ? (D.patch ? 'furD' : 'fur') : 'dark');
-      }
-      const lr = D.band ? 'furD' : 'fur';
-      legs(B, walk, a, [[6.4 * L, 4.2 * k, 0], [-6 * L, -4.2 * k, 0], [6.4 * L, -4.2 * k, 0.5], [-6 * L, 4.2 * k, 0.5]], 3.3 * lg, 2.4, [3.3 * k, 3.1 * k, 5.2 * lg, lr], [3.4 * k, 2.9 * k, 1.6, 'furD', 0.8]);
-      return p;
-    },
+    get look() { return BEAR.look; },
+    get gait() { return BEAR.gait; },
+    get design() { return BEAR; },
+    build(pose, ph, blink, D = BEAR) { return (D.build || stdBear)(D, pose, ph, blink); },
   },
   deer: {
     box: [46, 50, 23, 42], out: '#2a1a12', frames: 8,
@@ -153,61 +213,118 @@ export const modelOf = kind => MODELS[kind];
 
 export class Creature {
   constructor(kind, S) {
-    this.m = MODELS[kind]; this.kind = kind; this.S = S; this.cache = new Map();
-    const tm = S.creatureTint || [1, 1, 1];
+    const m = this.m = MODELS[kind]; this.kind = kind; this.S = S; this.cache = new Map();
+    const tm = S.creatureTint || [1, 1, 1], rs = m.ramps;
     this.ramps = {};
-    for (const k in this.m.ramps) this.ramps[k] = ramp(this.m.ramps[k]).map(c => tint(c, tm));
-    this.out = tint(rgb(this.m.out), tm);
-    this.frames = this.m.frames;
+    for (const k in rs) this.ramps[k] = ramp(rs[k]).map(c => tint(c, tm));
+    this.out = tint(rgb(m.out), tm);
+    this.frames = m.frames; this.look = m.look || {}; this.gait = m.gait || GAIT; this.D = m.design;
     this.pitch = Math.asin(S.ysc);
-    [this.w, this.h, this.ax, this.ay] = this.m.box;
+    [this.w, this.h, this.ax, this.ay] = m.box;
   }
   sprite(dir, pose, frame, blink = false) {
     const key = dir + pose + frame + (blink ? 'b' : '');
     let s = this.cache.get(key);
-    if (!s) { s = this.render(dir / DIRS * TAU, pose, frame / this.frames, blink); this.cache.set(key, s); }
+    if (!s) { s = this.render(dir / DIRS * TAU, pose, frame / this.frames, blink, frame); this.cache.set(key, s); }
     return s;
   }
-  render(yaw, pose, ph, blink) {
-    const parts = this.m.build(pose, ph, blink), { w, h, ax, ay } = this, S = this.S;
+  render(yaw, pose, ph, blink, frame = 0) {
+    const parts = this.m.build(pose, ph, blink, this.D), S = this.S, K = this.look;
+    const q = K.px || 1, sc = (K.scale || 1) / q, w = Math.ceil(this.w / q), h = Math.ceil(this.h / q), ax = this.ax / q, ay = this.ay / q;
     const c = Math.cos(yaw), s = Math.sin(yaw), sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
-    // direction toward camera in model space, light in view space
-    const Dx = cp * s, Dy = cp * c, Dz = sp;
+    const Dx = cp * s, Dy = cp * c, Dz = sp; // toward the camera, in model space
     let Lx = S.light[0] * 0.75, Ly = 0.35, Lz = 0.8; const ln = Math.hypot(Lx, Ly, Lz); Lx /= ln; Ly /= ln; Lz /= ln;
     const buf = new Buf(w, h), depth = new Float32Array(w * h).fill(-1e9), pid = new Int16Array(w * h).fill(-1);
+    const dith = S.flat ? 0 : (K.dither === undefined ? 0.1 : K.dither), boil = K.outline === 'boil';
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
-      const sx = px + 0.5 - ax, sy = py + 0.5 - ay;
+      let sx = (px + 0.5 - ax) / sc, sy = (py + 0.5 - ay) / sc;
+      if (boil) { sx += (hash2(py >> 1, frame * 13 + 1, 4) - 0.5) * 1.5; sy += (hash2(px >> 1, frame * 17 + 2, 5) - 0.5) * 1.2; }
       const xr = sx, yr = sy * sp, zz = -sy * cp;
       const Ax = xr * c + yr * s, Ay = -xr * s + yr * c;
-      let best = -1e9, bi = -1, bn = null;
+      let best = -1e9, bi = -1, nX = 0, nY = 0, nZ = 1;
       for (let i = 0; i < parts.length; i++) {
         const P = parts[i];
         const qx = (Ax - P[0]) / P[3], qy = (Ay - P[1]) / P[4], qz = (zz - P[2]) / P[5];
         const dx = Dx / P[3], dy = Dy / P[4], dz = Dz / P[5];
+        if (P[7] === 'box') { // slab test; we want the face nearest the camera
+          let tf = 1e9, tn = -1e9, axis = 0;
+          const Q = [qx, qy, qz], Dd = [dx, dy, dz];
+          for (let k = 0; k < 3; k++) {
+            if (Math.abs(Dd[k]) < 1e-6) { if (Math.abs(Q[k]) > 1) { tf = -1e9; break; } continue; }
+            const t1 = (-1 - Q[k]) / Dd[k], t2 = (1 - Q[k]) / Dd[k], hi = Math.max(t1, t2), lo = Math.min(t1, t2);
+            if (hi < tf) { tf = hi; axis = k; } if (lo > tn) tn = lo;
+          }
+          if (tn > tf || tf <= best) continue;
+          best = tf; bi = i; nX = nY = nZ = 0;
+          const sg = Math.sign(Dd[axis]); if (axis === 0) nX = sg; else if (axis === 1) nY = sg; else nZ = sg;
+          continue;
+        }
         const a = dx * dx + dy * dy + dz * dz, b = qx * dx + qy * dy + qz * dz, cc = qx * qx + qy * qy + qz * qz - 1;
         const disc = b * b - a * cc;
         if (disc < 0) continue;
         const t = (-b + Math.sqrt(disc)) / a;
-        if (t > best) { best = t; bi = i; bn = [(qx + t * dx) / P[3], (qy + t * dy) / P[4], (qz + t * dz) / P[5]]; }
+        if (t > best) { best = t; bi = i; nX = (qx + t * dx) / P[3]; nY = (qy + t * dy) / P[4]; nZ = (qz + t * dz) / P[5]; }
       }
       if (bi < 0) continue;
-      const nl = Math.hypot(bn[0], bn[1], bn[2]);
-      const nx = (bn[0] * c - bn[1] * s) / nl, ny = (bn[0] * s + bn[1] * c) / nl, nz = bn[2] / nl;
+      const nl = Math.hypot(nX, nY, nZ);
+      const nx = (nX * c - nY * s) / nl, ny = (nX * s + nY * c) / nl, nz = nZ / nl;
       const r = this.ramps[parts[bi][6]];
       let v = 0.5 + 0.5 * (nx * Lx + ny * Ly + nz * Lz);
-      v = (v - 0.67) * 1.7 + 0.5 + (S.flat ? 0 : (bayer(px, py) - 0.5) * 0.1);
-      buf.px(px, py, r[clamp(Math.floor(v * r.length), 0, r.length - 1)]);
+      v = (v - 0.67) * 1.7 + 0.5;
+      if (K.flat) v = 0.5;
+      if (K.hard) v = nz > 0.5 ? 0.95 : ny > 0.5 ? 0.55 : nx * Lx > 0 ? 0.7 : 0.2;
+      const Hx = Ax + best * Dx, Hy = Ay + best * Dy, Hz = zz + best * Dz;
+      let col = -1;
+      if (K.fur === 'noise') v += (hash2(Math.floor(Hx * 1.1 + Hy * 0.6), Math.floor(Hz * 1.25 + Hy * 0.5), 5) - 0.5) * K.furAmt;
+      else if (K.fur === 'strand') { if (hash2(Math.floor(Hx * 0.8 + Hy * 0.5), Math.floor(Hz * 0.42 + Hy * 0.2), 7) < 0.16) v += K.furAmt; }
+      else if (K.fur === 'hatch' && v < 0.42 && (px + py + frame) % 3 === 0) col = this.out;
+      v += (bayer(px, py) - 0.5) * dith;
+      buf.px(px, py, col !== -1 ? col : r[clamp(Math.floor(v * r.length), 0, r.length - 1)]);
       depth[px + py * w] = best; pid[px + py * w] = bi;
     }
-    // darken creases where one body part sits well in front of another
-    for (let py = 0; py < h - 1; py++) for (let px = 1; px < w - 1; px++) {
-      const i = px + py * w;
-      if (pid[i] < 0) continue;
-      for (const j of [i + 1, i - 1, i + w]) {
-        if (pid[j] >= 0 && pid[j] !== pid[i] && depth[j] - depth[i] > 2.2) { buf.d[i] = this.ramps[parts[pid[i]][6]][0]; break; }
+    if (K.crease !== false) { // darken creases where one body part sits well in front of another
+      for (let py = 0; py < h - 1; py++) for (let px = 1; px < w - 1; px++) {
+        const i = px + py * w;
+        if (pid[i] < 0) continue;
+        for (const j of [i + 1, i - 1, i + w]) {
+          if (pid[j] >= 0 && pid[j] !== pid[i] && depth[j] - depth[i] > 2.2) { buf.d[i] = this.ramps[parts[pid[i]][6]][0]; break; }
+        }
       }
     }
-    buf.outline(this.out);
-    return buf.toCanvas();
+    if (K.shine) { // catch-light in the top-left of each eye
+      for (let py = 1; py < h; py++) for (let px = 1; px < w; px++) {
+        const i = px + py * w, e = j => pid[j] >= 0 && parts[pid[j]][7] === 'eye';
+        if (e(i) && !e(i - 1) && !e(i - w) && !blink) buf.d[i] = 0xffffff;
+      }
+    }
+    const lit = S.light[0] < 0 ? -1 : 1, O = K.outline || 'full';
+    if (O === 'ragged') { // tufts of fur break up the silhouette
+      const add = [];
+      for (let py = 1; py < h - 1; py++) for (let px = 1; px < w - 1; px++) {
+        if (buf.get(px, py) !== -1) continue;
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const n = buf.get(px + ox, py + oy);
+          if (n !== -1 && hash2(px, py, 9) > 0.58) { add.push([px, py, n]); break; }
+        }
+      }
+      for (const [x, y, n] of add) buf.px(x, y, n);
+      buf.outline(this.out);
+    } else if (O === 'select') { // line only underneath and on the shadow side
+      const add = [];
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+        if (buf.get(px, py) === -1 && (buf.get(px, py - 1) !== -1 || buf.get(px + lit, py) !== -1)) add.push(px + py * w);
+      }
+      for (const i of add) buf.d[i] = this.out;
+    } else if (O === 'rim') { // edge pixels facing the light catch a glow
+      const rc = tint(rgb(K.rimCol), S.creatureTint || [1, 1, 1]), add = [];
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+        if (buf.get(px, py) !== -1 && pid[px + py * w] >= 0 && parts[pid[px + py * w]][7] !== 'eye' && (buf.get(px + lit, py) === -1 || buf.get(px, py - 1) === -1 && hash2(px, 3, 1) > 0.25)) add.push(px + py * w);
+      }
+      for (const i of add) buf.d[i] = rc;
+    } else if (O !== 'none') buf.outline(this.out);
+    if (q === 1) return buf.toCanvas();
+    const big = new Buf(this.w, this.h);
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) big.d[x + y * this.w] = buf.get((x / q) | 0, (y / q) | 0);
+    return big.toCanvas();
   }
 }

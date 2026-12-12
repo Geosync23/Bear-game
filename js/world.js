@@ -300,12 +300,12 @@ export class World {
     b.wet = this.kindAt(b.x, b.y) === 2;
     if (b.go && d > 2) {
       b.run = d > (b.run ? 40 : 75);
-      let sp = b.run ? 66 : 36; if (b.wet) sp *= 0.6;
+      const gait = this.bearC.gait; let sp = (b.run ? 66 : 36) * gait.speed; if (b.wet) sp *= 0.6;
       const st = Math.min(d, sp * dt);
       b.x += dx / d * st; b.y += dy / d * st * ysc;
       let da = Math.atan2(dy, dx) - b.yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
       b.yaw += clamp(da, -dt * 9, dt * 9);
-      b.ph = (b.ph + dt * sp / 25) % 1; b.moving = true; b.idle = 0;
+      b.ph = (b.ph + dt * sp / gait.stride) % 1; b.moving = true; b.idle = 0;
       for (const tr of this.trees) {
         const ex = b.x - tr.x, ey = (b.y - tr.y) / ysc;
         if (Math.abs(ex) > 30 || Math.abs(ey) > 30) continue;
@@ -314,7 +314,7 @@ export class World {
       }
       b.x = clamp(b.x, B[0], B[2]); b.y = clamp(b.y, B[1], B[3]);
       if (b.wet && R() < dt * 5) this.ripples.push({ x: b.x + (R() - 0.5) * 10, y: b.y + 1, t: 0 });
-    } else { b.go = false; b.moving = false; b.idle += dt; b.ph = (b.ph + dt * 0.3) % 1; if (b.wet && R() < dt * 0.8) this.ripples.push({ x: b.x, y: b.y + 1, t: 0 }); }
+    } else { b.go = false; b.moving = false; b.idle += dt; b.ph = (b.ph + dt * 0.3 * this.bearC.gait.idleRate) % 1; if (b.wet && R() < dt * 0.8) this.ripples.push({ x: b.x, y: b.y + 1, t: 0 }); }
     b.blink -= dt; if (b.blink < -0.14) b.blink = 2 + R() * 4;
     const k = 1 - Math.exp(-dt * 4);
     this.cam.x += (this.camTX() - this.cam.x) * k; this.cam.y += (this.camTY() - this.cam.y) * k;

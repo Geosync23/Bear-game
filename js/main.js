@@ -27,18 +27,28 @@ function pickBear(id) {
   bearBtn.textContent = 'Bear: ' + B.name + ' ▸';
   if (scene) scene.setBear();
 }
+const previews = [];
 BEARS.forEach(B => {
   const b = document.createElement('button');
   b.className = 'bear'; b.dataset.id = B.id;
-  const c = document.createElement('canvas'); c.width = 48; c.height = 36;
+  const c = document.createElement('canvas'); c.width = 60; c.height = 46;
   setBear(B.id);
-  const C = new Creature('bear', STYLES[0]);
-  c.getContext('2d').drawImage(C.sprite(1, 'idle', 0), 24 - C.ax, 30 - C.ay);
+  previews.push({ C: new Creature('bear', STYLES[0]), x: c.getContext('2d'), ph: 0 });
   b.appendChild(c);
-  b.insertAdjacentHTML('beforeend', `<b>${B.name}</b><span>${B.blurb}</span>`);
+  b.insertAdjacentHTML('beforeend', `<b>${B.name}</b><span>${B.blurb}</span><small>${B.ref}</small>`);
   b.onclick = () => pickBear(B.id);
   $('bears').appendChild(b); bearCards.push(b);
 });
+// each card walks its bear in a slow circle, using that style's own gait
+function drawPreviews(dt, now) {
+  const dir = Math.floor(now / 1100) % 16;
+  for (const p of previews) {
+    const g = p.C.gait;
+    p.ph = (p.ph + dt * 36 * g.speed / g.stride) % 1;
+    p.x.clearRect(0, 0, 60, 46);
+    p.x.drawImage(p.C.sprite(dir, 'walk', (p.ph * p.C.frames) | 0), 0, -4);
+  }
+}
 pickBear(bearId);
 bearBtn.onclick = () => pickBear(BEARS[(BEARS.findIndex(b => b.id === bearId) + 1) % BEARS.length].id);
 
@@ -105,7 +115,7 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if 
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
-  if (!scene) return;
+  if (!scene) { if (cur < 0) drawPreviews(dt, now); return; }
   scene.update(dt);
   scene.draw(ctx);
 }
