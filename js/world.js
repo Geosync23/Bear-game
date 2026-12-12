@@ -51,6 +51,15 @@ export class World {
     const pathD = (x, y, wb) => { let m = -1e9; for (const p of M.paths) { const v = M.pathW - dPoly(p, x, y) + wb * 8; if (v > m) m = v; } return m; };
     const light = (x, y) => 0.42 + (fbm(x * 0.011, y * 0.011 / ysc, seed + 2, 3) - 0.5) * 0.6 + M.dapple * smooth(0.54, 0.68, vnoise(x * 0.05, y * 0.05 / ysc, seed + 3));
     this.waterAt = (x, y) => waterD(x, y, wob(x, y));
+    // an authored area is a union of soft blobs; outside it the forest closes in and nothing can walk
+    const shape = M.shape, clear = M.clear || [];
+    const inside = this.inside = shape ? (x, y) => {
+      let m = -1e9;
+      for (const s of shape) { const v = (1 - Math.hypot((x - s[0]) / s[2], (y - s[1]) / s[3])) * Math.min(s[2], s[3] / ysc); if (v > m) m = v; }
+      return m + wob(x, y) * 34;
+    } : () => 1e9;
+    if (shape) this.bounds = [30, 60, BW - 30, BH - 20];
+    this.ext = []; this.solids = []; this.props = {}; this.grade2 = null;
 
     // ---------- trees
     const tall = side ? 2.4 : 1;
@@ -71,7 +80,9 @@ export class World {
       else {
         pr = M.trees * smooth(0.44, 0.64, fbm(x * 0.007, y * 0.007 / ysc, seed + 5, 2));
         const bd = Math.min(x, BW - x, y / ysc * 0.7, (BH - y) / ysc);
-        if (bd < 120) pr = Math.max(pr, 0.95 - bd / 120 * 0.45);
+        if (shape) { const ins = inside(x, y); pr = ins < 0 ? clamp(0.5 - ins / 45, 0, 0.97) : pr * smooth(4, 40, ins); }
+        else if (bd < 120) pr = Math.max(pr, 0.95 - bd / 120 * 0.45);
+        for (const c of clear) if (Math.hypot(x - c[0], (y - c[1]) / ysc) < c[2]) pr = 0;
       }
       if (pathD(x, y, wb) > -9 || waterD(x, y, wb) > -12) pr = 0;
       if (Math.hypot(x - M.start[0], (y - M.start[1]) / ysc) < 40) pr = 0;
@@ -167,6 +178,14 @@ export class World {
       else if (r > 0.973 && !side) put(x, y, pk(logs));
     }
     if (side) for (let x = 0; x < BW; x += 9 + R() * 12) put(x, 2 + R() * 5, R() < 0.6 ? pk(bushes) : pk(ferns)); // hide the horizon seam
+    // authored landmarks: { id, type, x, y } -> a sprite in the depth-sorted scene, findable as world.props[id]
+    const mkProp = { den: () => SP.genDen(R, S, P, {}), log: o => SP.genLog(R, S, P, { len: o.len || 34 }), rock: o => SP.genRock(R, S, P, { r: o.r || 12, moss: true }), bush: o => SP.genBush(R, S, P, { r: o.r || 12, dots: o.dots ? rgb(o.dots) : 0 }) };
+    for (const o of M.props || []) {
+      const s = mkProp[o.type](o), it = { k: 0, x: o.x, y: o.y, s, ph: 0 };
+      buckets[clamp((o.x / BC) | 0, 0, bcols - 1) + clamp((o.y / BC) | 0, 0, brows - 1) * bcols].push(it);
+      this.props[o.id] = Object.assign({ item: it }, o);
+      if (o.solid !== false && s.rad) this.solids.push([o.x, o.y - (o.type === 'den' ? 8 : 0), o.type === 'den' ? s.rad : s.rad * 0.7]);
+    }
 
     // ---------- inhabitants
     this.setBear();
@@ -177,7 +196,7 @@ export class World {
     const spot = (near) => {
       for (let i = 0; i < 60; i++) {
         const x = this.bounds[0] + R() * (this.bounds[2] - this.bounds[0]), y = this.bounds[1] + R() * (this.bounds[3] - this.bounds[1]);
-        if (this.kindAt(x, y) !== 2 && (!near || Math.hypot(x - this.bear.x, (y - this.bear.y) / ysc) < near)) return [x, y];
+        if (this.kindAt(x, y) !== 2 && inside(x, y) > 10 && (!near || Math.hypot(x - this.bear.x, (y - this.bear.y) / ysc) < near)) return [x, y];
       }
       return [M.start[0] + 30, M.start[1]];
     };
@@ -289,7 +308,15 @@ export class World {
   }
 
   // ---------- input
-  pointer(x, y, down) { this.ptr.x = x; this.ptr.y = y; if (down !== undefined) { this.ptr.down = down; if (down) this.setTarget(); } }
+  pointer(x, y, down) {
+    this.ptr.x = x; this.ptr.y = y;
+    if (down === undefined) return;
+    this.ptr.down = down;
+    if (!down) return;
+    const wx = x + this.cam.x, wy = y + (this.side ? -this.horizon : this.cam.y);
+    for (const e of this.ext) if (e.tap && e.tap(wx, wy)) { this.ptr.down = false; return; }
+    this.setTarget();
+  }
   setTarget() {
     const b = this.bear, B = this.bounds;
     b.tx = clamp(this.ptr.x + Math.round(this.cam.x), B[0], B[2]);
@@ -302,7 +329,9 @@ export class World {
   // ---------- simulation
   update(dt) {
     const t = this.t += dt, b = this.bear, ysc = this.ysc, R = this.R, B = this.bounds;
-    if (this.ptr.down) this.setTarget();
+    if (this.ptr.down && !b.lock) this.setTarget();
+    if (b.lock) b.go = false;
+    const ox = b.x, oy = b.y;
     let dx = b.tx - b.x, dy = (b.ty - b.y) / ysc, d = Math.hypot(dx, dy);
     b.wet = this.kindAt(b.x, b.y) === 2;
     if (b.go && d > 2) {
@@ -321,7 +350,15 @@ export class World {
         const dd = Math.hypot(ex, ey), r = tr.s.rad + 5;
         if (dd < r && dd > 0.01) { b.x += ex / dd * (r - dd); b.y += ey / dd * (r - dd) * ysc; }
       }
+      for (const so of this.solids) {
+        const ex = b.x - so[0], ey = (b.y - so[1]) / ysc, dd = Math.hypot(ex, ey), r = so[2] + 5;
+        if (dd < r && dd > 0.01) { b.x += ex / dd * (r - dd); b.y += ey / dd * (r - dd) * ysc; }
+      }
       b.x = clamp(b.x, B[0], B[2]); b.y = clamp(b.y, B[1], B[3]);
+      if (this.inside(b.x, b.y) < -5) { // the forest wall: slide along it, or stop
+        if (this.inside(b.x, oy) >= -5) b.y = oy; else if (this.inside(ox, b.y) >= -5) b.x = ox; else { b.x = ox; b.y = oy; }
+        if (Math.hypot(b.x - ox, b.y - oy) < sp * dt * 0.2) { b.stuck = (b.stuck || 0) + dt; if (b.stuck > 0.4) { b.go = false; b.stuck = 0; } } else b.stuck = 0;
+      }
       if (b.wet && R() < dt * 5) this.ripples.push({ x: b.x + (R() - 0.5) * 10, y: b.y + 1, t: 0 });
     } else { b.go = false; b.moving = false; b.idle += dt; b.ph = (b.ph + dt * 0.3 * this.bearC.gait.idleRate) % 1; if (b.wet && R() < dt * 0.8) this.ripples.push({ x: b.x, y: b.y + 1, t: 0 }); }
     b.blink -= dt; if (b.blink < -0.14) b.blink = 2 + R() * 4;
@@ -363,6 +400,7 @@ export class World {
     for (const r of this.ripples) r.t += dt;
     if (this.ripples.length && this.ripples[0].t > 1.4) this.ripples.shift();
     if (this.glints.length && R() < dt * 0.6) { const g = this.glints[(R() * this.glints.length) | 0]; this.ripples.push({ x: g[0], y: g[1], t: 0 }); }
+    for (const e of this.ext) if (e.update) e.update(dt);
     for (const e of this.emotes) e.t += dt;
     if (this.emotes.length && this.emotes[0].t > 1.8) this.emotes.shift();
 
@@ -412,7 +450,7 @@ export class World {
       const sp = c.state === 'flee' ? D.fleeSpeed : D.speed;
       const tx = c.tx - c.x, ty = (c.ty - c.y) / ysc, td = Math.hypot(tx, ty);
       const nx = c.x + tx / (td + 0.01) * sp * dt, ny = c.y + ty / (td + 0.01) * sp * dt * ysc;
-      if (td < 2 || this.kindAt(nx, ny) === 2) { c.state = 'idle'; c.t = 1 + R() * 3; return; }
+      if (td < 2 || this.kindAt(nx, ny) === 2 || this.inside(nx, ny) < 0) { c.state = 'idle'; c.t = 1 + R() * 3; return; }
       c.x = nx; c.y = ny;
       let da = Math.atan2(ty, tx) - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -dt * 10, dt * 10);
       c.ph = (c.ph + dt * sp / D.stride) % 1;
@@ -482,6 +520,7 @@ export class World {
     for (const c of this.critters) if (c.x > cx - 30 && c.x < cx + W + 30) vis.push(c);
     for (const c of this.cubs) vis.push(c);
     vis.push(b);
+    for (const e of this.ext) if (e.things) for (const th of e.things(cx, cy, W, H)) vis.push(th);
     vis.sort((p, q) => p.y - q.y);
     for (const it of vis) {
       const sx = Math.round(it.x) - cx, sy = Math.round(it.y) - cy;
@@ -492,6 +531,7 @@ export class World {
         else if (s.f.length === 2) f = Math.sin(t * 4 + it.ph * 3) > 1 - this.gust(it.x, it.y, t) * 1.2 ? 1 : 0;
         ctx.drawImage(s.f[f], sx - s.ax, sy - s.ay + (s.flat ? Math.round(Math.sin(t * 1.5 + it.ph) * 0.6) : 0));
       } else if (it.k === 1) this.drawTree(ctx, it.s, sx, sy, it.x, it.y, it.ph, it.a);
+      else if (it.k === 3) { const [ax, ay] = fine(it.x, it.y); it.draw(ctx, ax, ay, this); }
       else { const [ax, ay] = fine(it.x, it.y); if (it === b) this.drawBear(ctx, ax, ay); else this.drawCritter(ctx, it, ax, ay); }
     }
     ctx.globalAlpha = 1;
@@ -564,7 +604,11 @@ export class World {
       const r = this.frameR;
       this.frame.forEach((s, i) => this.drawTree(ctx, s, i ? W - (r * 0.2 | 0) : (r * 0.2 | 0), s.ay - s.cTop + (r * 1.15 | 0), i * 400, 0, i * 2, 1, true));
     }
+    if (this.grade2) { const g = this.grade2; ctx.globalCompositeOperation = g[0]; ctx.globalAlpha = g[2]; ctx.fillStyle = g[1]; ctx.fillRect(0, 0, W + 1, H + 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     ctx.drawImage(this.vig, 0, 0);
+    // extensions draw last, in screen art-pixels; fine(wx, wy) maps a world point to the screen
+    const view = { W, H, fine, cx, cy, q, t };
+    for (const e of this.ext) if (e.overlay) e.overlay(ctx, view);
   }
 
   drawTree(ctx, s, sx, sy, wx, wy, ph, a, noTrunk) {

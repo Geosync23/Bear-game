@@ -1,5 +1,7 @@
 import { STYLES } from './styles.js';
 import { World } from './world.js';
+import { DEN_MEADOW } from './areas.js';
+import { attach } from './game.js';
 import { Creature, setBear } from './creatures.js';
 
 const $ = id => document.getElementById(id);
@@ -28,10 +30,11 @@ STYLES.forEach((s, i) => {
 
 async function show(i) {
   const my = ++token;
-  i = (i + STYLES.length) % STYLES.length;
-  const S = STYLES[i];
+  const play = i === 'play';
+  if (!play) i = (i + STYLES.length) % STYLES.length;
+  const S = play ? DEN_MEADOW : STYLES[i];
   if (scene && scene.dispose) scene.dispose();
-  scene = null; cur = i;
+  scene = null; cur = play ? -2 : i;
   menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex';
   load.textContent = 'Growing a forest…';
   $('name').textContent = S.name;
@@ -42,7 +45,7 @@ async function show(i) {
   try {
     let sc;
     if (S.mode === '3d') { const m = await import('./scene3d.js'); sc = new m.Scene3D(cv3, W, H); }
-    else sc = new World(S, W, H, q);
+    else { sc = new World(S, W, H, q); if (play) attach(sc); }
     if (my !== token) { if (sc.dispose) sc.dispose(); return; }
     scene = sc;
   } catch (e) {
@@ -65,8 +68,8 @@ function home() {
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
 }
 $('back').onclick = home;
-$('prev').onclick = () => show(cur - 1);
-$('next').onclick = () => show(cur + 1);
+$('prev').onclick = () => show(cur < 0 ? 0 : cur - 1);
+$('next').onclick = () => show(cur < 0 ? 0 : cur + 1);
 
 const pt = e => [e.clientX / scale, e.clientY / scale];
 stage.addEventListener('pointerdown', e => { if (!scene) return; stage.setPointerCapture(e.pointerId); const [x, y] = pt(e); scene.pointer(x, y, true); hint.style.opacity = 0; });
@@ -104,8 +107,9 @@ function drawSplash(now) {
   for (const [, x, y, , , ] of fam) for (let j = -4; j <= 4; j++) { const w = (x === 132 ? 56 : 26) * Math.sqrt(1 - (j / 4.5) ** 2); fctx.fillRect(Math.round(x - w), y + j, Math.round(w * 2), 1); }
   for (const [C, x, y, dir, off] of fam) fctx.drawImage(C.sprite(dir, 'idle', Math.floor((now / 1000 * 0.32 + off) * C.frames) % C.frames, (now / 1000 + off * 7) % 4.2 < 0.15), x - C.ax, y - C.ay);
 }
-splash.onclick = () => { splash.style.display = 'none'; };
+splash.onclick = () => { splash.style.display = 'none'; show('play'); };
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
+else if (location.hash === '#play') { splash.style.display = 'none'; show('play'); }
 window.__bear = { get scene() { return scene; } };

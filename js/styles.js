@@ -1,7 +1,7 @@
 // The six looks. Ramps run dark -> light.
 const FLOWERS = ['#e8402a', '#ff8a1f', '#ffd23a', '#ff7ab0', '#9a5ae0', '#fff6e8', '#5aa0ff'];
 
-const ALL = [
+export const ALL = [
   {
     id: 'golden', name: 'Golden Hour Grove', blurb: 'Warm sun shafts, rim-lit trunks, drifting pollen', mode: 'iso',
     ysc: 0.5, light: [0.62, -0.78], speckle: 0.5, dither: 0.4, seed: 11, leafRim: true,

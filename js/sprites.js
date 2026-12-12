@@ -238,6 +238,18 @@ export function genRock(R, S, P, o) {
   return { f: [b.toCanvas()], ax, ay, w: W, h: H, rad: rx * 0.75 };
 }
 
+// the den: a mossy boulder with a dark mouth at its foot
+export function genDen(R, S, P, o) {
+  const r = o.r || 44, rock = genRock(R, S, P, { r, moss: true }), c = rock.f[0], x = c.getContext('2d');
+  const mw = r * 0.42, mh = r * 0.5, cx = rock.ax + 3, by = rock.ay - 1, dk = ['#07090c', '#12161c', '#1f2630'];
+  for (let j = 0; j < mh; j++) {
+    const w = Math.round(mw * Math.sqrt(1 - (j / mh) ** 2));
+    x.fillStyle = dk[2]; x.fillRect(cx - w - 1, by - j, w * 2 + 2, 1);
+    x.fillStyle = j < 3 ? dk[1] : dk[0]; x.fillRect(cx - w, by - j, w * 2, 1);
+  }
+  return Object.assign(rock, { rad: r * 0.8, mouth: [3, 2] });
+}
+
 export function genLog(R, S, P, o) {
   const len = o.len, r = 4 + ((R() * 2) | 0), W = len + 10, H = r * 2 + 8, ax = W >> 1, ay = H - 3;
   const b = new Buf(W, H), tr = P.trunk, g = P.grass, seed = (R() * 1e6) | 0, x0 = 4, cy = ay - r;
