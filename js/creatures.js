@@ -576,6 +576,9 @@ MODELS.owl = { box: [34, 36, 17, 31], out: '#16100c', frames: 6, look: { fur: 'n
 MODELS.owlet = { box: [34, 36, 17, 31], out: '#2a2620', frames: 6, look: { fur: 'noise', furAmt: 0.35, scale: 0.92 },
   ramps: { fur: ['#6a665e', '#8e8a80', '#b2aea2', '#d2cec2', '#ecebe0'], pale: ['#c4c0b4', '#e6e4d8', '#ffffff'], wing: ['#56524a', '#76726a', '#96928a', '#b6b2a8'], eye: ['#b87a08', '#f0b818', '#ffe060'], dark: ['#0c0806', '#181210', '#241a16'] }, build: owl(true) };
 
+// the keeper of the mushroom lights: a hedgehog, drawn larger so he can be found in the dark
+MODELS.keeper = Object.assign({}, MODELS.hedgehog, { look: Object.assign({}, MODELS.hedgehog.look, { scale: ((MODELS.hedgehog.look || {}).scale || 1) * 1.5 }) });
+
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 

@@ -49,13 +49,17 @@ export function install(G) {
   const T = G.tutorial = { tips: [], cur: null, a: 0, gap: 1.2, age: 0, walked: 0, far: 0, glint: 0, curio: null };
   // `wait` = seconds it must have been relevant before it shows: an animal usually says it first,
   // and the tooltip is only the fallback if the player still has not done the thing.
-  const tip = (id, text, when, done, max = 14, wait = 0) => T.tips.push({ id, text, when, done, max, wait, elig: 0, shown: 0, over: false });
+  // a tip that has been dealt with is dealt with for the whole game, not once per area
+  let seen = []; try { seen = JSON.parse(localStorage.getItem('bear-tips') || '[]') || []; } catch (e) { seen = []; }
+  const keep = () => { try { localStorage.setItem('bear-tips', JSON.stringify(T.tips.filter(t => t.over).map(t => t.id))); } catch (e) { /* not remembered */ } };
+  const den = G.area === 'den-meadow', walked = () => T.tips[0].over || !den;
+  const tip = (id, text, when, done, max = 14, wait = 0) => T.tips.push({ id, text, when, done, max, wait, elig: 0, shown: 0, over: seen.includes(id) });
   const nearAny = (list, r, ok) => list.some(o => (!ok || ok(o)) && dist(b.x, b.y, o.x, o.y) < r);
   const F = () => G.food || {};
   let prog0 = null;
-  tip('walk', 'Tap to walk. Hold to keep going.', () => G.area === 'den-meadow', () => T.walked > 40, 1e9);
+  tip('walk', 'Tap to walk. Hold to keep going.', () => den, () => T.walked > 40, 1e9);
   tip('eat0', 'Tap the berry bush.', () => { const g = G.life && G.life.guide; return !!g && g.state === 'bush' && g.t > 20; }, () => { const g = G.life && G.life.guide; return !g || !g.bush || g.bush.bites >= 4 || (g.state !== 'bush' && g.state !== 'come' && g.state !== 'tobush' && g.state !== 'wait'); }, 30);
-  tip('stream', 'Follow the stream.', () => T.tips[0].over, () => {
+  tip('stream', 'Follow the stream.', () => den && T.tips[0].over, () => {
     const p = nearestOn([trail], b.x, b.y); if (prog0 === null) prog0 = p[3];
     return p[3] - prog0 > 250 && p[0] < 90;
   }, 20, 45); // the songbird says this and leads the way; words only if that has not worked
@@ -66,8 +70,8 @@ export function install(G) {
   tip('rub', 'Tap the tree for a scratch.', () => { const r = F().rubTree; return !!r && dist(b.x, b.y, r.x, r.y) < 54; }, () => noted('rub'), 12, 6);
   tip('nurse', 'Sit still. Hungry cubs will feed.', () => !b.moving && b.idle > 1.2 && !F().act && G.needs && w.cubs.some(c => G.needs.get(c).hunger > 0.55), () => noted('nurse'), 12);
   // said once, early: the water is the way on, and everything off it is worth a look
-  tip('paths', 'The stream leads on. Side paths lead to stories.', () => T.tips[0].over && T.walked > 260, () => false, 8, 3);
-  tip('call', 'Tap her to call the cubs.', () => T.tips[0].over && w.cubs.some(c => (!c.lead || c.leadBy === 'curio') && dist(c.x, c.y, b.x, b.y) > 90), () => noted('call'), 10);
+  tip('paths', 'The stream leads on. Side paths lead to stories.', () => walked() && T.walked > 110 && !(G.life && G.life.opening) && !(G.events && G.events.busy), () => false, 8, 2);
+  tip('call', 'Tap her to call the cubs.', () => walked() && w.cubs.some(c => (!c.lead || c.leadBy === 'curio') && dist(c.x, c.y, b.x, b.y) > 90), () => noted('call'), 10);
   tip('stand', 'Hold on her to stand up and look around.', () => T.age > 40, () => noted('stand'), 10);
   tip('sleep', 'Find a place to sleep.', () => G.day && G.day.t > 0.66, () => G.day && G.day.phase === 'night', 12, 14);
   // the first time an animal with a story speaks: a gold ring round the bubble means it is worth staying
@@ -143,7 +147,7 @@ export function install(G) {
       const mv = Math.hypot(b.x - lx, b.y - ly); if (mv < 30) T.walked += mv; lx = b.x; ly = b.y;
       const night = G.day && G.day.phase === 'night';
       // retire whatever has been done, whether or not it was ever shown
-      for (const t of T.tips) { if (!t.over && (t.done() || t.shown > t.max)) t.over = true; if (!t.over && t.when()) t.elig += dt; }
+      for (const t of T.tips) { if (!t.over && (t.done() || t.shown > t.max)) { t.over = true; keep(); } if (!t.over && t.when()) t.elig += dt; }
       const busy = G.events && G.events.busy; // an encounter is talking: tips wait
       if (T.cur && (T.cur.over || night || !T.cur.when() || (busy && T.cur.id !== 'walk' && T.cur.id !== 'listen'))) T.cur = null;
       // something more to the point has come up (she has reached a log while being told to stand)

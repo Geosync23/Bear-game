@@ -101,7 +101,7 @@ $('next').onclick = () => show(cur < 0 ? 0 : cur + 1);
 
 const pt = e => [e.clientX / scale, e.clientY / scale];
 // two fingers (or the wheel) zoom; one finger walks
-const touches = new Map(); let pinch = null;
+const touches = new Map(); let pinch = null, walk0 = null;
 function setZoom(z) {
   z = Math.max(0.7, Math.min(2.6, z)); if (z === zoom) return;
   const q0 = q, s0 = scale; zoom = z;
@@ -114,8 +114,13 @@ stage.addEventListener('pointerdown', e => {
   audio.unlock(); if (!scene) return; stage.setPointerCapture(e.pointerId);
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   const [x, y] = pt(e);
-  if (touches.size === 2) { pinch = { d: spread(), z: zoom }; scene.pointer(x, y, false); return; }
+  if (touches.size === 2) { // a second finger: this is a pinch, and the walk the first finger began is called off
+    pinch = { d: spread(), z: zoom }; scene.pointer(x, y, false);
+    const b = scene.bear; if (b && walk0) { b.go = walk0.go; b.tx = walk0.tx; b.ty = walk0.ty; }
+    return;
+  }
   if (pinch) return;
+  { const b = scene.bear; walk0 = b ? { go: b.go, tx: b.tx, ty: b.ty } : null; }
   scene.pointer(x, y, true); hint.style.opacity = 0;
 });
 stage.addEventListener('pointermove', e => {

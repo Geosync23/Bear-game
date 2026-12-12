@@ -7,7 +7,8 @@ export function install(G) {
   const cubPose = (c, p) => { if (p) { c.pose = p; c.poseBy = 'm'; } else if (c.poseBy === 'm') { c.pose = null; c.poseBy = null; } };
   w.ext.push({
     tap(wx, wy) {
-      if (b.lock || Math.abs(wx - b.x) > 13 || wy < b.y - 24 || wy > b.y + 5) return false;
+      // her body, not the air above her back: a tap just ahead of her nose is a step, not a call
+      if (b.lock || Math.abs(wx - b.x) > 11 || wy < b.y - 19 || wy > b.y + 3) return false;
       M.active = true; M.hold = 0; b.go = false; return true;
     },
     update(dt) {

@@ -71,7 +71,8 @@ export function install(G) {
       // now and then a star goes over
       if (star.t > 0) { const u = 1 - star.t / 0.9, x = star.x * W + u * 46, y = 30 + star.y * H + u * 18; for (let k = 0; k < 9; k++) dot(ctx, x - k * 2, y - k * 0.8, '#eaf4ff', (1 - k / 9) * Math.sin(u * Math.PI)); }
       // the family carrying spore-light
-      if (NS.glow > 0) { const a = Math.min(1, NS.glow / 3); ctx.globalCompositeOperation = 'lighter'; for (const e of [b, ...w.cubs]) { const [sx, sy] = v.fine(e.x, e.y - (e === b ? 9 : 5)), R0 = e === b ? 15 : 8; for (let j = -R0 * 0.6; j <= R0 * 0.6; j++) { const hw = Math.sqrt(Math.max(0, R0 * R0 - (j / 0.6) ** 2)); ctx.globalAlpha = 0.07 * a; ctx.fillStyle = '#7af0e0'; ctx.fillRect(Math.round(sx - hw), Math.round(sy + j), Math.round(hw * 2), 1); } for (let i = 0; i < (e === b ? 12 : 6); i++) { const tw = Math.sin(t * 3 + i * 1.9 + e.x * 0.1); if (tw > 0) dot(ctx, sx + (hash2(i, 1, 21) - 0.5) * R0 * 1.5, sy + (hash2(i, 2, 21) - 0.5) * R0 * 0.9 - 1, '#b8fff0', a * tw); } } ctx.globalCompositeOperation = 'source-over'; }
+      if (NS.glow > 0) { const a = Math.min(1, NS.glow / 3); for (const e of [b, ...w.cubs]) { const [sx, sy] = v.fine(e.x, e.y - (e === b ? 9 : 5)), R1 = (e === b ? 17 : 9) + Math.sin(t * 5) * 1.2, n = e === b ? 30 : 18; for (let i = 0; i < n; i++) { const an = i / n * TAU + t * 0.7; dot(ctx, sx + Math.cos(an) * R1, sy + Math.sin(an) * R1 * 0.62, i % 2 ? '#ffffff' : '#9afff0', a * 0.9); } for (let i = 0; i < (e === b ? 7 : 3); i++) { const u = (t * 0.5 + i * 0.31) % 1; dot(ctx, sx + (hash2(i, 7, 41) - 0.5) * R1 * 1.6 + Math.sin(t * 2 + i) * 2, sy + 4 - u * 22, '#eafffa', a * Math.sin(u * Math.PI)); } }
+        ctx.globalCompositeOperation = 'lighter'; for (const e of [b, ...w.cubs]) { const [sx, sy] = v.fine(e.x, e.y - (e === b ? 9 : 5)), R0 = e === b ? 15 : 8; for (let j = -R0 * 0.6; j <= R0 * 0.6; j++) { const hw = Math.sqrt(Math.max(0, R0 * R0 - (j / 0.6) ** 2)); ctx.globalAlpha = 0.07 * a; ctx.fillStyle = '#7af0e0'; ctx.fillRect(Math.round(sx - hw), Math.round(sy + j), Math.round(hw * 2), 1); } for (let i = 0; i < (e === b ? 12 : 6); i++) { const tw = Math.sin(t * 3 + i * 1.9 + e.x * 0.1); if (tw > 0) dot(ctx, sx + (hash2(i, 1, 21) - 0.5) * R0 * 1.5, sy + (hash2(i, 2, 21) - 0.5) * R0 * 0.9 - 1, '#b8fff0', a * tw); } } ctx.globalCompositeOperation = 'source-over'; }
       ctx.globalAlpha = 1;
     },
   });
@@ -91,7 +92,7 @@ export function install(G) {
   const flying = (e, dt) => { const f = e.fl; if (!f) return false; f.u = Math.min(1, f.u + dt / f.T); const u = f.u * f.u * (3 - 2 * f.u); e.x = f.fx + (f.gx - f.fx) * u; e.y = f.fy + (f.gy - f.fy) * u; e.z = f.fz + (f.gz - f.fz) * u + Math.sin(u * Math.PI) * 14; e.pose = 'fly'; e.ph = (e.ph + dt * 2.4) % 1; e.mv = true; if (f.u >= 1) { e.fl = null; e.pose = null; e.z = f.gz; } return true; };
   const st0 = P(w.S.world.start), TR = P(sp.owlTree || [270, 1480]), JN = { x: 540, y: 1460 };
   const OWL = {
-    id: 'owlet', first: 'arrive', leave: 230, back: 130,
+    id: 'owlet', first: 'arrive', leave: 330, back: 190,
     home(E) { const s = E.state; return s === 'hunt' || s === 'herd' ? E.chick : s === 'climb' || s === 'thanks' ? TR : E.owl; },
     setup(E) {
       E.snag1 = { k: 3, x: st0.x - 34, y: st0.y - 66, h: 26, draw: drawSnag }; E.snag2 = { k: 3, x: JN.x - 14, y: JN.y - 26, h: 24, draw: drawSnag }; E.tree = { k: 3, x: TR.x, y: TR.y, draw: drawOwlTree };
@@ -106,7 +107,7 @@ export function install(G) {
       else if (E.state === 'climb') { E.cl = 0; E.say(E.owl, ['She cannot climb air, bear.']); }
       else if (E.state === 'lead' || E.state === 'ask') E.say(E.owl, ['Bear. Please.']);
     },
-    back2(E) { if (E.state === 'herd') E.say(E.owl, ['Good. Behind her, and walk her to my tree.']); else if (E.state === 'climb') E.say(E.owl, ['Against the trunk. Stand tall.']); },
+    back2(E) { if (E.state === 'ask' || E.state === 'lead') { E.say(E.owl, ['Bear. This way. My small one is on the ground.']); G.sfx('hoot', { x: E.owl.x, y: E.owl.y }); } else if (E.state === 'herd') E.say(E.owl, ['Good. Behind her, and walk her to my tree.']); else if (E.state === 'climb') E.say(E.owl, ['Against the trunk. Stand tall.']); },
     idle(E, dt) {
       const owl = E.owl; if (!flying(owl, dt) && owl.pose !== 'talk') owl.pose = null;
       if (E.done) { // home on the branch, the two of them
@@ -126,7 +127,7 @@ export function install(G) {
         },
       },
       roost: { // she is ahead of you; she comes down again where the path to her tree leaves the trail
-        update(E) { const owl = E.owl; if (!owl.fl && !owl.hidden && E.t > 1.7) owl.hidden = true; if (owl.hidden && E.bearAt(JN.x, JN.y + 30, 150) && !sleeping()) { owl.hidden = false; owl.x = JN.x - 120; owl.y = JN.y - 120; owl.z = 60; flyTo(owl, E.snag2.x + 5, E.snag2.y + 0.5, 23, 1.3); E.go('ask'); } },
+        update(E) { const owl = E.owl; if (!owl.fl && !owl.hidden && E.t > 1.7) owl.hidden = true; if (owl.hidden && E.bearAt(JN.x, JN.y + 30, 120) && !sleeping()) { owl.hidden = false; owl.x = JN.x - 120; owl.y = JN.y - 120; owl.z = 60; flyTo(owl, E.snag2.x + 5, E.snag2.y + 0.5, 23, 1.3); E.go('ask'); } },
       },
       ask: {
         live: true,
@@ -198,13 +199,13 @@ export function install(G) {
       thanks: { // the best bed on the mountain, pale berries, and what she has seen from up here
         live: true,
         enter(E) {
-          soothe(150, 0.3); if (G.food && G.food.hint) E.after(9, () => G.food.hint('berries')); G.note('owlet', "The owl's owlet");
+          soothe(80, 0.3); if (G.food && G.food.hint) E.after(9, () => G.food.hint('berries')); G.note('owlet', "The owl's owlet");
           E.say(E.owl, ['She is up. She is up.', 'Thank you, bear.', 1.6,
             'Sleep under my tree, if you are tired. Dry needles. No wind.', 'And pale berries behind the root. Eat.', 2,
             'I have watched bears go up this way every spring.', 'The old one from the low den always slept under my tree.', 'She snored.', 2,
             'One more day of climbing. Then the trees stop.', 'The stream is east of here. You can hear it.', 'Keep it on one side, and go up.'], { delay: 0.8 });
         },
-        update(E, dt) { const owl = E.owl; owl.pose = E.talking ? 'talk' : null; E.face(owl, b.x, b.y, dt); if (!E.talking) E.go('after'); },
+        update(E, dt) { const owl = E.owl; owl.pose = E.talking ? 'talk' : null; E.face(owl, b.x, b.y, dt); if (!E.talking || (E.t > 8 && !E.near(TR, 120))) E.go('after'); },
       },
       after: {},
     },
@@ -258,7 +259,7 @@ export function install(G) {
     id: 'mushrooms', first: 'wait', leave: 250, back: 140,
     home(E) { return E.state === 'flies' && E.sw.mode !== 'home' ? { x: (MC.x + E.sw.x) / 2, y: (MC.y + E.sw.y) / 2 } : E.state === 'ask' || E.state === 'lead' ? E.kp : MC; },
     setup(E) {
-      E.kp = E.actor('hedgehog', MC.x - 124, MC.y - 36, { sh: 4, bh: 13, yaw: 2.6 });
+      E.kp = E.actor('keeper', MC.x - 124, MC.y - 36, { sh: 6, bh: 18, yaw: 2.6, voice: 'hedgehog' });
       const mk = (dx, dy, lit, o) => Object.assign({ k: 3, x: MC.x + dx, y: MC.y + dy, lit, draw: drawPatch }, o);
       E.src = mk(2, -6, true); E.dark = [mk(-58, 20, false), mk(54, -30, false), mk(66, 36, false)]; E.white = mk(-18, 26, true, { white: true, eaten: false });
       // the trodden patches really are dark: take the world's own glow off them until they are lit again
@@ -324,7 +325,7 @@ export function install(G) {
       feast: { // everything lit: the brightest place on the mountain, and something to eat
         live: true,
         enter(E) {
-          E.done = true; soothe(200, 0.3); G.note('mushrooms', 'The mushroom hollow'); G.sfx('chime', { x: MC.x, y: MC.y });
+          E.done = true; soothe(90, 0.3); G.note('mushrooms', 'The mushroom hollow'); G.sfx('chime', { x: MC.x, y: MC.y });
           for (let i = 0; i < 46; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()); w.glows.push([MC.x + Math.cos(a) * r * 96, MC.y + Math.sin(a) * r * 44 - 3]); }
           E.say(E.kp, ['There. THERE. That is how it should be.', 1.4, 'Eat. The white ones, by my foot.', 'Not the blue. Never the blue.', 2,
             'The lights are how small things find the stream at night.', 'Every patch points downhill, to the water.', 'When the lake freezes, far up, the lights go out.', 'That is how we know.', 'My mother kept them. Hers before her.', 2,
@@ -334,6 +335,7 @@ export function install(G) {
           const k = E.kp, W0 = E.white; k.pose = null; E.face(k, b.x, b.y, dt);
           if (E.eat > 0) { E.eat -= dt; cubs(true, [[W0.x - 10, W0.y + 7, W0.x, W0.y], [W0.x + 11, W0.y + 6, W0.x, W0.y]], ['eat', 'eat']); if (E.eat <= 0) { cubs(false); if (E.mine) { E.mine = false; b.lock = false; if (b.pose === 'eat') b.pose = null; } } }
           else if (E.want && !W0.eaten && E.bearAt(W0.x, W0.y + 7, 12) && !b.lock) { W0.eaten = true; W0.white = false; E.mine = true; b.lock = true; b.go = false; b.pose = 'eat'; E.eat = 3; G.sfx('munch', { x: W0.x, y: W0.y }); if (N) for (const n of WHO) N.feed(n, 0.45); }
+          if (E.t > 9 && E.eat <= 0 && !E.near(MC, 150)) { cubs(false); E.go('after'); return; } // she has heard enough
           if (!E.talking && E.eat <= 0) { if (!W0.eaten && E.once('eatnag')) { E.say(k, ['The white ones. Tap them. Go on.']); return; } if (W0.eaten || E.t > 70) E.go('after'); }
         },
       },
@@ -377,7 +379,7 @@ export function install(G) {
     setup(E) {
       E.fr = [E.actor('frog', stones[2].x + 3, stones[2].y - 9, { sh: 0, bh: 9, yaw: 1.2 }), E.actor('frog', WB.x + 14, WB.y + 12, { sh: 2, bh: 9, yaw: 0.3 }), E.actor('frog', EB.x - 4, EB.y + 14, { sh: 2, bh: 9, yaw: 2.6 })];
       E.tf = E.actor('frog', SIT.x + 26, SIT.y - 6, { sh: 2, bh: 9, yaw: 2.9 });
-      E.i = -1; E.back = 0; E.nagT = 10; E.sq = 2; E.seen = -99;
+      E.i = -1; E.back = 0; E.nagT = 10; E.sq = 2; E.seen = -99; E.stones = stones; E.EB = EB;
     },
     moss(E, x, y, pose) { const c = w.cubs[1]; c.called = 0; c.stray = null; c.lead = { x, y }; c.leadBy = 'event'; if (dist(c, c.lead) < 5) { c.pose = pose; c.poseBy = 'event'; c.yaw = Math.atan2((b.y - c.y) / ysc, b.x - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } },
     bram(E, x, y, pose, lx, ly) { const c = w.cubs[0]; c.called = 0; c.stray = null; c.lead = { x, y }; c.leadBy = 'event'; if (dist(c, c.lead) < 6) { c.pose = pose; c.poseBy = 'event'; c.yaw = Math.atan2((ly - c.y) / ysc, lx - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } },
@@ -394,26 +396,26 @@ export function install(G) {
           if (E.hop < 6) { CROSS.bram(E, stones[E.hop].x, stones[E.hop].y - 1, null, EB.x, EB.y); if (dist(c0, stones[E.hop]) < 7 || E.t > 2 + E.hop * 1.6) { E.hop++; if (fx()) fx().ripple(c0.x, c0.y, 0.5); } }
           else CROSS.bram(E, SIT.x, SIT.y, 'sit', TN.x - 14, TN.y + 4);
           CROSS.moss(E, WB.x, WB.y, 'sit');
-          if (!E.talking && E.hop >= 6) { E.say(E.fr[0], ['Cross first, bear. Then call him to you.', 'Tap yourself. He comes to your voice.', 'One stone a call. And stand still, or he will not trust it.'], { delay: 0.3 }); E.go('cross'); }
+          if (!E.talking && E.hop >= 6) { E.say(E.fr[0], ['Go a little ahead of him, bear, and call.', 'Tap yourself. He comes to your voice.', 'One stone a call. Stand still, or he will not trust it.'], { delay: 0.3 }); E.go('cross'); }
         },
       },
       cross: { // she goes over; then one stone for every call, as long as she is standing still on the far side
         live: true,
         enter(E) { E.i = -1; E.nagT = 14; },
         update(E, dt) {
-          const c1 = w.cubs[1], over = E.bearAt(EB.x, EB.y, 34), still = !b.moving;
+          const c1 = w.cubs[1], nx = E.i < 5 ? stones[E.i + 1] : EB, still = !b.moving, over = b.x > (E.i < 0 ? WB.x : stones[Math.min(5, E.i)].x) + 8 && E.bearAt(nx.x + 16, nx.y, 62); // a little ahead of him, where he can see her
           CROSS.bram(E, SIT.x, SIT.y, 'sit', TN.x - 14, TN.y + 4);
           const at = E.i < 0 ? WB : E.i > 5 ? { x: EB.x - 6, y: EB.y + 3 } : { x: stones[E.i].x, y: stones[E.i].y - 1 };
           CROSS.moss(E, at.x, at.y, E.i < 0 ? 'sit' : null);
           if (lastCall > E.seen && E.i < 6) { // she called
             E.seen = lastCall; const there = dist(c1, at) < 8;
-            if (!over) { if (!E.talking) E.say(E.fr[1], [E.once('side') ? 'From the far side, bear. Go over first.' : 'Other bank. Then call.']); }
+            if (!over) { if (!E.talking) E.say(E.fr[1], [E.once('side') ? 'Ahead of him, bear. Just past the next stone. Then call.' : 'Closer to him. One stone ahead.']); }
             else if (!still) { if (!E.talking) E.say(E.fr[2], ['Stand still when you call. He is watching your feet.']); }
             else if (there) { E.i++; E.back = 0; G.sfx('squeak', { x: c1.x, y: c1.y, vol: 0.7 }); if (E.i <= 5) { if (!E.talking || E.i > 2) E.say(E.fr[E.i % 3], [['One.'], ['Two stones.'], ['Three. He is shaking.'], ['Four!'], ['Five. Nearly, small one.'], ['Last one. Call him!']][E.i]); } else { if (fx()) { fx().heart(c1.x, c1.y, 10); fx().heart(b.x, b.y, 16); } E.say(E.fr[0], ['Over! He is over!'], { delay: 0.5 }); E.say(E.fr[1], ['Braver than me.'], { delay: 2.4 }); E.after(4.4, () => E.go('seek')); E.i = 7; } }
           }
           // if she walks off while he is out on the stones, he goes back the way he came
-          if (E.i >= 0 && E.i <= 5 && !E.bearAt(EB.x, EB.y, 120)) { E.back += dt; if (E.back > 2.2) { E.back = 0; E.i--; if (!E.talking) E.say(E.fr[1], [E.once('bk') ? 'He has gone back. He thought you were leaving.' : 'Back again. Stay where he can see you.']); } } else E.back = 0;
-          E.nagT -= dt; if (E.nagT < 0 && !E.talking && E.i < 6) { E.nagT = 13; E.say(E.fr[over ? 2 : 1], [over ? (E.once('tapn') ? 'Tap yourself, bear. Call him.' : 'Again. One call, one stone.') : 'Over you go. The stones will hold a bear. Probably.']); }
+          if (E.i >= 0 && E.i <= 5 && !E.bearAt(stones[E.i].x, stones[E.i].y, 130)) { E.back += dt; if (E.back > 2.2) { E.back = 0; E.i--; if (!E.talking) E.say(E.fr[1], [E.once('bk') ? 'He has gone back. He thought you were leaving.' : 'Back again. Stay where he can see you.']); } } else E.back = 0;
+          E.nagT -= dt; if (E.nagT < 0 && !E.talking && E.i < 6) { E.nagT = 13; E.say(E.fr[over ? 2 : 1], [over ? (E.once('tapn') ? 'Tap yourself, bear. Call him.' : 'Again. One call, one stone.') : (E.once('goon') ? 'Into the water, bear, one stone ahead of him. Then call.' : 'A little ahead of him. Then tap yourself.')]); }
         },
       },
       seek: { // and the loud one? East, squeaking at something
@@ -429,7 +431,7 @@ export function install(G) {
       pool: { // he was never lost. He found the moon
         live: true,
         enter(E) {
-          E.done = true; soothe(180, 0.25); if (N) N.add('mother', 'health', 0.12); G.note('crossing', 'The crossing in the dark'); G.sfx('chime', { x: TN.x, y: TN.y, vol: 0.6 });
+          E.done = true; soothe(90, 0.25); if (N) N.add('mother', 'health', 0.12); G.note('crossing', 'The crossing in the dark'); G.sfx('chime', { x: TN.x, y: TN.y, vol: 0.6 });
           E.say(E.tf, ['Shh. He is not lost.', 'He found the moon.', 1.4, 'It lives in this pool. Most nights.', 'He has been telling it things.', 2,
             'The lake is a pool like this one.', 'Only you cannot see the other side.', 'The moon goes there too. You will see.', 'My cousins went up, one spring. They do not write.', 2,
             'Sit a while. It is a good pool for sitting.', 'Then back over the stones, and up the stream. One more day.'], { delay: 0.6 });
@@ -439,7 +441,7 @@ export function install(G) {
           const sit = !b.moving && b.idle > 1.5 && E.near(SIT, 60);
           CROSS.bram(E, SIT.x, SIT.y, 'sit', TN.x - 14, TN.y + 4); if (sit) CROSS.moss(E, SIT.x + 13, SIT.y + 3, 'sit'); else if (w.cubs[1].leadBy === 'event') { const c = w.cubs[1]; c.lead = null; c.leadBy = null; if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } }
           if (sit && E.once('hearts') && fx()) { fx().heart(SIT.x + 6, SIT.y, 14); }
-          if (!E.talking && E.t > 20) { cubs(false); E.go('after'); }
+          if ((!E.talking && E.t > 20) || (E.t > 9 && !E.near(SIT, 130))) { cubs(false); E.go('after'); }
         },
       },
       after: {},
@@ -452,7 +454,7 @@ export function install(G) {
         const c0 = w.cubs[0], a = Math.atan2((c0.y - b.y) / ysc, c0.x - b.x), [bx, by] = v.fine(b.x, b.y - 8), r0 = Math.min(v.W * 0.42, 60);
         for (let k = 0; k < 3; k++) { const rr = r0 + k * 5 + (1 - E.ping) * 8; for (let i = -4; i <= 4; i++) { const aa = a + i * 0.06; dot(ctx, bx + Math.cos(aa) * rr, by + Math.sin(aa) * rr * 0.7, '#fff6c0', E.ping * (0.9 - k * 0.25)); } }
       }
-      if (E.state === 'cross' && !E.gone && E.i < 6) { const s = E.i < 5 ? stones[E.i + 1] : EB, [sx, sy] = v.fine(s.x, s.y - 1); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + t; dot(ctx, sx + Math.cos(a) * 8, sy + Math.sin(a) * 4, '#fff6c0', 0.3 + 0.4 * Math.sin(t * 4 + i)); } } // the next stone
+      if (E.state === 'cross' && !E.gone && E.i < 6) { const s = E.i < 5 ? stones[E.i + 1] : EB, [sx, sy] = v.fine(s.x, s.y - 1); { const [mx, my] = v.fine(s.x + 20, s.y + 3); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU - t; dot(ctx, mx + Math.cos(a) * 9, my + Math.sin(a) * 5, '#9afff0', 0.35 + 0.35 * Math.sin(t * 4 + i)); } } /* and where she should stand to call */ for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + t; dot(ctx, sx + Math.cos(a) * 8, sy + Math.sin(a) * 4, '#fff6c0', 0.3 + 0.4 * Math.sin(t * 4 + i)); } } // the next stone
       ctx.globalAlpha = 1;
     },
   };

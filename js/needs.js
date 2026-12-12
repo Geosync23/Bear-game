@@ -155,7 +155,8 @@ export function install(G) {
         const s = st[i], e = i ? cubs[i - 1] : b, k = i ? 1 : 0.5, u = ui[i];
         s.tired += dt * k * (rest ? -0.006 : b.moving ? (b.run ? 0.0034 : 0.0011) : 0);
         const wet = world.kindAt(e.x, e.y) === 2;
-        s.cold += dt * (wet ? (i ? 0.045 : 0.008) : -0.02);
+        // a swim chills a bear a little, never much: it tops out low, and a minute of dry walking clears it
+        if (wet) { const cap = i ? 0.3 : 0.18; if (s.cold < cap) s.cold = Math.min(cap, s.cold + dt * (i ? 0.03 : 0.008)); } else s.cold -= dt * 0.02;
         s.fear -= dt * (rest ? 0.05 : 0.025);
         for (const q of KEYS) s[q] = s[q] < 0 ? 0 : s[q] > 1 ? 1 : s[q];
         // health moves slowly: it only falls after food or comfort has been very low for a while

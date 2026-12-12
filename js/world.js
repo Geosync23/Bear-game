@@ -517,7 +517,9 @@ export class World {
     const vis = [], BC = this.BC;
     const x0 = Math.max(0, ((cx - 24) / BC) | 0), x1 = Math.min(this.bcols - 1, ((cx + W + 24) / BC) | 0);
     const y0 = Math.max(0, (cy / BC) | 0), y1 = Math.min(((this.BH / BC) | 0), ((cy + H + 26) / BC) | 0);
-    for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) { const a = this.buckets[bx + by * this.bcols]; for (let i = 0; i < a.length; i++) vis.push(a[i]); }
+    // a bucket is wider than a phone screen: only what can actually be seen goes on to be sorted and drawn
+    const vx0 = cx - 3, vx1 = cx + W + 3, vy0 = cy - 3, vy1 = cy + H + 3;
+    for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) { const a = this.buckets[bx + by * this.bcols]; for (let i = 0; i < a.length; i++) { const it = a[i], sp = it.s, hw = sp.w ? sp.w * 0.5 + 2 : 26; if (it.x + hw < vx0 || it.x - hw > vx1 || it.y < vy0 || it.y - (sp.h || 44) > vy1) continue; vis.push(it); } }
     const bsy = b.y - 10; let hidden = false;
     for (const tr of this.trees) {
       const s = tr.s;
@@ -601,10 +603,15 @@ export class World {
       ctx.globalAlpha = a * 0.1; ctx.fillRect(sx - 2, sy - 1, 5, 3); ctx.fillRect(sx - 1, sy - 2, 3, 5);
     }
     SCR();
-    for (let i = 0; i < this.rays.length; i++) {
-      const r = this.rays[i], span = W + r.w;
-      ctx.globalAlpha = S.fx.rayA * (0.55 + 0.45 * Math.sin(t * 0.4 + r.ph));
-      ctx.drawImage(r.cv, this.snap((((r.f * span - camX * 0.2) % span) + span) % span - r.w), 0);
+    if (this.rays.length) { // the shafts are added together small, then laid over the scene once: one full-screen pass, not one each
+      let rc = this.rayC; if (!rc || rc.width !== W + 2 || rc.height !== H) { rc = this.rayC = makeCanvas(W + 2, H); this.rayX = rc.getContext('2d'); this.rayX.imageSmoothingEnabled = false; }
+      const rx = this.rayX; rx.globalCompositeOperation = 'source-over'; rx.globalAlpha = 1; rx.clearRect(0, 0, W + 2, H); rx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < this.rays.length; i++) {
+        const r = this.rays[i], span = W + r.w;
+        rx.globalAlpha = S.fx.rayA * (0.55 + 0.45 * Math.sin(t * 0.4 + r.ph));
+        rx.drawImage(r.cv, Math.round((((r.f * span - camX * 0.2) % span) + span) % span - r.w), 0);
+      }
+      ctx.globalAlpha = 1; ctx.drawImage(rc, 0, 0);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     if (this.fog) ctx.drawImage(this.fog, 0, 0);
