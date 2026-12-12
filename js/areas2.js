@@ -25,7 +25,7 @@ const s2 = [[820, 40], [800, 240], [905, 470], [850, 700], [650, 900], [565, 112
 export const OLD_FOREST = Object.assign(base('golden'), {
   id: 'play2', name: 'The Old Forest', title: 'The Old Forest', area: 'old-forest', seed: 83, day: 2,
   world: {
-    w: 1500, h: 2720, start: [705, 2570], pathW: 9, streamW: 10, dapple: 0.4, trees: 0.6, tuft: 0.62, flowers: 0.2,
+    w: 1500, h: 2720, start: [664, 2572], pathW: 9, streamW: 10, dapple: 0.4, trees: 0.6, tuft: 0.62, flowers: 0.2,
     mix: { oak: 6, pine: 2, birch: 1, giant: 3 },
     shape: along(s2, 250, 150).concat([
       [300, 1500, 200, 120], [520, 1430, 170, 70],     // the honey glade, west
@@ -46,7 +46,7 @@ export const OLD_FOREST = Object.assign(base('golden'), {
     ],
   },
   spots: {
-    wake: [705, 2570], logs: ['log1', 'log2', 'log3', 'log4', 'log5'],
+    wake: [664, 2572], logs: ['log1', 'log2', 'log3', 'log4', 'log5'],
     digs: [[560, 2240], [1180, 1940], [1160, 880], [380, 1560], [760, 420]],
     riffle: [655, 905], rubTree: [1245, 2030],
     camps: [{ id: 'giants', x: 1270, y: 2040, kind: 'overhang' }, { id: 'fern', x: 1250, y: 850, kind: 'moss' }, { id: 'honey', x: 290, y: 1530, kind: 'moss' }, { id: 'bank', x: 760, y: 330, kind: 'open' }, { id: 'corner', x: 290, y: 2360, kind: 'moss' }],
@@ -65,7 +65,7 @@ const s3 = [[700, 40], [690, 230], [560, 430], [600, 650], [780, 840], [820, 106
 export const NIGHT_CLIMB = Object.assign(base('moon'), {
   id: 'play3', name: 'The Night Climb', title: 'The Night Climb', area: 'night-climb', seed: 97, day: 3, night: true,
   world: {
-    w: 1300, h: 2540, start: [645, 2400], pathW: 8, streamW: 9, dapple: 0.3, trees: 0.66, tuft: 0.5, flowers: 0.1,
+    w: 1300, h: 2540, start: [596, 2402], pathW: 8, streamW: 9, dapple: 0.3, trees: 0.66, tuft: 0.5, flowers: 0.1,
     mix: { oak: 2, pine: 7, birch: 0, giant: 1 },
     shape: along(s3, 205, 135).concat([
       [1000, 1960, 180, 120], [870, 1920, 130, 70],    // the mushroom hollow, east
@@ -85,7 +85,7 @@ export const NIGHT_CLIMB = Object.assign(base('moon'), {
     ],
   },
   spots: {
-    wake: [645, 2400], logs: ['log1', 'log2', 'log3'],
+    wake: [596, 2402], logs: ['log1', 'log2', 'log3'],
     digs: [[760, 2180], [1010, 1900], [330, 1470], [720, 760]],
     riffle: [606, 655], rubTree: [300, 1470],
     camps: [{ id: 'hollow', x: 1020, y: 1990, kind: 'moss' }, { id: 'owl', x: 270, y: 1530, kind: 'overhang' }, { id: 'tarn', x: 1000, y: 940, kind: 'open' }, { id: 'ledge', x: 320, y: 545, kind: 'overhang' }],
