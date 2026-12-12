@@ -115,7 +115,7 @@ const LINES = [
   [18.6, 21.8, 'All but one.'],
   [23, 28, 'Then, late, the stream found its voice again.'],
 ];
-const DUR = [31, 11.5, 7];
+const DUR = [31, 11.5, 8.5];
 const ease = u => { u = clamp(u); return u * u * (3 - 2 * u); };
 const ramp = a => a.map(hex);
 const SKY = ramp(['#141c44', '#1c2858', '#2a3670', '#40488a', '#5e5a9c', '#8a6ea6', '#b884a4', '#e09a98', '#f4b88e', '#fcd69a', '#fff0c0']);
@@ -191,7 +191,7 @@ export function install(G, opts) {
   const build = (W, H) => {
     I.W = W; I.H = H; comp = makeCanvas(W, H); cx2 = comp.getContext('2d'); cx2.imageSmoothingEnabled = false;
     M = mountains(W, H); beds = beds || card();
-    const fk = clamp(Math.min(W, H * 0.8) / 23, 5, 11); face = face || big('bear', fk / 3, w.S); face.k = fk; // drawn at 3x so the close-up keeps its pixels
+    const fk = clamp(Math.min(W, H * 0.8) / 15, 6, 16); face = face || big('bear', fk / 3, w.S); face.k = fk; // drawn at 3x so the close-up keeps its pixels
   };
   const cue = (name, fn) => { if (!I.cue[name]) { I.cue[name] = 1; fn(); } };
   const next = () => { I.shot++; I.st = 0; if (I.shot >= DUR.length) finish(); };
@@ -218,7 +218,7 @@ export function install(G, opts) {
       if (I.st > DUR[I.shot]) next();
     },
     overlay(ctx, v) {
-      if (I.done) { if (I.fade > 0) { ctx.globalAlpha = clamp(I.fade / 1.6); ctx.fillStyle = '#060405'; ctx.fillRect(0, 0, v.W + 1, v.H + 1); ctx.globalAlpha = 1; } return; }
+      if (I.done) { if (I.fade > 0) { ctx.globalAlpha = clamp(I.fade / 1.6); ctx.fillStyle = '#fffaf0'; ctx.fillRect(0, 0, v.W + 1, v.H + 1); ctx.globalAlpha = 1; } return; }
       const { W, H } = v, t = I.st; if (W !== I.W || H !== I.H) build(W, H);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       if (I.shot === 0) {
@@ -247,19 +247,20 @@ export function install(G, opts) {
         ctx.globalAlpha = 1;
       } else {
         // close on her, looking back into the dark. Nothing is said.
-        const k = face.k, c = ctx, dip = ease((t - 1.2) / 3.4) * k * 0.9, turn = false;
-        if (t > 4.4) cue('theme', () => G.music('begin'));
+        const k = face.k, c = ctx, dip = ease((t - 2.4) / 4) * k * 0.7, turn = false;
+        if (t > 7.6) cue('theme', () => G.music('begin'));
         for (let y = 0; y < H; y += 2) { const g = y / H; c.fillStyle = `rgb(${Math.round(26 + g * 16)},${Math.round(17 + g * 12)},${Math.round(13 + g * 6)})`; c.fillRect(0, y, W + 1, 2); }
         c.globalCompositeOperation = 'lighter'; // daylight from the mouth of the den, behind her
         for (let i = 0; i < 22; i++) { c.globalAlpha = 0.013; c.fillStyle = '#ffe9a8'; const r = (0.12 + i * 0.035) * Math.max(W, H); for (let y = -r; y < r; y += 2) { const hw = Math.sqrt(r * r - y * y) * 0.8; c.fillRect(Math.round(W * 1.04 - hw), Math.round(H * 0.4 + y), Math.round(hw * 2), 2); } }
         c.globalAlpha = 0.5; c.fillStyle = '#fff2c0'; for (let i = 0; i < 18; i++) c.fillRect(Math.round((hash2(i, 1, 3) * W + t * (2 + i % 3)) % W), Math.round(H * (0.15 + hash2(i, 2, 3) * 0.6) + Math.sin(t * 0.8 + i) * 3), 1, 1);
         c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-        const blink = (t > 1.9 && t < 2.4) || (t > 3.8 && t < 5.4); // one blink, then a long one
+        const blink = t > 2.6; // her eyes close, and stay closed // one blink, then a long one
         const spr = face.sprite(turn ? 0 : 7, 'idle', Math.floor(((t * 0.22) % 1) * face.frames), blink);
-        const hx = -7.5, px = Math.round(W / 2 - hx * k - face.ax * 3 - ease(t / 6.5) * k * 0.8), py = Math.round(H * 0.46 + 11.5 * k - face.ay * 3 + dip);
+        const hx = -10.2, px = Math.round(W / 2 - hx * k - face.ax * 3 - ease(t / 6.5) * k * 0.8), py = Math.round(H * 0.46 + 11.5 * k - face.ay * 3 + dip);
         c.drawImage(spr, px, py, spr.width * 3, spr.height * 3);
         c.globalCompositeOperation = 'soft-light'; c.globalAlpha = 0.25; c.fillStyle = '#ffd9a0'; c.fillRect(0, 0, W + 1, H + 1); c.globalCompositeOperation = 'source-over';
-        const fi = Math.max(1 - clamp(t / 1.1), clamp((t - DUR[2] + 0.9) / 0.9)); if (fi > 0) { c.globalAlpha = fi; c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1); }
+        const fi = 1 - clamp(t / 1.1); if (fi > 0) { c.globalAlpha = fi; c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1); }
+        const fl = clamp((t - DUR[2] + 0.18) / 0.18); if (fl > 0) { c.globalAlpha = fl; c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W + 1, H + 1); } // the flash
         c.globalAlpha = 1;
       }
     },

@@ -1,5 +1,5 @@
-// Sound. Everything is synthesized: a felt-piano voice and a soft string pad for the family's
-// theme, a stream that gets louder as you near it, birdsong, and small noises for small things.
+// Sound. The music and the small noises are synthesized. The forest itself is recorded: a real
+// stream that gets louder as you near it, birdsong by day, crickets by night, wind (audio/CREDITS.md).
 // Music is rare on purpose; the forest is the soundtrack.
 let AC = null, master = null, wet = null, noiseBuf = null, muted = false;
 try { muted = localStorage.getItem('bear-mute') === '1'; } catch (e) { /* no storage: sound stays on */ }
@@ -99,7 +99,7 @@ const CUES = {
 
 export function install(G) {
   const w = G.world, b = w.bear, ysc = w.ysc, streams = w.S.world.streams || [];
-  const st = { stream: null, sg: null, wind: null, wg: null, bird: 2, tick: 0, night: false, stepPh: 0 };
+  const st = { on: false, g: {}, src: [], tick: 0, night: false, stepPh: 0 };
   const ready = () => AC && AC.state === 'running';
   G.sfx = (name, o) => {
     if (!ready() || muted || !SFX[name]) return;
@@ -109,11 +109,16 @@ export function install(G) {
   };
   G.music = name => { if (ready() && CUES[name]) CUES[name](AC.currentTime + 0.05); };
   G.audio = { unlock, setMuted, isMuted, quiet: 0 }; // quiet > 0 hushes the forest (cutscenes)
-  const loop = (type, freq, q) => {
-    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-    s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-    s.connect(f); f.connect(g); g.connect(master); s.start();
-    return [s, g, f];
+  // recorded loops, fetched once sound is allowed; each sits behind its own gain
+  const startLoops = () => {
+    st.on = true;
+    for (const name of ['stream', 'birds', 'wind', 'night']) {
+      const g = st.g[name] = AC.createGain(); g.gain.value = 0; g.connect(master);
+      fetch(`audio/${name}.mp3`).then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => AC.decodeAudioData(a, ok, no))).then(buf => {
+        const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 0.06; src.loopEnd = buf.duration - 0.06;
+        src.connect(g); src.start(0, Math.random() * buf.duration * 0.5); st.src.push(src);
+      }).catch(() => { /* a missing recording is just silence */ });
+    }
   };
   const streamDist = () => {
     let m = 1e9;
@@ -125,24 +130,20 @@ export function install(G) {
     return m;
   };
   w.ext.push({
-    dispose() { for (const k of ['stream', 'wind']) if (st[k]) { try { st[k].stop(); } catch (e) { /* already stopped */ } st[k] = null; } },
+    dispose() { for (const src of st.src) { try { src.stop(); } catch (e) { /* already stopped */ } } st.src.length = 0; for (const k in st.g) st.g[k].disconnect(); },
     update(dt) {
       if (!ready()) return;
-      if (!st.stream) { let f; [st.stream, st.sg, f] = loop('bandpass', 1500, 0.5); [st.wind, st.wg] = loop('lowpass', 380, 0.3); st.sf = f; }
+      if (!st.on) startLoops();
       st.tick -= dt;
       const hush = G.audio.quiet > 0 ? 0 : 1, night = G.day && G.day.phase === 'night', late = G.day ? G.day.t : 0;
       if (st.tick <= 0) {
         st.tick = 0.25;
-        const d = streamDist(), near = Math.max(0, 1 - d / 330) ** 1.6;
-        st.sg.gain.setTargetAtTime((0.02 + 0.2 * near) * hush, AC.currentTime, 0.3);
-        st.sf.frequency.setTargetAtTime(1100 + near * 900, AC.currentTime, 0.3);
-        st.wg.gain.setTargetAtTime((0.035 + 0.03 * w.gust(b.x, b.y, w.t)) * (hush ? 1 : 2.2), AC.currentTime, 0.6);
+        const d = streamDist(), near = Math.max(0, 1 - d / 300) ** 2, dusk = Math.max(0, Math.min(1, (late - 0.8) / 0.14)), now = AC.currentTime;
+        st.g.stream.gain.setTargetAtTime((0.015 + 0.3 * near) * hush, now, 0.4);
+        st.g.birds.gain.setTargetAtTime(0.2 * (1 - dusk) * hush, now, 0.8);
+        st.g.night.gain.setTargetAtTime(0.16 * dusk * hush, now, 0.8);
+        st.g.wind.gain.setTargetAtTime((0.05 + 0.05 * w.gust(b.x, b.y, w.t)) * (hush ? 1 : 2.4), now, 0.6);
         G.audio.streamDist = d;
-      }
-      st.bird -= dt;
-      if (st.bird <= 0 && hush) { // birdsong thins toward dusk; crickets take the night
-        st.bird = late > 0.9 ? 0.25 + Math.random() * 0.4 : 0.5 + Math.random() * (2 + late * 5);
-        if (late > 0.9) tone(AC.currentTime, 0.04, 4300, 4300, 0.012, 'sine', 0.5); else SFX.chirp(AC.currentTime, 0.5 + Math.random() * 0.7);
       }
       if (night && !st.night) { st.night = true; setTimeout(() => G.music('night'), 3500); } else if (!night) st.night = false;
       if (b.moving && hush) { const p = b.ph % 0.5; if (p < st.stepPh) SFX[b.wet ? 'plop' : 'step'](AC.currentTime, b.wet ? 0.28 : 0.6); st.stepPh = p; }
