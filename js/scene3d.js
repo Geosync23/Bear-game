@@ -31,6 +31,9 @@ export class Scene3D {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
     this.camDir = new THREE.Vector3(1, 0.95, 1).normalize();
     this.winds = []; this.t = 0;
+    const vm = new THREE.Matrix4().lookAt(this.camDir.clone().multiplyScalar(90), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
+    this.sunV = new THREE.Vector3(-28, 44, 16).normalize().transformDirection(vm);
+    this.upV = new THREE.Vector3(0, 1, 0).transformDirection(vm);
 
     const grad = new THREE.DataTexture(new Uint8Array([48, 105, 185, 255]), 4, 1, THREE.RedFormat);
     grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
@@ -49,7 +52,7 @@ export class Scene3D {
     const g2 = gc.getContext('2d'), im = g2.createImageData(TEX, TEX);
     for (let py = 0; py < TEX; py++) for (let px = 0; px < TEX; px++) {
       const x = (px / TEX - 0.5) * SIZE, z = (py / TEX - 0.5) * SIZE;
-      const lt = 0.45 + (fbm(x * 0.06, z * 0.06, 1, 3) - 0.5) * 0.7 + (hash2(px, py >> 1, 2) - 0.5) * 0.14;
+      const lt = 0.45 + (fbm(x * 0.06, z * 0.06, 1, 3) - 0.5) * 0.7 + (hash2(px, py >> 1, 2) - 0.5) * 0.14 + 0.2 * clamp((vnoise(x * 0.42, z * 0.42, 6) - 0.55) * 7);
       const pd = 1.7 - dPath(x, z) + (fbm(x * 0.25, z * 0.25, 3, 2) - 0.5) * 1.4, pf = pondF(x, z);
       let c = pf > -0.16 ? tone(DIRT, 0.2 + (pf + 0.16) * 2 + lt * 0.3, px, py, true) : pd > 0 ? tone(DIRT, 0.35 + lt * 0.6, px, py, true) : tone(GRASS, lt, px, py, true);
       const i = (px + py * TEX) * 4;
@@ -76,10 +79,10 @@ export class Scene3D {
     this.water.rotation.x = -Math.PI / 2; this.water.scale.set(POND[2] * 0.93, POND[3] * 0.93, 1); this.water.position.set(POND[0], 0.03, POND[1]); scene.add(this.water);
 
     // ----- flora
-    const blobGeo = (n, spread, rad, squash = 0.8) => {
+    const blobGeo = (n, spread, rad, squash = 0.8, detail = 1) => {
       const parts = [];
       for (let i = 0; i < n; i++) {
-        const g = new THREE.IcosahedronGeometry(rad * (0.6 + R() * 0.5), 1), p = g.attributes.position;
+        const g = new THREE.IcosahedronGeometry(rad * (0.6 + R() * 0.5), detail), p = g.attributes.position;
         for (let j = 0; j < p.count; j++) { const k = 1 + (hash2(p.getX(j) * 50, p.getY(j) * 50 + p.getZ(j) * 91, i) - 0.5) * 0.35; p.setXYZ(j, p.getX(j) * k, p.getY(j) * k * squash, p.getZ(j) * k); }
         const a = R() * TAU, d = i ? Math.sqrt(R()) * spread : 0;
         g.translate(Math.cos(a) * d, (R() - 0.3) * spread * 0.7, Math.sin(a) * d);
@@ -92,7 +95,8 @@ export class Scene3D {
       const x = (gx + 0.15 + R() * 0.7) * 5.2, z = (gz + 0.15 + R() * 0.7) * 5.2, far = Math.hypot(x, z);
       let pr = 0.75 * (fbm(x * 0.05, z * 0.05, 9, 2) > 0.5 ? 1 : 0.12); if (far > 44) pr = 0.95;
       if (dPath(x, z) < 3 || pondF(x, z) > -0.45 || far < 6 || R() > pr) continue;
-      place.push({ x, z, pine: R() < 0.3, s: 0.8 + R() * 0.6, rot: R() * TAU });
+      const pine = R() < 0.3, giant = !pine && R() < 0.14;
+      place.push({ x, z, pine, s: giant ? 1.45 + R() * 0.4 : 0.8 + R() * 0.6, rot: R() * TAU });
     }
     this.trees = place;
     const leafCols = ['#2f7a36', '#3f9440', '#5aa83c', '#86b83a', '#2a6a4a'].map(c => new THREE.Color(c));
@@ -101,15 +105,25 @@ export class Scene3D {
       list.forEach((p, i) => { f(o, p, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (p.col) m.setColorAt(i, p.col); });
       m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
     };
-    const flat = (c, sway, base) => this.wind(toon(c, { flatShading: true, vertexColors: true }), sway, base);
+    const flat = (c, sway, base) => this.wind(toon(c, { flatShading: true, vertexColors: true }), sway, base, true);
     const oaks = place.filter(p => !p.pine), pines = place.filter(p => p.pine);
     oaks.forEach(p => { p.col = leafCols[(R() * leafCols.length) | 0]; p.v = (R() * 3) | 0; });
     pines.forEach(p => { p.col = new THREE.Color(R() < 0.5 ? '#2a6e48' : '#347a42'); });
-    const trunkG = new THREE.CylinderGeometry(0.34, 0.62, 5, 6); trunkG.translate(0, 2.5, 0);
-    inst(trunkG, toon('#8a5630', { flatShading: true }), place, (o, p) => { o.position.set(p.x, 0, p.z); o.scale.set(p.s, p.s * (p.pine ? 0.5 : 1), p.s); o.rotation.y = p.rot; });
+    const tg0 = new THREE.CylinderGeometry(0.3, 0.46, 5.4, 8, 6); tg0.translate(0, 2.7, 0);
+    { // root flare and lumpy bark
+      const tp = tg0.attributes.position;
+      for (let j = 0; j < tp.count; j++) {
+        const y = tp.getY(j), a = Math.atan2(tp.getZ(j), tp.getX(j));
+        const k = 1 + 1.1 * Math.exp(-y / 0.55) * (1 + 0.45 * Math.sin(a * 3 + 1)) + (hash2(j, 3, 8) - 0.5) * 0.22;
+        tp.setX(j, tp.getX(j) * k); tp.setZ(j, tp.getZ(j) * k);
+      }
+    }
+    const trunkG = merge([tg0.toNonIndexed()], 0.55);
+    inst(trunkG, this.wind(toon('#c07a44', { flatShading: true, vertexColors: true }), 0, 0, 'bark'), place, (o, p) => { o.position.set(p.x, 0, p.z); o.scale.set(p.s, p.s * (p.pine ? 0.5 : 1), p.s); o.rotation.y = p.rot; });
     for (let v = 0; v < 3; v++) {
-      const g = blobGeo(11, 2.7, 1.55); g.translate(0, 6.3, 0);
+      const g = blobGeo(26, 2.9, 0.98, 0.8, 0); g.translate(0, 6.4, 0);
       const m = inst(g, flat('#ffffff', 0.05, 3.5), oaks.filter(p => p.v === v), (o, p) => { o.position.set(p.x, 0, p.z); o.scale.setScalar(p.s); o.rotation.y = p.rot; });
+      m.receiveShadow = false;
       m.customDepthMaterial = this.wind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 0.05, 3.5);
     }
     const tiers = [];
@@ -120,7 +134,7 @@ export class Scene3D {
     const scatter = (n, ok) => { const a = []; let guard = 0; while (a.length < n && guard++ < n * 20) { const x = (R() - 0.5) * 104, z = (R() - 0.5) * 104; if (ok(x, z)) a.push({ x, z, s: 0.7 + R() * 0.7, rot: R() * TAU }); } return a; };
     const onGrass = (x, z) => pondF(x, z) < -0.2 && dPath(x, z) > 2;
     const bushes = scatter(150, onGrass); bushes.forEach(p => { p.col = leafCols[(R() * leafCols.length) | 0]; });
-    const bg = blobGeo(4, 0.7, 0.75, 0.75); bg.translate(0, 0.55, 0);
+    const bg = blobGeo(7, 0.75, 0.5, 0.75, 0); bg.translate(0, 0.5, 0);
     inst(bg, flat('#ffffff', 0.04, 0), bushes, (o, p) => { o.position.set(p.x, 0, p.z); o.scale.setScalar(p.s); o.rotation.y = p.rot; });
     const rocks = scatter(36, (x, z) => pondF(x, z) < -0.05); rocks.forEach(p => { p.col = new THREE.Color(R() < 0.5 ? '#8a9088' : '#a8a48c'); });
     const rg = new THREE.IcosahedronGeometry(0.6, 0); rg.scale(1, 0.65, 0.85); rg.translate(0, 0.2, 0);
@@ -161,7 +175,7 @@ export class Scene3D {
       grp.scale.setScalar(scale); scene.add(grp);
       return { grp, pose(p, ph, blink) { M.build(p, ph, blink).forEach((q, i) => { const m = meshes[i]; m.position.set(q[0], q[2], q[1]); m.scale.set(q[3], q[5], q[4]); m.material = mats[q[6]]; }); } };
     };
-    this.bear = Object.assign(this.animal('bear', 0.085, true), { x: 0, z: 2, tx: 0, tz: 2, yaw: 0.5, ph: 0, go: false, moving: false, run: false, blink: 2 });
+    this.bear = Object.assign(this.animal('bear', 0.105, true), { x: 0, z: 2, tx: 0, tz: 2, yaw: 0.5, ph: 0, go: false, moving: false, run: false, blink: 2 });
     this.critters = [];
     for (const [k, n, sc, sp] of [['rabbit', 7, 0.085, 3], ['deer', 3, 0.1, 2], ['fox', 2, 0.085, 2.6]]) for (let i = 0; i < n; i++) {
       const p = scatter(1, (x, z) => onGrass(x, z) && Math.hypot(x, z) < 34)[0];
@@ -179,18 +193,16 @@ export class Scene3D {
     this.moteM = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#fff4b0', size: 1, sizeAttenuation: false, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.moteM.frustumCulled = false; scene.add(this.moteM);
     this.rays = new THREE.Group(); scene.add(this.rays);
-    for (let i = 0; i < 5; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5 + R() * 3, 60), new THREE.MeshBasicMaterial({ color: '#ffe9a0', transparent: true, opacity: 0.04, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.position.set((i - 2) * 7 + R() * 3, 12, (R() - 0.5) * 16); m.rotation.set(0, Math.PI / 4, 0.55); m.userData.ph = R() * 9; this.rays.add(m);
-    }
     this.mark = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 12), new THREE.MeshBasicMaterial({ color: '#fff4b0' }));
     this.mark.rotation.x = -Math.PI / 2; this.mark.position.y = 0.05; scene.add(this.mark);
 
     // ----- pixel-art post process
     this.post = new THREE.ShaderMaterial({
-      uniforms: { tC: { value: null }, tD: { value: null }, uPx: { value: new THREE.Vector2() } },
+      uniforms: { tC: { value: null }, tD: { value: null }, uPx: { value: new THREE.Vector2() }, uT: { value: 0 }, uOff: { value: 0 }, uAsp: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tC, tD; uniform vec2 uPx; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tC, tD; uniform vec2 uPx; uniform float uT, uOff, uAsp; varying vec2 vUv;
+        float h1(float x){ return fract(sin(x*127.1)*43758.5453); }
+        float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(i),h1(i+1.),f); }
         const float B[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
         void main(){
           vec3 c=texture2D(tC,vUv).rgb; float d=texture2D(tD,vUv).x;
@@ -200,7 +212,12 @@ export class Scene3D {
           c=pow(c,vec3(1./2.2));
           c=mix(c,c*vec3(0.22,0.26,0.34),step(0.0035,e));
           float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.18);       // richer colour
-          c*=vec3(1.04,1.0,0.94);
+          c*=vec3(1.1,1.0,0.84); c+=vec3(0.03,0.015,0.0);                // golden hour
+          c=mix(c,vec3(1.0,0.9,0.58),smoothstep(0.45,1.05,vUv.y)*0.42);   // haze toward the far edge
+          float su=(vUv.x*uAsp+vUv.y*0.5)*2.6+uOff;                       // slanted light shafts
+          float sh=smoothstep(0.56,0.92,n1(su*1.9+uT*0.025))*(0.25+0.75*vUv.y)*(0.75+0.25*sin(uT*0.5+su*3.));
+          c+=vec3(1.0,0.82,0.42)*sh*0.2;
+          c*=1.-0.4*smoothstep(0.75,1.45,length((vUv-.5)*2.));
           ivec2 p=ivec2(mod(gl_FragCoord.xy,4.)); float b=(B[p.x+p.y*4]/16.-0.47)*0.8;
           c=floor(c*8.+b+0.5)/8.;                                        // small palette, dithered
           gl_FragColor=vec4(c,1.);
@@ -214,20 +231,37 @@ export class Scene3D {
     this.resize(W, H);
   }
 
-  wind(mat, sway, base) {
+  wind(mat, sway, base, tex) {
     const u = { uT: { value: 0 } }; this.winds.push(u);
+    mat.customProgramCacheKey = () => 'wind' + sway + '_' + base + '_' + tex; // one program per variant, not per source text
     mat.onBeforeCompile = s => {
       s.uniforms.uT = u.uT;
-      s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      s.vertexShader = 'uniform float uT;\nvarying vec3 vLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec4 wp = instanceMatrix * vec4(transformed, 1.0);
         #else
           vec4 wp = vec4(transformed, 1.0);
         #endif
+        vLeaf = wp.xyz;
         float gs = 0.45 + 0.55 * sin(uT * 0.4 + wp.x * 0.06 - wp.z * 0.04);
         float hh = max(0.0, position.y - ${base.toFixed(2)});
         transformed.x += sin(uT * 1.9 + wp.x * 0.45 + wp.z * 0.31) * gs * hh * ${sway.toFixed(3)} + gs * hh * ${(sway * 0.5).toFixed(3)};
         transformed.z += cos(uT * 1.4 + wp.z * 0.38) * gs * hh * ${(sway * 0.6).toFixed(3)};`);
+      if (!tex) return;
+      s.uniforms.uSunV = { value: this.sunV }; s.uniforms.uUpV = { value: this.upV };
+      const body = tex === 'bark' ? `
+        float lf = lh(floor(vLeaf * vec3(5.0, 1.3, 5.0)));
+        diffuseColor.rgb *= 0.7 + 0.45 * step(0.45, lf);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.6, 1.15, 0.6), smoothstep(0.45, 0.85, dot(normal, uSunV)));
+        diffuseColor.rgb *= 0.8 + 0.2 * smoothstep(4.5, 2.0, vLeaf.y);` : `
+        vec3 lc = floor(vLeaf * 4.2);
+        if (lh(lc + 13.0) < 0.2) discard; // ragged, leafy gaps
+        float lf = lh(lc), sunF = dot(normal, uSunV), upF = dot(normal, uUpV);
+        diffuseColor.rgb *= 0.78 + 0.4 * step(0.4, lf) + 0.4 * step(0.84, lf);
+        diffuseColor.rgb *= 0.5 + 0.75 * smoothstep(-0.5, 0.7, upF);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.55, 1.4, 0.62) + vec3(0.07, 0.06, 0.0), smoothstep(0.45, 0.85, sunF) * step(0.3, lf));`;
+      s.fragmentShader = 'varying vec3 vLeaf; uniform vec3 uSunV, uUpV;\nfloat lh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n'
+        + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + body);
     };
     return mat;
   }
@@ -237,7 +271,7 @@ export class Scene3D {
     this.renderer.setSize(W, H, false);
     if (this.rt) { this.rt.depthTexture.dispose(); this.rt.dispose(); }
     this.rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, stencilBuffer: true, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedInt248Type, undefined, undefined, undefined, undefined, undefined, undefined, THREE.DepthStencilFormat) });
-    this.post.uniforms.tC.value = this.rt.texture; this.post.uniforms.tD.value = this.rt.depthTexture; this.post.uniforms.uPx.value.set(1 / W, 1 / H);
+    this.post.uniforms.tC.value = this.rt.texture; this.post.uniforms.tD.value = this.rt.depthTexture; this.post.uniforms.uPx.value.set(1 / W, 1 / H); this.post.uniforms.uAsp.value = W / H;
     const c = this.cam; c.left = -W / PPU / 2; c.right = W / PPU / 2; c.top = H / PPU / 2; c.bottom = -H / PPU / 2; c.updateProjectionMatrix();
   }
 
@@ -299,7 +333,6 @@ export class Scene3D {
     this.moteM.geometry.attributes.position.needsUpdate = true;
     for (const u of this.winds) u.uT.value = t;
     this.water.material.uniforms.uT.value = t;
-    this.rays.children.forEach(m => { m.material.opacity = 0.03 + 0.02 * Math.sin(t * 0.5 + m.userData.ph); });
 
     // camera eases after the bear, snapped to whole pixels so the image does not shimmer
     this.focus.x += (b.x - this.focus.x) * (1 - Math.exp(-dt * 4)); this.focus.z += (b.z - this.focus.z) * (1 - Math.exp(-dt * 4));
@@ -307,7 +340,7 @@ export class Scene3D {
     const rx = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), ry = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
     const sx = Math.round(this.focus.dot(rx) * PPU) / PPU, sy = Math.round(this.focus.dot(ry) * PPU) / PPU;
     cam.position.addScaledVector(rx, sx).addScaledVector(ry, sy + 1.5);
-    this.rays.position.set(this.focus.x, 0, this.focus.z);
+    this.post.uniforms.uT.value = t; this.post.uniforms.uOff.value = sx * 0.06;
     const tx = Math.round(this.focus.x), tz = Math.round(this.focus.z);
     this.sun.target.position.set(tx, 0, tz); this.sun.position.set(tx - 28, 44, tz + 16); this.sun.target.updateMatrixWorld();
   }
@@ -324,13 +357,13 @@ export class Scene3D {
   }
 }
 
-function merge(list) {
+function merge(list, lo = 0.72) {
   const pos = [];
   for (const g of list) pos.push(...g.attributes.position.array);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const col = [];
-  for (let i = 0; i < pos.length / 9; i++) { const k = 0.72 + hash2(i, 7, 3) * 0.4; for (let j = 0; j < 3; j++) col.push(k, k, k); }
+  for (let i = 0; i < pos.length / 9; i++) { const k = lo + hash2(i, 7, 3) * (1.12 - lo); for (let j = 0; j < 3; j++) col.push(k, k, k); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
