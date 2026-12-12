@@ -1,3 +1,601 @@
-// The Old Forest (day 2): its own stories. See events.js for the Encounter runner.
+// The Old Forest (day 2): its own stories, on top of the layer every area has.
+//   - a jay who meets the family on the way in, and says the thing every new place starts with: eat first
+//   - three encounters that unfold if you stay: the beaver's dam, the otter pup on the wrong bank, the honey tree
+//   - small things off the trail: the fox and her thin kits, a fawn in the ferns, ants, a squirrel with cones, a heron
+//   - and at the top, where the stream comes down through the brush, somebody to say: that is the way
+// Every piece of play is said out loud by the animal that wants it, and what you are to touch glows.
+// The bears never speak. Nobody here knows anything about them except that they are late.
+import { clamp, hash2 } from './util.js';
+import { OLD_FOREST } from './areas2.js';
+
+// The places these stories happen have to be seen: keep the tall trees off them (a tree hides what is
+// north of it), and the undergrowth off the things you are asked to touch. Done here, before any world is built.
+{
+  const W = OLD_FOREST.world, sp = OLD_FOREST.spots, st = W.streams[0], sx = y => { for (let i = 0; i < st.length - 1; i++) { const a = st[i], b = st[i + 1]; if (y >= a[1] && y <= b[1]) return a[0] + (b[0] - a[0]) * ((y - a[1]) / (b[1] - a[1])); } return st[0][0]; };
+  const dx = sx(sp.dam[1]), dy = sp.dam[1], P = sp.pool, pd = W.ponds.find(q => Math.hypot(q[0] - P[0], q[1] - P[1]) < 60) || [P[0], P[1], 118, 42];
+  W.clear.push([dx, dy + 44, 84], [dx - 90, dy + 96, 84], [dx - 40, dy + 20, 60], [dx - 150, dy + 60, 60],
+    [P[0] - pd[2] - 20, P[1] + 56, 86], [P[0] - pd[2] - 60, P[1] + 20, 60], [P[0] + pd[2] + 14, P[1] + 56, 74], [P[0] + 40, P[1] + 96, 66],
+    [sp.honeyTree[0], sp.honeyTree[1] + 84, 66], [sp.honeyTree[0] + 70, sp.honeyTree[1] + 60, 50], [sp.foxDen[0], sp.foxDen[1] + 62, 62], [sp.fernDell[0] + 26, sp.fernDell[1] + 62, 58],
+    [W.exits[0].x, W.exits[0].y + 150, 70], [W.exits[0].x - 30, W.exits[0].y + 96, 50]);
+  (W.open = W.open || []).push([dx - 96, dy + 46, 30], [dx - 44, dy - 18, 16], [dx - 22, dy + 10, 22], [P[0] - pd[2] - 16, P[1] + 4, 40], [P[0] - pd[2] - 30, P[1] + 34, 26], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26]);
+}
+
+const TAU = Math.PI * 2;
+const d2 = (ax, ay, bx, by, ysc) => Math.hypot(ax - bx, (ay - by) / ysc);
+
+// a soft pulsing ring round the thing an animal has just asked you to touch
+function ring(ctx, view, x, y, r, col = '#fff6c0') {
+  const [sx, sy] = view.fine(x, y); if (sx < -30 || sx > view.W + 30 || sy < -30 || sy > view.H + 30) return;
+  const p = 0.5 + 0.5 * Math.sin(view.t * 4.2), rr = r + p * 2.5; ctx.fillStyle = col;
+  for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + view.t * 0.7; ctx.globalAlpha = 0.45 + 0.45 * p; ctx.fillRect(Math.round(sx + Math.cos(a) * rr), Math.round(sy + Math.sin(a) * rr * 0.55), 1, 1); }
+  for (let i = 0; i < 4; i++) { const a = view.t * 1.6 + i * 1.57, px = Math.round(sx + Math.cos(a) * r * 0.5), py = Math.round(sy - 3 + Math.sin(a * 1.3) * r * 0.3); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(view.t * 6 + i); ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 1, 3); }
+  ctx.globalAlpha = 1;
+}
+const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+// small things that are drawn in the world: each is { k: 3, x, y, draw }
+const stick = (x, y, len, o) => Object.assign({ k: 3, x, y, len, z: 0, draw(ctx, sx, sy) { const l = this.len; px(ctx, sx - l / 2, sy - 2 - this.z, l, 2, '#6c4a2a'); px(ctx, sx - l / 2, sy - 3 - this.z, l - 2, 1, '#a07a44'); px(ctx, sx - l / 2 - 1, sy - 2 - this.z, 1, 2, '#e0c080'); px(ctx, sx + l / 4, sy - 5 - this.z, 1, 2, '#6c4a2a'); px(ctx, sx + l / 4 + 1, sy - 6 - this.z, 2, 1, '#58902c'); } }, o);
+const fishT = (x, y) => ({ k: 3, x, y, z: 0, draw(ctx, sx, sy) { const z = Math.round(this.z); px(ctx, sx - 4, sy - 3 - z, 7, 3, '#9fb6c8'); px(ctx, sx - 3, sy - 3 - z, 5, 1, '#e8f4ff'); px(ctx, sx + 3, sy - 4 - z, 2, 5, '#7890a4'); px(ctx, sx - 3, sy - 2 - z, 1, 1, '#101820'); } });
+const lump = (x, y, c1, c2, c3) => ({ k: 3, x, y, z: 0, n: 1, draw(ctx, sx, sy) { const z = Math.round(this.z); for (let i = 0; i < 3; i++) { const ox = (i - 1) * 5; px(ctx, sx + ox - 2, sy - 3 - z - (i & 1), 5, 3, c1); px(ctx, sx + ox - 1, sy - 4 - z - (i & 1), 3, 1, c2); px(ctx, sx + ox, sy - 2 - z - (i & 1), 1, 1, c3); } } });
+
+function goTo(b, x, y) { b.tx = x; b.ty = y; b.go = true; }
+function at(w, x, y, r = 9) { const b = w.bear, d = d2(b.x, b.y, x, y, w.ysc); return d < r || (!b.moving && d < r + 8); }
+function release(E) { const b = E.w.bear; if (E.mine) { E.mine = false; b.lock = false; b.pose = null; b.z = 0; } }
+function freeCubs(E, tag = 'event') { for (const c of E.w.cubs) if (c.leadBy === tag) { c.lead = null; c.leadBy = null; if (c.poseBy === tag) { c.pose = null; c.poseBy = null; } c.z = 0; } }
+function leadCub(c, x, y, tag = 'event') { if (!c.lead || c.leadBy === tag) { c.lead = { x, y }; c.leadBy = tag; return true; } return false; }
+// everyone eats: the mother's head goes down, the cubs come in, the bars rise
+function feast(E, x, y, amt) {
+  const G = E.G, b = E.w.bear; E.mine = true; b.lock = true; b.go = false; b.pose = 'eat'; E.eatT = 2.6;
+  E.w.cubs.forEach((c, i) => leadCub(c, x + (i ? 9 : -9), y + 3 + i));
+  if (G.needs) { G.needs.feed('family', amt); G.needs.feed(b, amt * 0.45); } G.sfx('munch', { x, y }); // the mother eats last, but she does eat
+  E.after(1.2, () => G.sfx('munch', { x, y })); E.after(2.6, () => { release(E); freeCubs(E); });
+}
+// the stream, as a function of how far up the map you are
+function streamX(w, y) { const s = w.S.world.streams[0]; for (let i = 0; i < s.length - 1; i++) { const a = s[i], b = s[i + 1]; if ((y >= a[1] && y <= b[1]) || (y <= a[1] && y >= b[1])) return a[0] + (b[0] - a[0]) * ((y - a[1]) / ((b[1] - a[1]) || 1)); } return s[0][0]; }
+function nearestWater(w, x, y) { let best = null, bd = 1e9; for (let yy = y - 240; yy <= y + 240; yy += 20) { const sx = streamX(w, yy), d = d2(x, y, sx, yy, w.ysc); if (d < bd) { bd = d; best = [sx, yy]; } } return best; }
+
+// ================================================================================================
+// 0. The jay on the way in. New place: eat first.
+const JAY = {
+  id: 'jay', first: 'wait',
+  setup(E) {
+    const sp = E.G.spots, w = E.w, bush = w.props.berry1;
+    E.jay = E.actor('jay', sp.wake[0] + 26, sp.wake[1] - 46, { sh: 3, bh: 13, voice: 'bird', yaw: 1.6 });
+    E.bush = bush ? { x: bush.x, y: bush.y } : null; E.glow = false;
+  },
+  eaten(E) { const f = E.G.food, B = f && f.berries && E.bush && f.berries.find(q => Math.hypot(q.x - E.bush.x, q.y - E.bush.y) < 20); return E.G.notes.some(n => n.id === 'berries') || (B && B.bites > 0); },
+  states: {
+    wait: { update(E) { if (E.t > 2.2 && !E.G.intro && !(E.G.travel && E.G.travel.t < 5)) E.go('hello'); } },
+    hello: {
+      enter(E) { E.say(E.jay, ['Bears! In the old forest!', 'Now? You ARE late.', "Everyone's gone up. Days ago.", "The lake's two days on. Up the stream."], { delay: 0.2 }); },
+      update(E, dt) { E.face(E.jay, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) E.go(E.bush ? 'point' : 'off'); },
+    },
+    point: {
+      enter(E) { E.say(E.jay, ['New place. Eat first.', 'Always eat first.', 'Berries. Just there. Look.']); if (E.G.food && E.G.food.hint) E.G.food.hint('berries'); E.glow = true; E.nag = 0; },
+      update(E, dt) {
+        const j = E.jay, B = E.bush;
+        if (!E.talking || E.t > 4) { if (!E.walk(j, B.x + 3, B.y - 2, 70, dt)) j.z = Math.min(16, j.z + dt * 40); else { j.z = Math.max(9, j.z - dt * 30); E.face(j, E.w.bear.x, E.w.bear.y, dt); } j.pose = j.mv ? 'fly' : null; }
+        if (JAY.eaten(E)) { E.glow = false; E.go('good'); return; }
+        if (E.t > 16 + E.nag * 14 && !E.talking && E.nag < 2 && E.onScreen(j)) { E.nag++; E.say(j, [['Go on. Tap them.'], ['Here! The red ones! Tap!']][E.nag - 1]); if (E.G.food && E.G.food.hint) E.G.food.hint('berries'); }
+        if (E.t > 70 || E.dist(B) > 420) { E.glow = false; E.go('off'); }
+      },
+    },
+    good: {
+      enter(E) { E.say(E.jay, ['Better.', 'Now up the water. Keep to it.', "Lose the stream and you've lost the lake."], { delay: 1.6 }); },
+      update(E, dt) { if (!E.talking) E.go('off'); },
+    },
+    off: { enter(E) { E.jay.pose = 'fly'; }, update(E, dt) { const j = E.jay; j.z += dt * 46; j.x += dt * 40; j.pose = 'fly'; j.mv = true; j.ph = (j.ph + dt * 3) % 1; if (j.z > 150) { j.hidden = true; E.done = true; E.go('gone'); } } },
+    gone: {},
+  },
+  overlay(E, ctx, view) { if (E.glow && E.bush) ring(ctx, view, E.bush.x, E.bush.y - 9, 15); },
+};
+
+// ================================================================================================
+// 1. The beaver's dam. He needs three good branches carried to the gap, then the mud stamped in.
+const DAM_LORE = [['My father built here. And his.', 'Since before the big trees were big.'], ['All this water comes down from the lake.', 'I only borrow it.'], ['Bears cross here every spring, going up.', 'Never one this late, mind.']];
+const BEAVER = {
+  id: 'beaver', first: 'work', leave: 210, back: 110,
+  home: E => E.D,
+  setup(E) {
+    const sp = E.G.spots, w = E.w, y = sp.dam[1], sx = streamX(w, y);
+    E.D = { x: sx, y };                                     // the dam lies across the stream here
+    E.gap = { x: sx + 2, y: y + 1 };
+    E.bank = { x: sx - 30, y: y + 12 };                     // where he stands to shout
+    E.pile = { x: sx - 96, y: y + 44 };                     // good branches, a little way down the bank
+    E.larder = { x: sx - 44, y: y - 20 };
+    E.bv = E.actor('beaver', E.bank.x, E.bank.y, { sh: 7, bh: 17, voice: 'badger', yaw: 0.2 });
+    E.sticks = [0, 1, 2].map(i => stick(E.pile.x + (i - 1) * 13, E.pile.y + (i % 2) * 6, 16 - i * 2, { i, state: 'pile' }));
+    E.twig = stick(E.pile.x + 4, E.pile.y + 14, 7, { state: 'pile' });
+    E.placed = 0; E.mud = 0; E.carry = null; E.hum = 3; E.beat = 0; E.good = 0; E.roots = null; E.lore = 0;
+    E.G.spots.beaverAt = E.D;
+  },
+  drop(E) { if (E.carry) { const s = E.carry; s.state = 'pile'; s.x = E.pile.x + (s.i - 1) * 13; s.y = E.pile.y + (s.i % 2) * 6; s.z = 0; E.carry = null; } },
+  away(E) { release(E); freeCubs(E); BEAVER.drop(E); if (E.state !== 'reward' && E.state !== 'lore') E.once('aw', () => E.say(E.bv, ["I'll be here!", "It won't build itself!"])); else if (E.state === 'reward') E.say(E.bv, ["They'll keep. Sweet ones. Come back."]); },
+  back2(E) { delete E.flags.aw; E.say(E.bv, E.state === 'carry' ? ['There you are. Branches!'] : E.state === 'tamp' ? ['Mud! We were doing the mud!'] : ['Back. Good. Good.']); },
+  idle(E, dt) {
+    if (E.eatT > 0) E.eatT -= dt;
+    if (E.carry) { const b = E.w.bear, s = E.carry; s.x = b.x + Math.cos(b.yaw) * 13; s.y = b.y + 0.6 + Math.sin(b.yaw) * 5; s.z = 9; }
+    if (E.twig.state === 'cub') { const c = E.w.cubs[0]; E.twig.x = c.x + Math.cos(c.yaw) * 7; E.twig.y = c.y + 0.6; E.twig.z = 5; }
+  },
+  states: {
+    work: { // fussing at the gap; you hear him before you reach him
+      update(E, dt) {
+        const b = E.bv, d = E.dist(E.D); E.hum -= dt;
+        const tx = E.t % 9 < 4.5 ? E.bank.x : E.D.x - 14, ty = E.t % 9 < 4.5 ? E.bank.y : E.D.y + 6;
+        if (E.walk(b, tx, ty, 16, dt)) { b.pose = (E.t % 4.5) > 3 ? 'slap' : null; if (b.pose === 'slap' && E.once('s' + ((E.t / 4.5) | 0)) && E.onScreen(b)) E.G.sfx('thump', { x: b.x, y: b.y, vol: 0.4 }); } else b.pose = null;
+        if (d < 170 && E.hum < 0 && E.onScreen(b)) { E.hum = 8; E.say(b, E.once('h1') ? ['No. No, no.', "That's not holding."] : E.once('h2') ? ['Three more. Three good ones.'] : E.once('h3') ? ['Never enough paws.'] : []); }
+        if (d < 66 && !E.w.bear.lock) E.go('ask');
+      },
+    },
+    ask: {
+      live: true,
+      enter(E) { E.bv.pose = 'talk'; E.say(E.bv, ['Stop! STOP! Not on the dam!', "It's not finished. You'd go straight through.", '...', "You're big, though.", 'You could carry. I need three good branches.', 'This way. Follow me.'], { delay: 0.2 }); },
+      update(E, dt) { const b = E.bv; b.pose = 'talk'; E.face(b, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) { b.pose = null; E.go('lead'); } },
+    },
+    lead: { // down the bank to the branches, looking back
+      live: true,
+      enter(E) { E.wait = 0; },
+      update(E, dt) {
+        const b = E.bv, B = E.w.bear, far = E.dist(b) > 78;
+        if (far && E.dist(B, E.pile) > E.dist(b, E.pile)) { b.pose = null; E.face(b, B.x, B.y, dt); E.wait += dt; if (E.wait > 5 && !E.talking) { E.wait = 0; E.say(b, [['This way!'], ['The branches! Over here!'], ['Follow, follow.']][(E.n1 = (E.n1 || 0) + 1) % 3]); } return; }
+        if (E.once('l1')) E.say(b, DAM_LORE[0], { delay: 0.6 });
+        if (E.walk(b, E.pile.x - 16, E.pile.y - 8, 26, dt)) { if (E.dist(B, E.pile) < 70) E.go('carry'); else { b.pose = null; E.face(b, B.x, B.y, dt); } }
+      },
+    },
+    carry: { // three trips: tap a branch, tap the gap
+      live: true,
+      enter(E) { E.say(E.bv, E.placed ? ['Next one!'] : ['These. Good wood, this.', 'Tap one. Pick it up.', 'Then carry it to the gap.'], { delay: 0.3 }); E.nag = 0; E.tripT = 0; },
+      update(E, dt) {
+        const b = E.bv, B = E.w.bear, w = E.w, G = E.G; E.tripT += dt;
+        // he runs ahead of whichever way the work is going
+        const tx = E.carry ? E.bank.x : E.pile.x - 16, ty = E.carry ? E.bank.y : E.pile.y - 8;
+        if (E.walk(b, tx, ty, 30, dt)) { b.pose = E.talking ? 'talk' : null; E.face(b, B.x, B.y, dt); } else b.pose = null;
+        if (!E.carry) { // pick one up: walk onto it, or tap it
+          const s = E.sticks.find(q => q.state === 'pile' && (E.want === q || d2(B.x, B.y, q.x, q.y, w.ysc) < 8) && at(w, q.x, q.y + 2, 9));
+          if (s && !B.lock) { s.state = 'carry'; E.carry = s; E.want = null; E.tripT = 0; G.sfx('rustle', { x: s.x, y: s.y }); if (G.fx) G.fx.dust(s.x, s.y, 3);
+            E.say(b, [['Yes! That one. To the gap!', 'Tap the gap!'], ['Good. Good. Mind the end.', 'To the gap!'], ['The last one. Gently.', 'Gently!']][E.placed]);
+            if (E.placed === 1) { const c = w.cubs[0]; if (leadCub(c, E.twig.x, E.twig.y)) E.cubTwig = 1; } }
+        } else if (at(w, E.gap.x - 12, E.gap.y + 5, 10) && !B.lock) { // set it in the gap
+          const s = E.carry; E.carry = null; s.state = 'dam'; s.x = E.D.x - 9 + E.placed * 9; s.y = E.D.y + 1; s.z = 0; E.placed++; E.tripT = 0;
+          G.sfx('thump', { x: s.x, y: s.y, vol: 0.6 }); if (G.fx) { G.fx.splash(s.x, s.y + 2, 0.5); }
+          E.say(b, [['No, the other way round.', 'No. Yes. That. Leave it.'], ['Lower. Lower!', '...Higher.', 'There.'], ['There. THERE.', "Don't breathe on it."]][E.placed - 1]);
+          if (E.placed >= 3) { E.after(0.5, () => E.go('tamp')); return; }
+        }
+        // Bramble carries a twig, and is praised for it more than you are
+        if (E.cubTwig === 1) { const c = w.cubs[0]; if (c.leadBy !== 'event') E.cubTwig = 0; else if (d2(c.x, c.y, E.twig.x, E.twig.y, w.ysc) < 6) { E.twig.state = 'cub'; E.cubTwig = 2; c.lead = { x: E.gap.x - 20, y: E.gap.y + 12 }; G.sfx('squeak', { x: c.x, y: c.y, vol: 0.6 }); } }
+        else if (E.cubTwig === 2) { const c = w.cubs[0]; if (c.leadBy !== 'event' || d2(c.x, c.y, E.gap.x - 20, E.gap.y + 12, w.ysc) < 7) { E.twig.state = 'dam'; E.twig.x = E.D.x - 15; E.twig.y = E.D.y + 4; E.twig.z = 0; E.cubTwig = 3; freeCubs(E); E.say(b, ['Oh, look at that. Look at HIM.', "That's a builder, that one.", 'You, big one. More like him.'], { delay: 0.4 }); if (G.fx) G.fx.heart(c.x, c.y, 12); } }
+        if (E.tripT > 16 && !E.talking && E.nag < 3) { E.tripT = 0; E.nag++; E.say(b, E.carry ? ['The gap! In the dam! Tap it!'] : ['A branch! Tap one, pick it up!']); }
+      },
+    },
+    tamp: { // he slaps the time; you stamp the mud in
+      live: true,
+      enter(E) { E.say(E.bv, ['Now the mud. Pack it in.', 'When I slap my tail, you stamp.', 'Tap the dam. With me. Slap, stamp.'], { delay: 0.3 }); E.beat = -3.6; E.good = 0; E.miss = 0; E.stampT = 0; },
+      update(E, dt) {
+        const b = E.bv, B = E.w.bear, G = E.G, w = E.w;
+        if (!E.walk(b, E.bank.x, E.bank.y, 30, dt)) { b.pose = null; return; }
+        b.yaw = Math.atan2(0.3, 1); E.beat += dt; E.stampT -= dt;
+        if (E.stampT <= 0 && E.mine && B.pose === 'dig') { B.pose = null; }
+        if (E.beat >= 1.4) { E.beat -= 1.4; E.slapAt = E.t; b.ph = 0.15; G.sfx('thump', { x: b.x, y: b.y, vol: 0.7 }); if (G.fx) G.fx.dust(b.x - 8, b.y, 2); }
+        b.pose = E.beat >= 0 && E.beat < 0.5 ? 'slap' : (E.talking ? 'talk' : null); if (b.pose === 'slap') b.ph = 0.1 + E.beat * 0.5;
+        if (E.good >= 5) { release(E); E.go('reward'); }
+      },
+    },
+    reward: {
+      live: true,
+      enter(E) { E.say(E.bv, ['It holds. It HOLDS.', 'Wait there. Wait. Don\'t go.'], { delay: 0.3 }); E.step = 0; },
+      update(E, dt) {
+        const b = E.bv, B = E.w.bear, G = E.G, w = E.w;
+        if (E.step === 0) { b.pose = E.talking ? 'talk' : null; if (!E.talking) { E.step = 1; } }
+        else if (E.step === 1) { if (E.walk(b, E.D.x + 4, E.D.y - 22, 34, dt)) { E.step = 2; E.t = 0; b.hidden = true; if (G.fx) G.fx.splash(b.x, b.y, 0.7); G.sfx('plop', { x: b.x, y: b.y }); } else b.pose = w.kindAt(b.x, b.y) === 2 ? 'swim' : null; }
+        else if (E.step === 2) { if (E.t > 2.4) { b.hidden = false; b.x = E.larder.x + 16; b.y = E.larder.y + 4; if (G.fx) G.fx.splash(b.x, b.y, 0.6); E.roots = lump(E.larder.x, E.larder.y, '#e8dcc0', '#fffaf0', '#b89868'); E.step = 3; E.say(b, ['Lily roots. From the bottom.', 'Sweet ones. I was keeping them.', "I'm not keeping them. Eat. Tap them."]); } }
+        else if (E.step === 3) { b.pose = E.talking ? 'talk' : null; E.face(b, B.x, B.y, dt); if (E.walk(b, E.larder.x + 18, E.larder.y + 5, 20, dt) && (E.want2 || d2(B.x, B.y, E.larder.x, E.larder.y, w.ysc) < 9) && at(w, E.larder.x - 2, E.larder.y + 6, 10) && !B.lock) { E.want2 = false; E.step = 4; E.t = 0; feast(E, E.larder.x, E.larder.y + 6, 0.5); if (G.needs) for (const c of w.cubs) G.needs.add(c, 'tired', -0.15); }
+          if (E.t > 22 && !E.talking && E.once('eatnag')) E.say(b, ['Go on. The white roots. Tap them.']); }
+        else if (E.step === 4) { if (E.t > 1.4) E.roots = null; if (E.t > 2.8) E.go('lore'); }
+      },
+    },
+    lore: {
+      live: true,
+      enter(E) { E.say(E.bv, [...DAM_LORE[1], ...DAM_LORE[2], "It'll hold till the leaves turn. Longer.", 'Might back up a bit, down the valley.', "Can't be helped.", 0.6, "Stream's that way. Stay on it.", 'Up. Always up. See you at the lake, maybe.'], { delay: 0.5 }); },
+      update(E, dt) { const b = E.bv; b.pose = E.talking ? 'talk' : null; E.face(b, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) { E.G.note('beaver', "The beaver's dam"); E.done = true; E.go('after'); } },
+    },
+    after: { update(E, dt) { const b = E.bv, tx = E.t % 11 < 5.5 ? E.bank.x : E.D.x - 14, ty = E.t % 11 < 5.5 ? E.bank.y : E.D.y + 6; b.pose = E.walk(b, tx, ty, 14, dt) && (E.t % 5.5) > 4 ? 'slap' : null; } },
+  },
+  tap(E, wx, wy) {
+    const w = E.w, b = w.bear, ysc = w.ysc; if (E.gone || E.done) return false;
+    if (E.state === 'carry') {
+      if (!E.carry) { for (const s of E.sticks) if (s.state === 'pile' && d2(wx, wy, s.x, s.y - 2, ysc) < 12) { if (!b.lock) { E.want = s; goTo(b, s.x, s.y + 2); } return true; } }
+      else if (d2(wx, wy, E.gap.x, E.gap.y, ysc) < 30) { if (!b.lock) goTo(b, E.gap.x - 12, E.gap.y + 5); return true; }
+    } else if (E.state === 'tamp' && d2(wx, wy, E.D.x, E.D.y, ysc) < 64) {
+      if (b.lock && !E.mine) return true;
+      if (!at(w, E.D.x - 16, E.D.y + 8, 14)) { goTo(b, E.D.x - 16, E.D.y + 8); return true; }
+      E.mine = true; b.lock = true; b.go = false; b.pose = 'dig'; b.yawT = 0.2; E.stampT = 0.45;
+      const off = Math.min(Math.abs(E.beat), Math.abs(E.beat - 1.4)), ok = E.beat >= -0.2 && off < 0.48;
+      E.G.sfx('dig', { x: E.D.x, y: E.D.y }); if (E.G.fx) E.G.fx.burst(E.D.x - 6, E.D.y + 4, 'dirt', 4, 2);
+      if (ok) { E.good++; E.mud = E.good / 5; if (!E.talking && E.good < 5) E.say(E.bv, [['Yes!'], ['Again!'], ['Slap, stamp.'], ['One more!']][E.good - 1]); }
+      else if (!E.talking && ++E.miss % 2 === 1) E.say(E.bv, [['With me. Wait for the slap.'], ['Slap... then stamp.']][(E.miss >> 1) % 2]);
+      E.after(0.5, () => { if (E.state === 'tamp') release(E); });
+      return true;
+    } else if (E.state === 'reward' && E.step === 3 && E.roots && d2(wx, wy, E.larder.x, E.larder.y - 2, ysc) < 18) { if (!b.lock) { E.want2 = true; goTo(b, E.larder.x - 2, E.larder.y + 6); } return true; }
+    return false;
+  },
+  things(E, out) {
+    out.push(E.damT || (E.damT = { k: 3, x: E.D.x, y: E.D.y - 1, draw(ctx, sx, sy) { // the dam itself: sticks and mud, with a gap that fills
+      for (let i = -24; i <= 24; i += 3) { if (Math.abs(i) < 11) continue; const h = 4 + (hash2(i, 3, 7) * 3 | 0); px(ctx, sx + i, sy - h + 2, 3, h, hash2(i, 1, 7) > 0.5 ? '#6c4a2a' : '#553820'); px(ctx, sx + i, sy - h + 2, 3, 1, '#a07a44'); }
+      const m = E.mud; if (m > 0) for (let i = -10; i <= 9; i++) if (hash2(i, 5, 9) < m) px(ctx, sx + i, sy - 2, 1, 4, i % 3 ? '#4a3220' : '#6a4a2c');
+      if (E.state !== 'after' && E.state !== 'lore' && E.state !== 'reward') for (let k = 0; k < 4; k++) px(ctx, sx - 8 + ((performance.now() / 90 + k * 5) % 16 | 0), sy + 5 + (k & 1), 2, 1, '#e8f6ff'); // water running through the gap
+    } }));
+    for (const s of E.sticks) out.push(s); out.push(E.twig); if (E.roots) out.push(E.roots);
+  },
+  overlay(E, ctx, view) {
+    if (E.gone || E.done) return;
+    if (E.state === 'carry') { if (!E.carry) { for (const s of E.sticks) if (s.state === 'pile') ring(ctx, view, s.x, s.y - 2, 8); } else ring(ctx, view, E.gap.x, E.gap.y - 1, 12, '#bfe8ff'); }
+    else if (E.state === 'tamp' && E.beat >= -0.2) { const p = E.beat / 1.4, [sx, sy] = view.fine(E.D.x, E.D.y); // a ring that closes on the dam with each slap
+      ctx.fillStyle = '#fff6c0'; const r = 5 + (1 - Math.min(1, Math.max(0, p))) * 14; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ctx.globalAlpha = 0.35 + 0.6 * p; ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.55), 1, 1); } ctx.globalAlpha = 1; }
+    else if (E.state === 'reward' && E.step === 3 && E.roots) ring(ctx, view, E.larder.x, E.larder.y - 3, 11);
+  },
+};
+
+// ================================================================================================
+// 2. The otter pup on the wrong bank. She will not ride a bear; she will follow a cub, if you swim
+//    on the top side of her and break the current.
+const OTTERS = {
+  id: 'otters', first: 'play', leave: 230, back: 120,
+  home: E => E.P,
+  setup(E) {
+    const sp = E.G.spots, w = E.w, P = E.P = { x: sp.pool[0], y: sp.pool[1] }, pd = w.S.world.ponds.find(q => Math.hypot(q[0] - P.x, q[1] - P.y) < 60) || [P.x, P.y, 118, 42];
+    E.rx = pd[2]; E.ry = pd[3];
+    E.top = { x: P.x - E.rx - 34, y: P.y - 12 }; E.foot = { x: P.x - E.rx + 12, y: P.y + 3 };    // the mud slide, west bank
+    E.west = { x: P.x - E.rx - 10, y: P.y + 16 }; E.east = { x: P.x + E.rx + 14, y: P.y + 6 };   // where the family waits; where the pup sits
+    E.ot = [0, 1, 2, 3].map(i => E.actor('otter', E.top.x + i * 9, E.top.y + 14 + i * 5, { sh: 6, bh: 15, voice: 'squirrel', yaw: 0.2, ph: i * 0.27, cyc: i * 2.3, mode: 'slide' }));
+    E.pup = E.actor('otterpup', E.east.x, E.east.y, { sh: 3, bh: 11, voice: 'duckling', yaw: 3 });
+    E.fish = []; E.hum = 2; E.drift = 0; E.slides = 0; E.cubSlid = [0, 0]; E.mossWatch = 0; E.sl = null;
+  },
+  // the family's games go on whatever else is happening: up the bank, down the mud, round the pool
+  slideLoop(E, o, dt) {
+    const w = E.w, G = E.G; o.cyc += dt; const c = o.cyc % 9;
+    if (c < 3.2) { o.pose = null; E.walk(o, E.top.x + (o === E.ot[0] ? 0 : 3), E.top.y, 30, dt); }
+    else if (c < 4.2) { const u = (c - 3.2); o.x = E.top.x + (E.foot.x - E.top.x) * u; o.y = E.top.y + (E.foot.y - E.top.y) * u; o.yaw = 0.25; o.pose = 'slide'; o.mv = true; if (u > 0.9 && E.once('sp' + ((o.cyc / 9) | 0) + E.ot.indexOf(o))) { if (G.fx && E.onScreen(o)) G.fx.splash(E.foot.x + 6, E.foot.y, 0.6); if (E.onScreen(o)) G.sfx('plop', { x: o.x, y: o.y, vol: 0.5 }); } }
+    else if (c < 6.6) { const a = (c - 4.2) / 2.4 * Math.PI; o.pose = 'swim'; E.walk(o, E.foot.x + 20 + Math.sin(a) * 26, E.foot.y + 8 + Math.sin(a * 2) * 8, 34, dt); }
+    else { o.pose = E.w.kindAt(o.x, o.y) === 2 ? 'swim' : null; E.walk(o, E.west.x - 12, E.west.y + 6, 30, dt); }
+  },
+  gather(E, dt) { E.ot.forEach((o, i) => { const tx = E.west.x - 4 + i * 10, ty = E.west.y - 10 + (i % 2) * 7; if (E.walk(o, tx, ty, 34, dt)) { o.pose = E.talking ? 'talk' : null; E.face(o, E.lookAt ? E.lookAt.x : E.w.bear.x, E.lookAt ? E.lookAt.y : E.w.bear.y, dt); } else o.pose = E.w.kindAt(o.x, o.y) === 2 ? 'swim' : null; }); },
+  chorus(E, lines, o) { let t = (o && o.delay) || 0; lines.forEach((l, i) => { if (typeof l === 'number') { t += l; return; } t = E.say(E.ot[i % 4], [l], { delay: t + 0.15 }) - 0.9; }); E.talk = Math.max(E.talk, t + 0.9); },
+  away(E) { release(E); freeCubs(E); if (E.state === 'ferry') { E.pupHome = true; } E.once('aw', () => E.say(E.ot[0], E.state === 'slide' || E.state === 'reward' ? ['Come back! You\'ve a go left!'] : ["Don't go! She's still over there!"])); },
+  back2(E) { delete E.flags.aw; E.say(E.ot[1], ['Bears are back!']); },
+  idle(E, dt) {
+    const w = E.w, G = E.G;
+    if (E.state === 'play' || E.state === 'after' || E.gone) for (const o of E.ot) OTTERS.slideLoop(E, o, dt);
+    for (const f of E.fish) if (f.vz !== undefined) { f.t += dt; const u = Math.min(1, f.t / 0.9); f.x = f.x0 + (f.x1 - f.x0) * u; f.y = f.y0 + (f.y1 - f.y0) * u; f.z = Math.sin(u * Math.PI) * 26; if (u >= 1) { f.vz = undefined; f.z = 0; G.sfx('thump', { x: f.x, y: f.y, vol: 0.3 }); } }
+    if (E.pupHome && E.state !== 'done') { const p = E.pup; p.pose = w.kindAt(p.x, p.y) === 2 ? 'swim' : null; if (E.walk(p, E.east.x, E.east.y, 30, dt)) E.pupHome = false; }
+    if (E.eatT > 0) E.eatT -= dt;
+    // the mother on the slide: carried down the mud whatever she meant to do
+    const S = E.sl; if (S) { const b = w.bear; S.t += dt; const u = Math.min(1, S.t / 0.9); b.x = E.top.x + (E.foot.x + 10 - E.top.x) * u; b.y = E.top.y + (E.foot.y + 2 - E.top.y) * u; b.yaw = b.yawT = 0.25; b.pose = 'lie'; b.go = false;
+      if (u >= 1) { E.sl = null; if (G.fx) G.fx.splash(b.x + 4, b.y, 1.4); G.sfx('splash', { x: b.x, y: b.y }); release(E); b.tx = b.x; b.ty = b.y; E.slides++; if (G.needs) { G.needs.add(b, 'tired', -0.08); for (const c of w.cubs) G.needs.add(c, 'tired', -0.06); } } }
+  },
+  states: {
+    play: {
+      update(E, dt) {
+        const d = E.dist(E.west); E.hum -= dt;
+        if (d < 190 && E.hum < 0 && E.ot.some(o => E.onScreen(o))) { E.hum = 7; const o = E.ot[(E.t | 0) % 4]; E.say(o, E.once('p1') ? ['Wheee!'] : E.once('p2') ? ['My go!'] : E.once('p3') ? ['That was MY go.'] : E.once('p4') ? ['Again! Again!'] : []); }
+        const p = E.pup; p.pose = 'talk'; if (E.dist(p) < 150 && E.onScreen(p) && E.once('pip')) E.say(p, ['...']);
+        if ((d < 74 || E.dist(E.pup) < 50) && !E.w.bear.lock) E.go('ask');
+      },
+    },
+    ask: {
+      live: true,
+      enter(E) { OTTERS.chorus(E, ['Bears!', 'BIG bears!', 'You! Can you swim?', "Pip's stuck.", "She's not stuck. She's scared.", 'She crossed, and now she won\'t come back.', "She won't ride. We tried.", "She'll follow a little one, though.", 'Swim over to her. Bring your loud one.', 'Tap her! Over there!'], { delay: 0.2 }); E.lookAt = null; },
+      update(E, dt) { OTTERS.gather(E, dt); E.pup.pose = 'talk'; if (!E.talking || E.dist(E.pup) < 44) E.go('cross'); },
+    },
+    cross: { // get to her, with Bramble
+      live: true,
+      enter(E) { E.nag = 0; E.cT = 0; },
+      update(E, dt) {
+        const w = E.w, B = w.bear, p = E.pup, c0 = w.cubs[0]; OTTERS.gather(E, dt); p.pose = 'talk'; E.face(p, B.x, B.y, dt); E.cT += dt;
+        const near = E.dist(p) < 46;
+        if (near) leadCub(c0, p.x - 10, p.y + 5);
+        if (near && d2(c0.x, c0.y, p.x, p.y, w.ysc) < 26) { E.say(p, ['...Hello.', 'Is he coming too?']); G_heart(E, p); E.go('ferry'); return; }
+        if (E.cT > 15 && !E.talking && E.nag < 3) { E.cT = 0; E.nag++; E.say(E.ot[E.nag % 4], [['Over there! The far bank!'], ['Swim across! Tap her!'], ['She\'s waiting!']][E.nag - 1]); }
+      },
+    },
+    ferry: { // back across, the cub in front, the mother on the top side
+      live: true,
+      enter(E) { E.drift = 0; E.fT = 0; E.warn = 0; E.after(1.2, () => OTTERS.chorus(E, ['Now bring her back!', 'Stay right beside her. The TOP side.', 'The water pulls. You break it.', 'Little swims! She is slow. Tap here!'])); },
+      update(E, dt) {
+        const w = E.w, B = w.bear, p = E.pup, c0 = w.cubs[0], G = E.G, ysc = w.ysc; OTTERS.gather(E, dt); E.fT += dt; E.warn -= dt;
+        if (E.pupHome) { if (E.dist(p) < 46 && !E.talking) { E.pupHome = false; E.drift = 0; E.say(p, ['...Again?']); } return; }
+        // Bramble swims just ahead of his mother; the pup keeps her nose on his tail
+        const dir = Math.atan2((E.west.y - B.y) / ysc, E.west.x - B.x); leadCub(c0, B.x + Math.cos(dir) * 13, B.y + 9 + Math.sin(dir) * 5);
+        const follow = d2(c0.x, c0.y, p.x, p.y, ysc) < 60 && E.dist(p) < 70, inWater = w.kindAt(p.x, p.y) === 2;
+        // she is small and slow in the water: swim short stretches and let her keep up
+        const lee = !inWater || (B.y < p.y + 4 && E.dist(p) < 38);
+        if (follow && lee) { p.pose = inWater ? 'swim' : null; if (d2(c0.x, c0.y, p.x, p.y, ysc) > 9) E.walk(p, c0.x + 6, c0.y + 5, inWater ? 17 : 34, dt); }
+        else if (!follow) { p.pose = inWater ? 'swim' : 'talk'; if (E.warn < 0 && !E.talking && !inWater) { E.warn = 7; E.say(E.ot[2], [['Wait for her!'], ['Slowly! She\'s only little!']][(E.w2 = (E.w2 || 0) + 1) % 2]); } }
+        // the current: it takes her unless the mother is close on her upstream (north) side
+        if (inWater) { E.lee = lee;
+          if (!lee) { p.pose = 'swim'; p.y += dt * 4; E.drift += dt; if (E.warn < 0 && !E.talking) { E.warn = 5; E.say(E.ot[0], [['Wait for her! Stay right beside her!'], ['Top side of her! You break the pull!'], ['Go back for her! Little swims!']][(E.w3 = (E.w3 || 0) + 1) % 3]); G.sfx('peep', { x: p.x, y: p.y }); } if (G.fx && Math.random() < dt * 3) G.fx.ripple(p.x, p.y, 0.4); }
+          else E.drift = Math.max(0, E.drift - dt * 1.5);
+          if (E.drift > 7) { E.pupHome = true; E.drift = 0; G.sfx('peep', { x: p.x, y: p.y }); E.say(p, ['Too fast!']); E.say(E.ot[1], ["It's all right! Try again.", 'Stay just above her this time.'], { delay: 1.2 }); freeCubs(E); return; } }
+        if (d2(p.x, p.y, E.west.x, E.west.y, ysc) < 30 && !inWater) { freeCubs(E); E.go('home'); }
+      },
+    },
+    home: {
+      live: true,
+      enter(E) { E.lookAt = E.pup; OTTERS.chorus(E, ['PIP!', "She's back! She's back!", 'You great daft pup.', 'Sorry.', 0.5, 'Bears! You get a go. Everyone gets a go.', 'Top of the mud. Tap it!'], { delay: 0.3 }); const G = E.G; if (G.fx) G.fx.heart(E.pup.x, E.pup.y, 10); E.pup.voice = 'duckling'; },
+      update(E, dt) { OTTERS.gather(E, dt); const p = E.pup; p.pose = 'talk'; E.walk(p, E.west.x + 6, E.west.y + 2, 20, dt); if (!E.talking) { E.lookAt = null; E.go('slide'); } },
+    },
+    slide: { // the second game, and it is only a game
+      live: true,
+      enter(E) { E.sT = 0; E.nag = 0; E.cubT = 0; },
+      update(E, dt) {
+        const w = E.w, B = w.bear, G = E.G, [c0, c1] = w.cubs, ysc = w.ysc; E.sT += dt;
+        E.ot.forEach((o, i) => { if (i < 2) OTTERS.slideLoop(E, o, dt); else { const tx = E.west.x - 6 + i * 9, ty = E.west.y - 4; if (E.walk(o, tx, ty, 30, dt)) { o.pose = E.talking ? 'talk' : null; E.face(o, B.x, B.y, dt); } } });
+        const p = E.pup; if (E.walk(p, E.west.x + 8, E.west.y + 4, 20, dt)) p.pose = null;
+        if (E.wantSlide && at(w, E.top.x, E.top.y + 2, 9) && !B.lock && !E.sl) { E.wantSlide = false; E.mine = true; B.lock = true; E.sl = { t: 0 }; G.sfx('squeak', { x: B.x, y: B.y, vol: 0.5 }); if (E.once('first')) E.say(E.ot[2], ['GO!']); }
+        // the cubs take turns. Bramble at once; Moss when he has watched enough
+        E.cubT -= dt;
+        [c0, c1].forEach((c, i) => {
+          const S = c._sl;
+          if (S) { S.t += dt; const u = Math.min(1, S.t / 0.8); c.x = E.top.x + (E.foot.x + 4 - E.top.x) * u; c.y = E.top.y + 3 + (E.foot.y + 4 - E.top.y - 3) * u; c.pose = 'lie'; c.poseBy = 'event'; c.lead = { x: c.x, y: c.y }; c.leadBy = 'event'; if (u >= 1) { c._sl = null; E.cubSlid[i]++; if (G.fx) G.fx.splash(c.x + 3, c.y, 0.7); G.sfx('plop', { x: c.x, y: c.y }); c.pose = null; c.poseBy = null; c.lead = null; c.leadBy = null; if (i === 1 && E.once('mossdid')) { OTTERS.chorus(E, ['HE DID IT!', 'The small one!', 'Again, small one!']); if (G.fx) G.fx.heart(c.x, c.y, 10); } } return; }
+          const ready = i === 0 ? E.slides > 0 || E.sT > 14 : E.cubSlid[0] >= 2 && E.slides > 0 || E.sT > 40;
+          if (ready && E.cubSlid[i] < (i ? 1 : 3) && E.cubT < 0 && !c0._sl && !c1._sl && !E.sl) { if (leadCub(c, E.top.x + 2, E.top.y + 3) && d2(c.x, c.y, E.top.x + 2, E.top.y + 3, ysc) < 6) { c._sl = { t: 0 }; E.cubT = 2.5; G.sfx('squeak', { x: c.x, y: c.y, vol: 0.7 }); } }
+          else if (c.leadBy === 'event' && !c._sl && !ready) { c.lead = null; c.leadBy = null; }
+        });
+        if (E.cubSlid[0] >= 1 && E.cubSlid[1] === 0 && E.once('mosswait')) E.say(E.ot[3], ["That one's very small.", 0.3], { delay: 1 }), E.say(E.ot[2], ['Shh.'], { delay: 3 }), E.say(E.ot[3], ['Well, he IS.'], { delay: 4.6 }), E.say(E.ot[1], ["He's thinking about it. Go on, small one!"], { delay: 6.4 });
+        if (E.sT > 13 && !E.slides && !E.talking && E.nag < 3) { E.sT = 0; E.nag++; E.say(E.ot[3], [['Top of the mud! Tap it!'], ['Up there, where it shines. Tap!'], ["You'll like it. Everyone likes it."]][E.nag - 1]); }
+        if ((E.slides >= 1 && E.cubSlid[0] >= 1 && E.cubSlid[1] >= 1 && !E.sl && !c0._sl && !c1._sl) || (E.slides >= 1 && E.sT > 60)) { freeCubs(E); E.go('reward'); }
+      },
+    },
+    reward: {
+      live: true,
+      enter(E) { const G = E.G, w = E.w; OTTERS.chorus(E, ['Fish for the bears!', 'CATCH!', 'There. Eat. Tap them!'], { delay: 0.6 });
+        E.spot = { x: E.west.x - 22, y: E.west.y + 22 }; E.after(1.6, () => { for (let i = 0; i < 3; i++) { const f = fishT(E.foot.x + 12, E.foot.y + 6); Object.assign(f, { x0: f.x, y0: f.y, x1: E.spot.x + (i - 1) * 9, y1: E.spot.y + (i & 1) * 4, t: -i * 0.3, vz: 1 }); E.fish.push(f); } G.sfx('splash', { x: E.foot.x, y: E.foot.y, vol: 0.6 }); }); E.step = 0; },
+      update(E, dt) {
+        const w = E.w, B = w.bear; OTTERS.gather(E, dt); const p = E.pup; if (E.walk(p, E.west.x + 8, E.west.y + 4, 20, dt)) p.pose = null;
+        if (E.step === 0 && E.fish.length && E.fish.every(f => f.vz === undefined) && (E.want2 || d2(B.x, B.y, E.spot.x, E.spot.y, w.ysc) < 10) && at(w, E.spot.x - 2, E.spot.y + 6, 11) && !B.lock) { E.want2 = false; E.step = 1; E.t = 0; feast(E, E.spot.x, E.spot.y + 6, 0.45); }
+        if (E.step === 1 && E.t > 1.5) E.fish.length = 0;
+        if (E.step === 1 && E.t > 2.9) E.go('lore');
+        if (E.step === 0 && E.t > 20 && !E.talking && E.once('fnag')) E.say(E.ot[0], ['The fish! On the bank! Tap them!']);
+      },
+    },
+    lore: {
+      live: true,
+      enter(E) { OTTERS.chorus(E, ['We go up to the lake every year.', 'The fishing up there.', "You'd not believe.", 'Fish like logs.', 'Bigger.', "We'd have gone by now, only SOMEONE crossed the river.", 0.4, 'Up the stream, bears. It goes all the way.', "Don't leave it. See you at the lake!"], { delay: 0.5 }); E.say(E.pup, ['Sorry.'], { delay: 13.2 }); E.say(E.pup, ['Bye, big. Bye, littles.'], { delay: E.talk + 0.3 }); },
+      update(E, dt) { OTTERS.gather(E, dt); E.pup.pose = 'talk'; if (!E.talking) { E.G.note('otters', 'The otter pup'); E.done = true; E.pup.mode = 'slide'; E.go('after'); } },
+    },
+    after: { update(E, dt) { const p = E.pup; p.pose = null; E.walk(p, E.west.x + 4 + Math.sin(E.t * 0.4) * 10, E.west.y + 4, 14, dt); } },
+  },
+  tap(E, wx, wy) {
+    const w = E.w, b = w.bear, ysc = w.ysc; if (E.gone || E.done) return false;
+    if ((E.state === 'ask' || E.state === 'cross') && d2(wx, wy, E.pup.x, E.pup.y - 4, ysc) < 22) { if (!b.lock) goTo(b, E.pup.x - 18, E.pup.y + 2); return true; }
+    if (E.state === 'ferry' && d2(wx, wy, E.west.x, E.west.y, ysc) < 34) { if (!b.lock) goTo(b, E.west.x + 6, E.west.y - 6); return true; }
+    if (E.state === 'slide' && d2(wx, wy, E.top.x, E.top.y - 2, ysc) < 22) { if (!b.lock && !E.sl) { E.wantSlide = true; goTo(b, E.top.x, E.top.y + 2); } return true; }
+    if (E.state === 'reward' && E.step === 0 && E.fish.length && d2(wx, wy, E.spot.x, E.spot.y - 2, ysc) < 22) { if (!b.lock) { E.want2 = true; goTo(b, E.spot.x - 2, E.spot.y + 6); } return true; }
+    return false;
+  },
+  things(E, out) {
+    out.push(E.mudT || (E.mudT = { k: 3, x: E.top.x, y: E.top.y - 6, draw(ctx, sx, sy) { // the slide: a shining lick of mud from the bank down to the water
+      const dx = E.foot.x - E.top.x, dy = E.foot.y - E.top.y; for (let i = 0; i <= 20; i++) { const u = i / 20, x = sx + dx * u, y = sy + 6 + dy * u, wdt = 7 - u * 2; px(ctx, x - wdt / 2, y, wdt, 2, i % 5 === 2 ? '#8a6a44' : '#5e4228'); if (i % 4 === 1) px(ctx, x - 1, y, 2, 1, '#c8a878'); }
+    } }));
+    for (const f of E.fish) out.push(f);
+  },
+  overlay(E, ctx, view) {
+    if (E.gone || E.done) return;
+    if (E.state === 'ask' || E.state === 'cross') ring(ctx, view, E.pup.x, E.pup.y - 4, 10);
+    else if (E.state === 'ferry') { ring(ctx, view, E.west.x, E.west.y - 2, 13, '#bfe8ff');
+      // the pull of the water, drawn on it; and the quiet patch below the mother
+      const t = view.t, P = E.P; ctx.fillStyle = '#e8f6ff';
+      for (let i = 0; i < 26; i++) { const x = P.x - E.rx * 0.8 + hash2(i, 1, 4) * E.rx * 1.6, y0 = P.y - E.ry * 0.7 + ((hash2(i, 2, 4) * E.ry * 1.4 + t * 16) % (E.ry * 1.4)); if (((x - P.x) / E.rx) ** 2 + ((y0 - P.y) / E.ry) ** 2 > 0.8) continue; const b = E.w.bear; if (y0 > b.y && y0 < b.y + 34 && Math.abs(x - b.x) < 26) continue; const [sx, sy] = view.fine(x, y0); ctx.globalAlpha = 0.45; ctx.fillRect(Math.round(sx), Math.round(sy), 1, 3); }
+      ctx.globalAlpha = 1; }
+    else if (E.state === 'slide' && !E.sl) ring(ctx, view, E.top.x, E.top.y - 2, 11);
+    else if (E.state === 'reward' && E.step === 0 && E.fish.length) ring(ctx, view, E.spot.x, E.spot.y - 2, 13);
+  },
+};
+function G_heart(E, e) { if (E.G.fx) E.G.fx.heart(e.x, e.y, 10); }
+
+// ================================================================================================
+// 3. The honey tree. A woodpecker who cannot get in; a bear who can; bees who mind.
+const HONEY = {
+  id: 'honey', first: 'drum', leave: 260, back: 120,
+  home: E => (E.state === 'bees' || E.state === 'water' || E.state === 'lore' ? E.w.bear : E.state === 'ask' || E.state === 'lead' ? E.wp : E.T),
+  setup(E) {
+    const sp = E.G.spots, w = E.w; let tr = null, bd = 150;
+    for (const t of w.trees) { const d = Math.hypot(t.x - sp.honeyTree[0], (t.y - sp.honeyTree[1]) / w.ysc); if (d < bd && t.s.rad > 5) { bd = d; tr = t; } }
+    E.T = tr ? { x: tr.x, y: tr.y, rad: tr.s.rad } : { x: sp.honeyTree[0], y: sp.honeyTree[1], rad: 8, none: true };
+    const path = (w.S.world.paths || []).find(p => p.length <= 4 && Math.hypot(p[p.length - 1][0] - sp.honeyTree[0], p[p.length - 1][1] - sp.honeyTree[1]) < 120);
+    E.fork = path ? { x: path[0][0], y: path[0][1] } : { x: E.T.x + 240, y: E.T.y - 100 };
+    E.wp = E.actor('woodpecker', E.fork.x + 8, E.fork.y - 12, { sh: 2, bh: 13, voice: 'bird', z: 10, yaw: 2.6 });
+    E.base = { x: E.T.x + 1, y: E.T.y + 5 }; E.hole = tr && tr.s.cBot ? clamp(tr.s.cBot - 16, 12, 26) : 22; E.h = 0; E.side = 0; E.tear = 0; E.bees = []; E.comb = null; E.hum = 3; E.sting = 0; E.wetT = 0; E.sticky = 0;
+    E.G.spots.honeyAt = E.T;
+  },
+  fly(E, x, y, dt, sp = 60) { const j = E.wp; if (E.walk(j, x, y, sp, dt)) { j.z = Math.max(7, j.z - dt * 30); j.pose = null; return true; } j.z = Math.min(18, j.z + dt * 40); j.pose = 'fly'; return false; },
+  away(E) { if (E.state === 'climb' || E.state === 'tear') return; release(E); E.once('aw', () => E.say(E.wp, ['The honey! This way! ...Bear?'])); },
+  back2(E) { delete E.flags.aw; if (E.state !== 'bees' && E.state !== 'water') E.say(E.wp, ['There you are. Come on.']); },
+  idle(E, dt) {
+    const w = E.w, b = w.bear, G = E.G;
+    if (E.eatT > 0) E.eatT -= dt;
+    if (E.sticky > 0) E.sticky -= dt;
+    if (E.comb && E.comb.held) { E.comb.x = b.x + Math.cos(b.yaw) * 13; E.comb.y = b.y + 0.6 + Math.sin(b.yaw) * 5; E.comb.z = 9; }
+    // the bees: a cloud that wants the bear
+    if (E.bees.length) { const tx = E.beeHome ? E.T.x : b.x, ty = (E.beeHome ? E.T.y - E.hole : b.y - 10);
+      for (const q of E.bees) { q.a += dt * (4 + q.s * 5); const r = 6 + q.s * 9; q.x += (tx + Math.cos(q.a) * r - q.x) * Math.min(1, dt * (E.beeHome ? 1.2 : 2.4 + q.s * 2)); q.y += (ty + Math.sin(q.a * 1.3) * r * 0.6 - q.y) * Math.min(1, dt * (E.beeHome ? 1.2 : 2.4 + q.s * 2)); }
+      if (E.beeHome && (E.beeT += dt) > 6) E.bees.length = 0; }
+  },
+  states: {
+    drum: {
+      update(E, dt) {
+        const j = E.wp, d = E.dist(E.fork); j.pose = (E.t % 3) < 0.9 ? 'idle' : null; E.hum -= dt;
+        if (d < 200 && E.hum < 0) { E.hum = 6; if (E.onScreen(j, -30)) for (let i = 0; i < 5; i++) E.after(i * 0.09, () => E.G.sfx('step', { x: j.x, y: j.y, vol: 1 })); if (E.onScreen(j) && E.once('d1')) E.say(j, ['Tk-tk-tk-tk. Hopeless.']); }
+        if (d < 70 && !E.w.bear.lock) E.go('ask');
+      },
+    },
+    ask: {
+      live: true,
+      enter(E) { E.say(E.wp, ['You! Bear! You like honey.', "Course you do. You're a bear.", "There's a tree. Full of it. To the top.", "Four days I've been at it. Wrong beak.", 'You, though. You have paws.', 'Follow me. Follow the hum.'], { delay: 0.2 }); },
+      update(E, dt) { HONEY.fly(E, E.fork.x - 14, E.fork.y - 4, dt); E.face(E.wp, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) E.go('lead'); },
+    },
+    lead: {
+      live: true,
+      enter(E) { E.wait = 0; E.leg = 0; },
+      update(E, dt) {
+        const j = E.wp, B = E.w.bear, far = E.dist(j) > 84 && E.dist(B, E.T) > E.dist(j, E.T);
+        if (far) { HONEY.fly(E, j.x, j.y, dt); E.face(j, B.x, B.y, dt); E.wait += dt; if (E.wait > 5 && !E.talking) { E.wait = 0; E.say(j, [['This way!'], ['Can you hear it? Follow!'], ['Honey, bear. HONEY.']][(E.n1 = (E.n1 || 0) + 1) % 3]); } return; }
+        if (E.dist(j, E.T) < 150 && E.once('l1')) E.say(j, ['Old tree, this. Older than the bend in the stream.', 'My grandmother drummed on it.'], { delay: 0.3 });
+        if (HONEY.fly(E, E.T.x + 16, E.T.y + 12, dt, 46) && E.dist(E.T) < 60) E.go('climb');
+      },
+    },
+    climb: { // left paw, right paw
+      live: true,
+      enter(E) { E.say(E.wp, ['Up there. See the hollow? Hear them?', 'Climb! Tap one side of the trunk, then the other.', 'Left paw, right paw.'], { delay: 0.3 }); E.h = 0; E.side = 0; E.nag = 0; E.cT = 0; },
+      update(E, dt) {
+        const j = E.wp, b = E.w.bear, G = E.G; HONEY.fly(E, E.T.x + 18, E.T.y + 10, dt); E.cT += dt;
+        if (E.mine) { b.x = E.base.x; b.y = E.base.y; b.z = (b.z || 0) + (E.h * E.hole - (b.z || 0)) * Math.min(1, dt * 7); b.pose = 'reach'; b.yaw = b.yawT = -1.57; b.go = false;
+          if (E.h < 1 && E.cT > 4 && b.z > 3) { E.h = Math.max(0, E.h - dt * 0.05); } // she slips back a little if left hanging
+          if (E.h >= 1 && Math.abs(b.z - E.hole) < 2) E.go('tear'); }
+        if (E.cT > 12 && !E.talking && E.nag < 3) { E.cT = 0; E.nag++; E.say(j, E.mine ? [['Other paw! Left, right, left.'], ['Tap one side. Then the other.']][E.nag % 2] : ['The trunk! Tap the trunk!']); }
+        E.w.cubs.forEach((c, i) => leadCub(c, E.T.x + (i ? 16 : -16), E.T.y + 12 + i * 2)); for (const c of E.w.cubs) if (c.leadBy === 'event' && d2(c.x, c.y, c.lead.x, c.lead.y, E.w.ysc) < 5) { c.pose = 'sit+peer'; c.poseBy = 'event'; }
+      },
+    },
+    tear: {
+      live: true,
+      enter(E) { E.say(E.wp, ["That's it! The hollow!", 'Tear it open! Tap it! Tap, tap, tap!']); E.tear = 0; E.cT = 0; },
+      update(E, dt) {
+        const j = E.wp, b = E.w.bear; HONEY.fly(E, E.T.x + 18, E.T.y + 10, dt); b.x = E.base.x; b.y = E.base.y; b.z = E.hole; b.go = false; if (b.pose !== 'swipe') b.pose = 'reach'; E.cT += dt;
+        if (E.cT > 10 && !E.talking && E.once('tn')) E.say(j, ['The hollow! Where it glows! Tap it!']);
+        if (E.tear >= 5) E.go('bees');
+      },
+    },
+    bees: { // run for the water
+      live: true,
+      enter(E) {
+        const G = E.G, w = E.w, b = w.bear; E.say(E.wp, ['Honey! You did it! You... oh.', 'BEES.', 'RUN! The stream! Get in the water!'], { delay: 0.1 });
+        for (let i = 0; i < 34; i++) E.bees.push({ x: E.T.x + (Math.random() - 0.5) * 8, y: E.T.y - E.hole, a: Math.random() * TAU, s: Math.random() }); E.beeHome = false; E.beeT = 0;
+        E.comb = lump(b.x, b.y, '#e8a820', '#ffe070', '#b87010'); E.comb.held = true;
+        freeCubs(E); E.wat = nearestWater(w, b.x, b.y) || [b.x + 300, b.y]; E.sting = 2.2; E.wetT = 0; E.down = true; E.rT = 0;
+      },
+      update(E, dt) {
+        const w = E.w, b = w.bear, G = E.G, j = E.wp;
+        if (E.down) { b.z = Math.max(0, (b.z || 0) - dt * 70); b.pose = 'reach'; if (b.z <= 0) { E.down = false; release(E); if (G.fx) G.fx.dust(b.x, b.y, 4); G.sfx('thump', { x: b.x, y: b.y }); for (const c of w.cubs) c.called = 4; } return; }
+        HONEY.fly(E, E.wat[0] - 22, E.wat[1] - 8, dt, 80); E.rT += dt;
+        for (const c of w.cubs) if (c.called <= 0.5 && E.dist(c) > 40) c.called = 2;
+        E.sting -= dt; if (E.sting < 0 && !b.wet) { E.sting = 2.6; const c = w.cubs[(E.rT | 0) % 2]; G.sfx('squeak', { x: c.x, y: c.y, vol: 0.7 }); if (G.fx) G.fx.burst(c.x, c.y - 6, 'star', 2, 6); if (G.needs) G.needs.add(c, 'fear', 0.05); }
+        if (E.rT > 9 && !E.talking && !b.wet) { E.rT = 0; E.say(j, [['This way! The water!'], ['In the stream! They hate water!'], ['Keep running! Tap the water!']][(E.n2 = (E.n2 || 0) + 1) % 3]); }
+        if (b.wet) { E.wetT += dt; if (E.once('in')) E.say(j, ['Stay in! Right in! They hate it.']); } else E.wetT = Math.max(0, E.wetT - dt * 0.5);
+        if (E.wetT > 3.6) { E.beeHome = true; E.beeT = 0; E.go('water'); }
+      },
+    },
+    water: { // safe, and she kept hold of the comb
+      live: true,
+      enter(E) { const G = E.G; E.say(E.wp, ['There. They give up. They always do.', 'And look. You kept hold of it!', 'Clever bear. Out you come. Eat!'], { delay: 0.8 }); E.step = 0; if (G.needs) for (const c of E.w.cubs) G.needs.add(c, 'fear', -0.3); },
+      update(E, dt) {
+        const w = E.w, b = w.bear, G = E.G, j = E.wp; HONEY.fly(E, b.x - 20, b.y - 4, dt, 50); E.face(j, b.x, b.y, dt);
+        if (E.step === 0 && !b.wet && !b.moving && E.t > 2.5 && !b.lock) { E.step = 1; E.t = 0; const c = E.comb; c.held = false; c.x = b.x + Math.cos(b.yaw) * 12; c.y = b.y + 3; c.z = 0; feast(E, c.x, c.y + 3, 0.6); E.sticky = 60; if (G.needs) for (const c2 of w.cubs) G.needs.add(c2, 'tired', -0.1); }
+        if (E.step === 0 && E.t > 16 && !E.talking && E.once('out')) E.say(j, ['Out of the water, and stand still. Then eat.']);
+        if (E.step === 1 && E.t > 1.6) E.comb = null;
+        if (E.step === 1 && E.t > 3) E.go('lore');
+      },
+    },
+    lore: {
+      live: true,
+      enter(E) { E.say(E.wp, ['Sticky. All three of you. Good.', "I'll have what's left in the tree. Fair's fair.", 'That tree was old when the lake was young. So they say.', 'Everything up here drinks from the same water.', "You're late going up. The stream doesn't mind.", 'And here you are, back beside it.', 'Follow it. Up. I\'d come, but. Bees.'], { delay: 0.5 }); },
+      update(E, dt) { const j = E.wp, b = E.w.bear; HONEY.fly(E, j.x, j.y, dt); E.face(j, b.x, b.y, dt); if (!E.talking) { E.G.note('honey', 'The honey tree'); E.done = true; E.go('off'); } },
+    },
+    off: { update(E, dt) { const j = E.wp; if (HONEY.fly(E, E.T.x + 14, E.T.y + 8, dt, 70)) { j.z = E.hole - 6; j.pose = (E.t % 2) < 1 ? 'idle' : null; } } },
+  },
+  tap(E, wx, wy) {
+    const w = E.w, b = w.bear, ysc = w.ysc, G = E.G; if (E.gone || E.done) return false;
+    if (E.state === 'climb' && Math.abs(wx - E.T.x) < 34 && wy > E.T.y - 70 && wy < E.T.y + 22) {
+      if (b.lock && !E.mine) return true;
+      if (!E.mine) { if (!at(w, E.base.x, E.base.y, 12)) { goTo(b, E.base.x, E.base.y); return true; } E.mine = true; b.lock = true; b.go = false; E.side = 0; }
+      const s = wx < E.T.x ? -1 : 1; E.cT = 0;
+      if (s !== E.side) { E.side = s; E.h = Math.min(1, E.h + 0.14); G.sfx('step', { x: b.x, y: b.y, vol: 1 }); if (G.fx) G.fx.burst(E.T.x + s * 5, E.T.y - b.z, 'dirt', 2, b.z + 8); }
+      else if (!E.talking) E.say(E.wp, ['Other paw! The other side!']);
+      return true;
+    }
+    if (E.state === 'tear' && Math.abs(wx - E.T.x) < 36 && wy > E.T.y - 80 && wy < E.T.y + 22) { E.tear++; E.cT = 0; b.pose = 'swipe'; E.after(0.3, () => { if (E.state === 'tear') b.pose = 'reach'; }); G.sfx('dig', { x: b.x, y: b.y }); if (G.fx) G.fx.burst(E.T.x, E.T.y - 4, 'dirt', 5, E.hole + 14); return true; }
+    if (E.state === 'bees' && !E.down && w.kindAt(wx | 0, wy | 0) === 2) return false; // a tap on water is just a walk to it
+    return false;
+  },
+  things(E, out) {
+    out.push(E.holeT || (E.holeT = { k: 3, x: E.T.x, y: E.T.y + 1, draw(ctx, sx, sy) { // the hollow, and what runs out of it
+      const y = sy - E.hole - 16; px(ctx, sx - 3, y, 6, 7, '#1a0f0a'); px(ctx, sx - 2, y - 1, 4, 1, '#1a0f0a'); px(ctx, sx - 4, y + 1, 1, 5, '#3a2416');
+      if (E.tear > 0 || E.done || E.state === 'bees' || E.state === 'water' || E.state === 'lore' || E.state === 'off') { px(ctx, sx - 2, y + 2, 4, 4, '#e8a820'); px(ctx, sx - 1, y + 2, 2, 1, '#ffe070'); const n = Math.min(10, 2 + E.tear * 2); for (let i = 0; i < n; i++) px(ctx, sx - 1 + (i % 2), y + 7 + i, 1, 1, i % 3 ? '#e8a820' : '#ffe070'); }
+    } }));
+    if (E.comb) out.push(E.comb);
+  },
+  overlay(E, ctx, view) {
+    const w = E.w;
+    if (E.bees.length) { ctx.globalAlpha = 1; for (let i = 0; i < E.bees.length; i++) { const q = E.bees[i], [sx, sy] = view.fine(q.x, q.y); if (sx < 0 || sx > view.W || sy < 0 || sy > view.H) continue; ctx.fillStyle = i % 3 ? '#201408' : '#ffd040'; ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1); } }
+    if (E.sticky > 0) { ctx.fillStyle = '#ffd040'; ctx.globalAlpha = Math.min(1, E.sticky / 6); for (const e of [w.bear, ...w.cubs]) { const k = e === w.bear ? 12 : 6, [sx, sy] = view.fine(e.x + Math.cos(e.yaw) * k, e.y - (e === w.bear ? 9 : 5) + Math.sin(e.yaw) * k * 0.3); ctx.fillRect(Math.round(sx), Math.round(sy), 2, 1); ctx.fillRect(Math.round(sx), Math.round(sy) + 1, 1, 1); } ctx.globalAlpha = 1; }
+    if (E.gone || E.done) return;
+    if (E.state === 'climb') { const s = E.side <= 0 ? 1 : -1; if (!E.mine) ring(ctx, view, E.T.x, E.T.y - 6, 12); else { ring(ctx, view, E.T.x + s * 13, E.T.y - 10 - E.h * E.hole, 6); const [sx, sy] = view.fine(E.T.x - s * 13, E.T.y - 10 - E.h * E.hole); ctx.globalAlpha = 0.3; ctx.fillStyle = '#fff6c0'; ctx.fillRect(Math.round(sx) - 1, Math.round(sy), 3, 1); ctx.globalAlpha = 1; } }
+    else if (E.state === 'tear') ring(ctx, view, E.T.x, E.T.y - E.hole - 13, 8, '#ffd040');
+    else if (E.state === 'bees' && !E.down && !w.bear.wet) ring(ctx, view, E.wat[0], E.wat[1], 14, '#bfe8ff');
+  },
+};
+
+// ================================================================================================
+// The small things. Each is a one-off that happens when the family comes near and is then left alone.
+function small(G, sys) {
+  const w = G.world, sp = G.spots, ysc = w.ysc, b = w.bear, things = [], vis = [];
+  const cr = k => sys.cr(k);
+  const mk = (kind, x, y, o) => { const e = Object.assign({ k: 3, kind, x, y, yaw: 1, ph: Math.random(), z: 0, pose: null, sh: 5, bh: 14, voice: 'bubble', hidden: false,
+    draw(ctx, sx, sy, world) { const C = cr(this.kind); if (this.sh) world.shadow(ctx, Math.round(sx), Math.round(sy), this.sh); ctx.drawImage(C.sprite(world.dirOf(this.yaw), this.pose || 'idle', (this.ph * C.frames) | 0), sx - C.ax, sy - C.ay - Math.round(this.z)); } }, o); things.push(e); return e; };
+  const near = (p, r) => d2(b.x, b.y, p.x, p.y, ysc) < r, seen = e => e.x > w.cam.x + 8 && e.x < w.cam.x + w.W - 8 && e.y > w.cam.y + 26 && e.y < w.cam.y + w.H - 4;
+  const flags = {}, once = k => (flags[k] ? false : (flags[k] = 1));
+  const sayAll = (e, lines, delay = 0) => { let t = delay; for (const l of lines) t = G.say(e, l, { delay: t + 0.3 }); if (G.hush) G.hush(t + 3); return t; };
+  // the fox and her kits, on the bank: close enough to see, no closer
+  const fox = sp.foxDen && mk('fox', sp.foxDen[0] + 10, sp.foxDen[1] + 6, { sh: 7, bh: 22, yaw: 1.2 }), kits = fox ? [0, 1, 2, 3].map(i => mk('foxkit', sp.foxDen[0] - 8 + i * 9, sp.foxDen[1] + 14 + (i % 2) * 6, { sh: 3, bh: 12, home: [sp.foxDen[0] - 8 + i * 9, sp.foxDen[1] + 14 + (i % 2) * 6], t: i })) : [];
+  // the fawn that is not there
+  const fawn = sp.fernDell && mk('fawn', sp.fernDell[0] + 26, sp.fernDell[1] + 8, { sh: 0, bh: 12, yaw: 2.4 });
+  // the heron at the foot of the pool
+  const pool = sp.pool, heron = pool && mk('heron', pool[0] + 40, pool[1] + 44, { sh: 4, bh: 38, voice: 'bird', yaw: 3.4, t: 3 });
+  // the squirrel in the giants, and the cones
+  const cones = [], giants = sp.giants;
+  // the ants
+  const ants = { x: (streamX(w, 2230) || 660) - 46, y: 2230 };
+  // the way out
+  const ex = (w.S.world.exits || [])[0], wayJay = ex && mk('jay', ex.x - 30, ex.y + 74, { sh: 3, bh: 13, voice: 'bird', z: 8, yaw: 1 }), waySq = ex && mk('squirrel', ex.x + 26, ex.y + 96, { sh: 4, bh: 12, voice: 'squirrel', yaw: 2.2 });
+  let stare = 0, coneT = 4, drumT = 12, moth = 0;
+  const ext = {
+    update(dt) {
+      if (G.intro || (G.day && G.day.phase === 'night')) return;
+      for (const e of things) e.ph = (e.ph + dt * 0.4) % 1;
+      if (fox) { const d = d2(b.x, b.y, fox.x, fox.y, ysc); let da = Math.atan2((b.y - fox.y) / ysc, b.x - fox.x) - fox.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (d < 220) fox.yaw += clamp(da, -dt * 3, dt * 3);
+        kits.forEach((k, i) => { k.t += dt; const hide = d < 70; const tx = hide ? fox.x - 6 - i * 3 : k.home[0] + Math.sin(k.t * 0.9 + i * 2) * 7, ty = hide ? fox.y + 3 : k.home[1] + Math.cos(k.t * 0.7 + i) * 4, dx = tx - k.x, dy = (ty - k.y) / ysc, dd = Math.hypot(dx, dy); if (dd > 1.5) { const st = Math.min(dd, (hide ? 40 : 12) * dt); k.x += dx / dd * st; k.y += dy / dd * st * ysc; k.yaw = Math.atan2(dy, dx); k.pose = 'walk'; k.ph = (k.ph + dt * 2) % 1; } else k.pose = null; });
+        if (d < 120 && seen(fox) && once('fox')) sayAll(fox, ['Close enough.', 'Four mouths. A thin winter.', "The stream's behind you. Keep to it."], 0.2); }
+      if (fawn) { const c = w.cubs[1], d = d2(b.x, b.y, fawn.x, fawn.y, ysc);
+        if (d < 96 && !flags.fawnDone && !(G.events && G.events.busy)) { if (leadCub(c, fawn.x - 13, fawn.y + 3, 'small')) { if (d2(c.x, c.y, fawn.x - 13, fawn.y + 3, ysc) < 5) { c.pose = 'sit+peer'; c.poseBy = 'small'; stare += dt; if (once('fawnsee')) { if (G.fx) G.fx.puff(c.x + 4, c.y, 8); G.gossip(c, ["He's found something.", 'Still as a stone, the pair of them.'], { delay: 1.2 }); } if (stare > 7) { flags.fawnDone = 1; if (G.fx) G.fx.heart(fawn.x - 6, fawn.y, 12); G.note('fawn2', 'The fawn in the ferns'); } } } }
+        else if (c.leadBy === 'small') { c.lead = null; c.leadBy = null; if (c.poseBy === 'small') { c.pose = null; c.poseBy = null; } } }
+      if (heron) { heron.t -= dt; if (heron.t < 0) { heron.t = 5 + Math.random() * 5; heron.strike = 0.9; } if (heron.strike > 0) { heron.strike -= dt; heron.pose = 'strike'; heron.ph = 0.05 + (0.9 - heron.strike) * 0.5; if (heron.strike <= 0.45 && heron.strike + dt > 0.45 && seen(heron)) { if (G.fx) G.fx.splash(heron.x + Math.cos(heron.yaw) * 10, heron.y + 3, 0.4); G.sfx('plop', { x: heron.x, y: heron.y, vol: 0.5 }); heron.got = 1.6; } } else heron.pose = null; if (heron.got > 0) heron.got -= dt;
+        if (near(heron, 80) && seen(heron) && !(G.events && G.events.busy) && once('heron')) sayAll(heron, ['Stand still. That is all there is to it.', 'Nobody ever does.'], 0.3); }
+      if (giants && near({ x: giants[0], y: giants[1] }, 110)) { coneT -= dt; if (coneT < 0 && cones.length < 5) { coneT = 3.5 + Math.random() * 3; const c = w.cubs[(Math.random() * 2) | 0]; cones.push({ k: 3, x: c.x + (Math.random() - 0.5) * 10, y: c.y + 1, z: 90, cub: c, draw(ctx, sx, sy) { const z = Math.round(this.z); px(ctx, sx - 1, sy - 3 - z, 3, 3, '#6a4426'); px(ctx, sx, sy - 4 - z, 1, 1, '#9a6a3a'); } }); if (once('cone')) { const up = { x: giants[0] + 6, y: giants[1] - 10, bh: 60, voice: 'squirrel' }; sayAll(up, ['Mine! All mine!', 'Off! Go on! OFF!'], 0.4); } } }
+      for (const c of cones) if (c.z > 0) { c.z -= dt * 120; if (c.z <= 0) { c.z = 0; G.sfx('thump', { x: c.x, y: c.y, vol: 0.4 }); if (d2(c.cub.x, c.cub.y, c.x, c.y, ysc) < 12) { G.sfx('squeak', { x: c.x, y: c.y, vol: 0.6 }); if (G.fx) G.fx.burst(c.x, c.y - 6, 'star', 2, 6); } } }
+      if (near(ants, 60) && !(G.events && G.events.busy) && once('ants')) { const c = w.cubs[0]; if (leadCub(c, ants.x, ants.y + 3, 'small')) setTimeout(() => { if (c.leadBy === 'small') { c.lead = null; c.leadBy = null; } }, 6000); G.gossip(c, ["Don't. They bite.", 'He will, though.'], { delay: 2 }); }
+      if (ex && d2(b.x, b.y, ex.x, ex.y, ysc) < 250 && once('way')) { const t = sayAll(wayJay, ['You made it! Top of the old forest.', "That's the way up. Straight through, along the water."], 0.3); sayAll(waySq, ['It gets steep after this. And dark.', 'Keep the stream in your ears and you cannot go wrong.'], t + 0.4); }
+      if (wayJay) { let da = Math.atan2((b.y - wayJay.y) / ysc, b.x - wayJay.x) - wayJay.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); wayJay.yaw += clamp(da, -dt * 4, dt * 4); }
+      // a woodpecker somewhere, heard and not seen
+      drumT -= dt; if (drumT < 0) { drumT = 16 + Math.random() * 20; const ox = (Math.random() - 0.5) * 300, oy = (Math.random() - 0.5) * 160; for (let i = 0; i < 6; i++) setTimeout(() => G.sfx('step', { x: b.x + ox, y: b.y + oy, vol: 1 }), i * 85); }
+    },
+    things(cx, cy, W, H) { vis.length = 0; for (const e of things) if (!e.hidden && e.x > cx - 30 && e.x < cx + W + 30 && e.y > cy - 10 && e.y < cy + H + 50) vis.push(e); for (const c of cones) if (c.x > cx - 10 && c.x < cx + W + 10) vis.push(c); return vis; },
+    overlay(ctx, view) {
+      const { W, H, t } = view;
+      // ants: a line of them, going somewhere
+      { const [sx, sy] = view.fine(ants.x, ants.y); if (sx > -40 && sx < W + 40 && sy > -10 && sy < H + 10) { ctx.fillStyle = '#1a1210'; for (let i = 0; i < 22; i++) { const u = ((i / 22 + t * 0.04) % 1), x = sx - 30 + u * 60, y = sy + Math.sin(u * 9) * 2; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } } }
+      if (heron && heron.got > 0) { const [sx, sy] = view.fine(heron.x + Math.cos(heron.yaw) * 9, heron.y - 22); ctx.fillStyle = '#c8dcec'; ctx.fillRect(Math.round(sx), Math.round(sy), 3, 1); }
+      // moths in the light
+      ctx.fillStyle = '#fff6dc'; for (let i = 0; i < 7; i++) { const x = (hash2(i, 1, 8) * W + Math.sin(t * 0.5 + i * 2) * 14 + t * (i % 2 ? 3 : -3)) % W, y = H * (0.15 + hash2(i, 2, 8) * 0.6) + Math.sin(t * 0.8 + i) * 8; ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 9 + i * 3); ctx.fillRect(Math.round((x + W) % W), Math.round(y), 1, 1); if (Math.sin(t * 14 + i) > 0) ctx.fillRect(Math.round((x + W) % W) + 1, Math.round(y) - 1, 1, 1); }
+      ctx.globalAlpha = 1;
+    },
+  };
+  w.ext.push(ext);
+  return ext;
+}
+
 export function install(G) {
+  if (G.area !== 'old-forest' || !G.events || !G.events.add) return;
+  const sp = G.spots || {}, ev = G.events;
+  if (sp.wake) ev.add(JAY);
+  if (sp.dam) ev.add(BEAVER);
+  if (sp.pool) ev.add(OTTERS);
+  if (sp.honeyTree) ev.add(HONEY);
+  G.area2 = { small: small(G, ev) };
 }

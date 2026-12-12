@@ -551,6 +551,30 @@ MODELS.woodpecker = Object.assign(birdM(['#141418', '#26262e', '#3e3e4a', '#f4f0
 MODELS.woodpecker.ramps = Object.assign({}, MODELS.woodpecker.ramps, { bill: ['#b0201c', '#e83a2c'] });
 MODELS.foxkit = Object.assign({}, MODELS.fox, { look: { scale: 0.6 } });
 
+// the owl of the night camps, and her owlet. She perches upright and turns her whole head to look at you;
+// 'talk' nods, 'fly' opens the wings, 'sleep' shuts the eyes. The owlet is a ball of pale down that hops.
+function owl(chick) {
+  return (pose, ph) => {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, talk = pose === 'talk', fly = pose === 'fly', hop = pose === 'walk', shut = pose === 'sleep';
+    const hb = talk ? Math.sin(a * 2) * 0.35 : Math.sin(a) * 0.12, up = hop ? Math.abs(Math.sin(a)) * 1.6 : fly ? 1 : 0, hs = chick ? 1.2 : 1;
+    B(0, 0, 6 + up, 3.6, 4, 5.2, 'fur'); B(1.3, 0, 5.4 + up, 2.7, 3.2, 4.3, 'pale');
+    B(0.5, 0, 12.2 + up + hb, 3.5 * hs, 4.1 * hs, 3.3 * hs, 'fur'); B(2.4 * hs, 0, 12.2 + up + hb, 1.6, 3.3 * hs, 2.7 * hs, 'pale');
+    for (const s of [-1, 1]) {
+      if (shut) B(3.7 * hs, s * 1.5 * hs, 12.6 + up + hb, 0.4, 0.9, 0.3, 'dark'); else { B(3.5 * hs, s * 1.5 * hs, 12.7 + up + hb, 0.7, 0.95 * hs, 0.95 * hs, 'eye'); B(4 * hs, s * 1.5 * hs, 12.7 + up + hb, 0.38, 0.42, 0.42, 'dark'); }
+      if (!chick) B(0.1, s * 2.7, 15.5 + up + hb, 0.6, 0.6, 1.2, 'fur');
+      if (fly) B(-0.2, s * 7.2, 7.5 + up + Math.sin(a * 2) * 3.2, 2.6, 5.2, 0.8, 'wing'); else B(-0.5, s * 3.6, 6.2 + up + (hop ? Math.sin(a * 2) * 0.6 : 0), 2.5, 1, chick ? 2.6 : 4.3, 'wing');
+      B(1.2, s * 1.3, 0.5 + (hop ? up * 0.5 : 0), 0.9, 0.55, 0.45, 'eye');
+    }
+    B(4.3 * hs, 0, 11.5 + up + hb, 0.6, 0.42, 0.5, 'dark');
+    if (!chick) B(-3, 0, 2.6 + up, 1.7, 1.9, 1.2, 'wing');
+    return p;
+  };
+}
+MODELS.owl = { box: [34, 36, 17, 31], out: '#16100c', frames: 6, look: { fur: 'noise', furAmt: 0.3, scale: 1.25 },
+  ramps: { fur: ['#2a2018', '#463626', '#685238', '#8c7250', '#b09672'], pale: ['#9a8a6c', '#cbbf9e', '#f2ead0'], wing: ['#1c1610', '#342818', '#4e3c26', '#6a5436'], eye: ['#b87a08', '#f0b818', '#ffe060'], dark: ['#0c0806', '#181210', '#241a16'] }, build: owl(false) };
+MODELS.owlet = { box: [34, 36, 17, 31], out: '#2a2620', frames: 6, look: { fur: 'noise', furAmt: 0.35, scale: 0.72 },
+  ramps: { fur: ['#6a665e', '#8e8a80', '#b2aea2', '#d2cec2', '#ecebe0'], pale: ['#c4c0b4', '#e6e4d8', '#ffffff'], wing: ['#56524a', '#76726a', '#96928a', '#b6b2a8'], eye: ['#b87a08', '#f0b818', '#ffe060'], dark: ['#0c0806', '#181210', '#241a16'] }, build: owl(true) };
+
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 
