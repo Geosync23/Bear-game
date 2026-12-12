@@ -22,6 +22,10 @@ export function install(G) {
   const soothe = () => { if (N) for (const n of WHO) for (const k of ['fear', 'cold', 'tired']) N.add(n, k, -1); };
   const unsay = e => { const Lf = G.life; if (Lf && Lf.bub) for (let i = Lf.bub.length - 1; i >= 0; i--) if (Lf.bub[i].e === e) Lf.bub.splice(i, 1); };
   const swipeAt = (x, y) => { b.yawT = Math.atan2((y - b.y) / ysc, x - b.x); b.pose = 'swipe'; G.sfx('splash', { x, y, vol: 0.7 }); if (G.fx) { G.fx.splash(x, y, 0.9); G.fx.burst(x, y, 'water', 8, 6); } };
+  // keep tall crowns from standing in front of the places where things happen (a crown hides whatever is just north of its trunk)
+  const openUp = (x, y, rx = 60, n = 130) => { w.trees = w.trees.filter(tr => !(Math.abs(tr.x - x) < rx && tr.y > y - 6 && tr.y < y + n)); };
+  for (const k of ['showing', 'rockShore', 'shallows', 'bog', 'elkShallow', 'otters']) if (sp[k]) openUp(sp[k][0], sp[k][1], k === 'showing' ? 120 : 70);
+  if (sp.farShore) w.trees = w.trees.filter(tr => !(Math.abs(tr.x - sp.farShore[0]) < 90 && Math.abs(tr.y - sp.farShore[1] - 20) < 70));
   // fish thrown ashore: little silver arcs
   const flying = [];
   const toss = (x, y, tx, ty) => flying.push({ x, y, tx, ty, u: 0 });
@@ -112,8 +116,8 @@ export function install(G) {
         update(E, dt) {
           const t = E.t; b.go = false;
           if (t < 2.2) { b.yawT = Math.atan2((far.y - b.y) / ysc, far.x - b.x); b.pose = null; }
-          else if (t < 13) { w.camWant = { x: clamp(far.x - b.x, -w.W, w.W) * 0.9, y: (farBears.y - b.y) + w.H * 0.34, k: 0.55 }; }
-          else if (t < 16.5) { w.camWant = null; if (E.once('sq')) { G.sfx('squeak', { vol: 0.8 }); b.yawT = Math.atan2((rs.y - b.y) / ysc, rs.x - b.x); } }
+          else if (t < 14.5) { w.camWant = { x: far.x - b.x, y: (farBears.y - b.y) + w.H * 0.2, k: 1.1 }; }
+          else if (t < 18.5) { w.camWant = null; if (E.once('sq')) { G.sfx('squeak', { vol: 0.8 }); b.yawT = Math.atan2((rs.y - b.y) / ysc, rs.x - b.x); } }
           else { b.lock = false; L.rock = L.three = true; G.note('rock', 'The rock'); E.done = true; cubs(false, null, null, 'rock'); E.go('after'); }
         },
       },
@@ -224,7 +228,7 @@ export function install(G) {
 
   // ============================================================================================
   // 5. The showing, and the elk
-  const show = P(sp.showing), elkAt = P(sp.elkShallow), LINES = [
+  const show = P(sp.showing), elkAt = { x: sp.elkShallow[0] + 30, y: sp.elkShallow[1] - 10 }, LINES = [
     'I knew you when you were the small one. You came up behind your mother, every spring.',
     'I saw you at the river. You looked behind you for one who was not there.',
     'I have done that. More springs than I will tell you.',
@@ -245,13 +249,13 @@ export function install(G) {
       E.elk = E.actor('elk', show.x - 150, show.y - 14, { sh: 12, bh: 56, hidden: true, yaw: -0.3 });
       E.who = [];
       for (const f of FAM) { const sx = show.x + f.slot * 17, big = E.actor(f.big, show.x + f.from[0], show.y + f.from[1], { hidden: true, slot: [sx, show.y + 2], sh: f.big === 'moose' ? 13 : 6, bh: f.big === 'moose' ? 60 : f.big === 'doe' ? 41 : 16 }); E.who.push(big); for (let i = 0; i < f.n; i++) E.who.push(E.actor(f.small, big.x + 8 + i * 6, big.y + 6, { hidden: true, slot: [sx + 7 + i * 6, show.y - 2 + (i & 1) * 2], young: true, sh: 3, bh: f.small === 'moosecalf' ? 30 : f.small === 'fawn' ? 27 : 10 })); }
-      E.li = -1; E.lt = 0; E.bars = 0; E.stars = 0; E.sleepAt = [elkAt.x + 70, elkAt.y + 74];
+      E.li = -1; E.lt = 0; E.bars = 0; E.stars = 0; E.sleepAt = [elkAt.x - 78, elkAt.y + 56]; // the grass behind, where the cubs go to sleep
     },
-    idle(E, dt) { const tgt = (E.state === 'speak' || E.state === 'lean' || E.state === 'held') ? 1 : 0; E.bars += (tgt - E.bars) * Math.min(1, dt * 1.2); E.stars += ((E.state === 'held' ? 1 : 0) - E.stars) * Math.min(1, dt * 0.4); if (E.lt > 0) E.lt -= dt; },
+    idle(E, dt) { G.noTips = E.state !== 'wait' && E.state !== 'after'; const tgt = (E.state === 'speak' || E.state === 'lean' || E.state === 'held') ? 1 : 0; E.bars += (tgt - E.bars) * Math.min(1, dt * 1.2); E.stars += ((E.state === 'held' ? 1 : 0) - E.stars) * Math.min(1, dt * 0.4); if (E.lt > 0) E.lt -= dt; },
     states: {
       wait: { update(E) {
         const D = G.day; if (G.intro || !D || D.phase !== 'day' || b.lock) return;
-        if ((D.t > 0.78 || (L.three && dist(b, show) < 180)) && !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done)) E.go('gather');
+        if ((D.t > 0.78 || (L.three && noted('swim') && dist(b, show) < 180)) && !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done)) E.go('gather');
       } },
       gather: { // the one hour when nothing hunts and everyone drinks: they come down to the water with this year's young
         live: true,
@@ -291,12 +295,12 @@ export function install(G) {
           E.face(E.elk, b.x, b.y, dt * 0.6);
           const near = dist(b, elkAt) < 170; cubs(near, [[E.sleepAt[0] - 5, E.sleepAt[1]], [E.sleepAt[0] + 6, E.sleepAt[1] + 3]], ['curl', 'curl'], 'elk');
           for (const c of w.cubs) if (c.leadBy === 'elk' && c.pose === 'curl') c.asleep = true;
-          if (dist(b, E.elk) < 34 && !b.moving) E.go('speak');
+          if (dist(b, E.elk) < 50 && !b.moving) E.go('speak'); // near enough: the bank is uneven, and she need not stand on one exact spot
         },
       },
       speak: { // one line for each tap: the player sets the pace
         live: true,
-        enter(E) { b.lock = true; b.go = false; b.pose = null; b.yawT = Math.atan2((E.elk.y - b.y) / ysc, E.elk.x - b.x); E.li = -1; E.lt = 1.4; E.next = true; w.camWant = { x: (E.elk.x - b.x) * 0.5, y: -6, k: 0.7 }; },
+        enter(E) { b.lock = true; b.go = false; b.pose = null; b.yawT = Math.atan2((E.elk.y - b.y) / ysc, E.elk.x - b.x); E.li = -1; E.lt = 1.4; E.next = true; w.camWant = { x: (E.elk.x - b.x) * 0.5, y: -10, k: 0.7 }; },
         update(E, dt) {
           b.go = false; E.face(E.elk, b.x, b.y, dt * 0.5);
           cubs(true, [[E.sleepAt[0] - 5, E.sleepAt[1]], [E.sleepAt[0] + 6, E.sleepAt[1] + 3]], ['curl', 'curl'], 'elk'); for (const c of w.cubs) if (c.pose === 'curl') c.asleep = true;
@@ -312,17 +316,18 @@ export function install(G) {
         enter(E) { b.lock = false; E.at = false; },
         update(E, dt) {
           E.face(E.elk, b.x, b.y, dt * 0.5);
-          if (E.want && dist(b, { x: E.elk.x + 15, y: E.elk.y + 3 }) < 7 && !b.moving) { b.lock = true; b.go = false; b.yawT = Math.PI; E.go('held'); }
+          if (E.want) E.wt = (E.wt || 0) + dt;
+          if (E.want && !b.moving && (dist(b, { x: E.elk.x - 16, y: E.elk.y + 3 }) < 7 || (E.wt > 1.2 && dist(b, E.elk) < 56))) { b.lock = true; b.go = false; b.yawT = Math.atan2((E.elk.y - b.y) / ysc, E.elk.x - b.x); E.go('held'); }
         },
       },
       held: { // the two of them, the water, the first stars. It ends when she walks back to her cubs
         live: true,
-        enter(E) { b.pose = 'nuzzL'; E.elk.pose = 'graze'; if (G.fx) G.fx.heart((b.x + E.elk.x) / 2, b.y - 6, 20); },
+        enter(E) { b.pose = 'nuzzR'; E.elk.pose = 'graze'; if (G.fx) G.fx.heart((b.x + E.elk.x) / 2, b.y - 6, 20); },
         update(E, dt) {
-          if (E.t < 5) { b.go = false; b.pose = 'nuzzL'; return; }
+          if (E.t < 5) { b.go = false; b.pose = 'nuzzR'; return; }
           if (b.lock) { b.lock = false; }
           if (!b.moving && dist(b, E.elk) < 24) { b.pose = 'sit+shut'; return; } // as long as the player likes
-          if (b.pose === 'nuzzL' || b.pose === 'sit+shut') b.pose = null;
+          if (b.pose === 'nuzzR' || b.pose === 'sit+shut') b.pose = null;
           E.elk.pose = null; E.face(E.elk, b.x, b.y, dt * 0.4);
           if (dist(b, { x: E.sleepAt[0], y: E.sleepAt[1] }) < 26) { // back with them
             w.camWant = null; if (G.audio) G.audio.quiet = 0; L.elk = true; G.note('elk', 'The elk');
@@ -335,7 +340,7 @@ export function install(G) {
     },
     tap(E, wx, wy) {
       if (E.state === 'speak') { if (E.lt <= 0) E.next = true; return true; } // anywhere: the next thing she has to say
-      if (E.state === 'lean') { if (Math.hypot(wx - E.elk.x, (wy - (E.elk.y - 16)) / ysc) < 40) { E.want = true; b.tx = E.elk.x + 15; b.ty = E.elk.y + 3; b.go = true; return true; } return true; }
+      if (E.state === 'lean') { E.want = true; b.tx = E.elk.x - 16; b.ty = E.elk.y + 3; b.go = true; return true; } // there is one thing to do, and any tap does it
       if (E.state === 'held' && E.t < 5) return true;
       if (E.state === 'gather' && Math.hypot(wx - show.x, (wy - show.y) / ysc) < 24 && !b.lock) { b.tx = show.x; b.ty = show.y + 5; b.go = true; return true; }
       return false;
@@ -343,7 +348,7 @@ export function install(G) {
     overlay(E, ctx, view) {
       const { W, H } = view;
       if (E.state === 'gather') { ring(ctx, view, show.x, show.y + 3, 12); arrow(ctx, view, show.x, show.y - 14); }
-      if (E.state === 'come') { ring(ctx, view, E.elk.x + 16, E.elk.y + 4, 11, '#ffe070', 0.7); }
+      if (E.state === 'come') { ring(ctx, view, E.elk.x - 20, E.elk.y + 5, 11, '#ffe070', 0.8); arrow(ctx, view, E.elk.x - 20, E.elk.y - 10); }
       if (E.state === 'lean') { ring(ctx, view, E.elk.x, E.elk.y - 18, 20); arrow(ctx, view, E.elk.x, E.elk.y - 60); }
       if (E.bars > 0.01) { // the one scene staged like theatre: the dark closes in above and below
         const h = Math.round(H * 0.13 * E.bars); ctx.globalAlpha = 1; ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W + 1, h); ctx.fillRect(0, H - h, W + 1, h + 1);
@@ -376,6 +381,58 @@ export function install(G) {
         ctx.fillStyle = '#eef4f8'; for (let i = 0; i < 7; i++) { const y = Math.round(view.H * (0.12 + i * 0.12) + Math.sin(view.t * 0.2 + i) * 4), x = Math.round(((view.t * (3 + i) + i * 60) % (view.W + 120)) - 60); ctx.globalAlpha = 0.1 * mist; ctx.fillRect(x - 70, y, 140, 9); ctx.fillRect(x - 40, y - 4, 90, 17); } ctx.globalAlpha = 1;
       }
       if (told) { const e = (w.S.world.exits || [])[0]; if (e) arrow(ctx, view, e.x, e.y - 22); }
+    },
+  });
+
+  // ============================================================================================
+  // The first swim. After the rock: Bramble goes in after her without being asked; Moss will not. He will ride, though.
+  G.events.add({
+    id: 'swim', first: 'wait', leave: 320, back: 200, home: E => rs,
+    setup(E) { E.sq = 0; },
+    states: {
+      wait: { update(E) { if (L.three && !L.showing && !b.lock && dist(b, rock) < 20) E.go('cry'); } },
+      cry: { // one in the water beside her, one on the bank making a noise about it
+        live: true,
+        enter(E) { G.gossip(w.cubs[1], ['The small one will not come.', 'He would ride, though. Go and fetch him.', 'Tap him.'], { delay: 1.2, ring: true }); },
+        update(E, dt) {
+          const [c0, m] = w.cubs;
+          if (!c0.lead || c0.leadBy === 'swim') { c0.lead = { x: b.x + 15, y: b.y + 5 }; c0.leadBy = 'swim'; }
+          if (!m.lead || m.leadBy === 'swim') { m.lead = { x: rs.x + 6, y: rs.y + 14 }; m.leadBy = 'swim'; if (dist(m, m.lead) < 6) { m.pose = 'sit'; m.poseBy = 'swim'; } }
+          E.sq -= dt; if (E.sq < 0) { E.sq = 3.6; G.sfx('squeak', { x: m.x, y: m.y, vol: 0.7 }); if (G.fx) G.fx.burst(m.x, m.y - 10, 'star', 2, 6); }
+          if (E.want && dist(b, m) < 17 && !b.moving) { E.go('ride'); }
+        },
+      },
+      ride: { // up he gets
+        live: true,
+        enter(E) { G.sfx('squeak', { x: b.x, y: b.y, vol: 0.5 }); if (G.fx) G.fx.heart(b.x, b.y, 22); E.say({ x: rs.x - 34, y: rs.y + 4, bh: 40, E }, ['There. Now out to the rock with him.'], { delay: 0.6 }); },
+        update(E, dt) {
+          const [c0, m] = w.cubs;
+          m.x = b.x - Math.cos(b.yaw) * 3; m.y = b.y + 0.5; m.z = 13 - (b.sink || 0); m.yaw = b.yaw; m.pose = 'lie'; m.poseBy = 'swim'; m.lead = { x: m.x, y: m.y }; m.leadBy = 'swim';
+          if (!c0.lead || c0.leadBy === 'swim') { c0.lead = { x: b.x + 15, y: b.y + 6 }; c0.leadBy = 'swim'; }
+          if (dist(b, rock) < 13 && !b.moving) { m.z = 0; m.x = rock.x + 9; m.y = rock.y + 2; G.note('swim', 'The first swim'); soothe(); if (G.fx) { G.fx.heart(m.x, m.y, 14); G.fx.splash(c0.x, c0.y, 0.8); } if (G.music) G.music('nod'); E.go('done'); }
+        },
+      },
+      done: { live: true, update(E, dt) { const m = w.cubs[1]; if (E.t < 5 && dist(b, rock) < 16) { m.lead = { x: rock.x + 9, y: rock.y + 2 }; m.leadBy = 'swim'; m.pose = 'sit'; m.poseBy = 'swim'; return; } for (const c of w.cubs) if (c.leadBy === 'swim') { c.lead = null; c.leadBy = null; c.pose = null; c.poseBy = null; c.z = 0; } E.done = true; E.go('after'); } },
+      after: {},
+    },
+    away(E) { for (const c of w.cubs) if (c.leadBy === 'swim') { c.lead = null; c.leadBy = null; c.pose = null; c.poseBy = null; c.z = 0; } if (E.state === 'ride') E.state = 'cry'; },
+    tap(E, wx, wy) {
+      if (b.lock || E.gone) return false; const m = w.cubs[1];
+      if (E.state === 'cry' && Math.hypot(wx - m.x, (wy - (m.y - 5)) / ysc) < 26) { E.want = true; b.tx = m.x + 9; b.ty = m.y - 3; b.go = true; return true; }
+      if (E.state === 'ride' && Math.hypot(wx - rock.x, (wy - (rock.y - 4)) / ysc) < 34) { b.tx = rock.x; b.ty = rock.y; b.go = true; return true; }
+      return false;
+    },
+    overlay(E, ctx, view) { const m = w.cubs[1]; if (E.gone) return; if (E.state === 'cry') { ring(ctx, view, m.x, m.y - 5, 10); arrow(ctx, view, m.x, m.y - 18); } if (E.state === 'ride') { ring(ctx, view, rock.x, rock.y - 5, 15); arrow(ctx, view, rock.x, rock.y - 26); } },
+  });
+
+  // a muskrat who has heard of them from her cousin down the mountain
+  G.events.add({
+    id: 'cousin', first: 'wait',
+    setup(E) { E.m = E.actor('muskrat', shal.x + 58, shal.y + 12, { pose: 'beg', sh: 5, bh: 14 }); },
+    states: {
+      wait: { update(E, dt) { E.face(E.m, b.x, b.y, dt); if (!G.intro && E.near(E.m, 60) && E.onScreen(E.m) && !G.events.list.some(q => q !== E && q.talking)) E.go('hi'); } },
+      hi: { live: true, enter(E) { E.say(E.m, ["You're the big one.", 'My cousin sent word up the water. From the low pond.', 'Three kits, she said. On your back. All at once.', 'Eat. You have earned the shallows.'], { delay: 0.3 }); }, update(E, dt) { E.m.pose = E.talking ? 'talk' : 'beg'; E.face(E.m, b.x, b.y, dt); if (!E.talking) { E.done = true; E.go('after'); } } },
+      after: {},
     },
   });
 

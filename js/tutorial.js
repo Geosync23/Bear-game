@@ -151,6 +151,7 @@ export function install(G) {
       // retire whatever has been done, whether or not it was ever shown
       for (const t of T.tips) { if (!t.over && (t.done() || t.shown > t.max)) { t.over = true; keep(); } if (!t.over && t.when()) t.elig += dt; }
       const busy = G.events && G.events.busy; // an encounter is talking: tips wait
+      if (G.noTips) { T.cur = null; T.a = 0; return; } // a scene that wants the screen to itself
       if (T.cur && (T.cur.over || night || !T.cur.when() || (busy && T.cur.id !== 'walk' && T.cur.id !== 'listen'))) T.cur = null;
       // something more to the point has come up (she has reached a log while being told to stand)
       if (T.cur && T.cur.shown > 2.5) { const first = T.tips.find(t => !t.over && t.elig >= t.wait && t.when()); if (first && T.tips.indexOf(first) < T.tips.indexOf(T.cur)) T.cur = null; }
