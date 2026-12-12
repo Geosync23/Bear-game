@@ -174,6 +174,16 @@ SONGS.approach = { beat: 0.68, voice: 'piano', len: 108, cresc: 1,
 SONGS.lake = { beat: 0.8, voice: 'piano', len: 72, twice: true, cresc: 0.45,
   chords: [[0, 8, [38, 45, 54, 57, 62]], [8, 8, [37, 45, 52, 57]], [16, 8, [35, 47, 54, 59]], [24, 8, [43, 50, 55, 59]], [32, 8, [38, 45, 54, 57, 62]], [40, 8, [40, 47, 52, 55]], [48, 8, [45, 52, 57, 61]], [56, 8, [43, 50, 55, 59]], [64, 8, [38, 45, 54, 57, 62]]],
   mel: [[0, 66], [2, 69], [4, 64], [6, 62], [8, 69], [10, 73], [12, 76], [16, 74], [18, 78], [20, 71], [22, 74], [24, 71], [26, 74], [28, 79], [32, 78], [34, 81], [36, 76], [38, 74], [40, 79], [42, 76], [44, 71], [48, 73], [50, 76], [52, 81], [54, 79], [56, 78], [58, 74], [60, 69], [61.5, 66], [64, 62], [67, 74]] };
+// the far stream: autumn. The theme falling where it used to rise, in F sharp minor, a little restless
+SONGS['far-stream'] = { beat: 0.6, voice: 'piano', len: 78,
+  chords: [[0, 6, [42, 49, 54, 57]], [6, 6, [38, 45, 54, 57]], [12, 6, [45, 52, 57, 61]], [18, 6, [40, 47, 52, 56]], [24, 6, [42, 49, 54, 57]], [30, 6, [35, 47, 54, 59]], [36, 6, [38, 45, 54, 57]], [42, 6, [37, 44, 53, 56]],
+    [48, 6, [42, 49, 54, 57]], [54, 6, [38, 45, 54, 57]], [60, 6, [35, 47, 50, 54]], [66, 12, [42, 49, 54, 61]]],
+  mel: [[0, 73], [1.5, 69], [3, 66], [6, 74], [7.5, 69], [9, 66], [12, 76], [14, 73], [16, 69], [18, 71], [20, 68], [22, 64], [24, 73], [25.5, 69], [27, 66], [30, 71], [32, 66], [34, 62], [36, 69], [38, 66], [40, 62], [42, 65], [44, 61], [46, 56],
+    [48, 78], [49.5, 73], [51, 69], [54, 74], [56, 69], [58, 66], [60, 66], [62, 69], [64, 64], [65.5, 62], [66, 61], [70, 66], [74, 54]] };
+// home, in the first snow: slow, careful, mostly silence. D minor, turning to D major only in the last bar
+SONGS.home = { beat: 1.1, voice: 'piano', len: 66,
+  chords: [[0, 8, [38, 45, 53]], [8, 8, [34, 46, 53, 58]], [16, 8, [36, 43, 52, 55]], [24, 8, [33, 45, 52, 57]], [32, 8, [38, 45, 53]], [40, 8, [31, 43, 50, 58]], [48, 8, [33, 45, 49, 55]], [56, 10, [38, 45, 54, 57]]],
+  mel: [[1, 65], [4, 69], [9, 62], [13, 65], [17, 64], [20, 67], [25, 61], [29, 64], [33, 65], [36, 69], [38, 74], [41, 70], [45, 67], [49, 64], [52, 61], [56, 66], [58, 69], [60, 64], [62, 62]] };
 function playSong(sg) {
   const t0 = AC.currentTime + 0.15, B = sg.beat, v = sg.voice === 'bell' ? bell : piano, L = sg.len, C = sg.cresc || 0;
   // a song marked `cresc` grows as it goes: louder, then a bass an octave down, then the tune in octaves,
@@ -197,7 +207,7 @@ function playSong(sg) {
   return sg.len * B * (sg.twice ? 2 : 1) + 4;
 }
 // for listening outside the game: the menu's music list
-export const TRACKS = [['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['Night camp', 'cue:night']];
+export const TRACKS = [['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['Night camp', 'cue:night']];
 export function playTrack(id) {
   if (!unlock()) return; hushMusic(0.4);
   setTimeout(() => { if (id.startsWith('cue:')) CUES[id.slice(4)](AC.currentTime + 0.1); else playSong(SONGS[id]); }, 500);
