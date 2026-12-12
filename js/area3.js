@@ -377,7 +377,8 @@ export function install(G) {
     },
     moss(E, x, y, pose) { const c = w.cubs[1]; c.called = 0; c.stray = null; c.lead = { x, y }; c.leadBy = 'event'; if (dist(c, c.lead) < 5) { c.pose = pose; c.poseBy = 'event'; c.yaw = Math.atan2((b.y - c.y) / ysc, b.x - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } },
     bram(E, x, y, pose, lx, ly) { const c = w.cubs[0]; c.called = 0; c.stray = null; c.lead = { x, y }; c.leadBy = 'event'; if (dist(c, c.lead) < 6) { c.pose = pose; c.poseBy = 'event'; c.yaw = Math.atan2((ly - c.y) / ysc, lx - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } },
-    away(E) { if (E.state === 'cross') { E.say(E.fr[0], ['Bear! You have left one on the wrong side!']); } else if (E.state === 'seek') cubs(false); if (E.state !== 'cross') cubs(false); },
+    away(E) { cubs(false); if (E.state === 'cross' || E.state === 'bolt') E.i = -1; }, // she has gone on: the cubs are not left behind, they come after her
+    back2(E) { if (E.state === 'cross') E.say(E.fr[1], ['Back, bear? The small one still will not cross.', 'Go over. Then call him.']); },
     idle(E, dt) { for (const f of E.fr) if (!E.talking) E.face(f, b.x, b.y, dt * 0.4); },
     states: {
       wait: { update(E) { if (E.bearAt(WB.x, WB.y, 110) && !sleeping() && !G.events.list.some(o => o !== E && o.def.states[o.state] && o.def.states[o.state].live && !o.gone && !o.done)) E.go('bolt'); } },
@@ -393,7 +394,7 @@ export function install(G) {
         },
       },
       cross: { // she goes over; then one stone for every call, as long as she is standing still on the far side
-        live: true, solo: true,
+        live: true,
         enter(E) { E.i = -1; E.nagT = 14; },
         update(E, dt) {
           const c1 = w.cubs[1], over = E.bearAt(EB.x, EB.y, 34), still = !b.moving;

@@ -65,6 +65,8 @@ export function install(G) {
   tip('dig', 'Tap where the scent pools.', () => { const s = F().scent; return !!s && s.a > 0.5 && s.d < 130; }, () => noted('dig'), 16, 6);
   tip('rub', 'Tap the tree for a scratch.', () => { const r = F().rubTree; return !!r && dist(b.x, b.y, r.x, r.y) < 54; }, () => noted('rub'), 12, 6);
   tip('nurse', 'Sit still. Hungry cubs will feed.', () => !b.moving && b.idle > 1.2 && !F().act && G.needs && w.cubs.some(c => G.needs.get(c).hunger > 0.55), () => noted('nurse'), 12);
+  // said once, early: the water is the way on, and everything off it is worth a look
+  tip('paths', 'The stream leads on. Side paths lead to stories.', () => T.tips[0].over && T.walked > 260, () => false, 8, 3);
   tip('call', 'Tap her to call the cubs.', () => T.tips[0].over && w.cubs.some(c => (!c.lead || c.leadBy === 'curio') && dist(c.x, c.y, b.x, b.y) > 90), () => noted('call'), 10);
   tip('stand', 'Hold on her to stand up and look around.', () => T.age > 40, () => noted('stand'), 10);
   tip('sleep', 'Find a place to sleep.', () => G.day && G.day.t > 0.66, () => G.day && G.day.phase === 'night', 12, 14);
