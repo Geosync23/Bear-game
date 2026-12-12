@@ -32,7 +32,7 @@ export const FAR_STREAM = Object.assign(base('autumn'), {
     props: [
       { id: 'log1', type: 'log', x: 620, y: 430, len: 40 }, { id: 'log2', type: 'log', x: 1010, y: 1350, len: 38 }, { id: 'log3', type: 'log', x: 480, y: 1560, len: 42 }, { id: 'log4', type: 'log', x: 900, y: 2180, len: 36 },
       { id: 'berry1', type: 'bush', x: 250, y: 990, r: 16, dots: '#7a2a8a' }, { id: 'berry2', type: 'bush', x: 330, y: 1060, r: 15, dots: '#7a2a8a' }, { id: 'berry3', type: 'bush', x: 1010, y: 2280, r: 14, dots: '#7a2a8a' },
-      { id: 'wolfRock', type: 'rock', x: 300, y: 1880, r: 26 }, { id: 'rock1', type: 'rock', x: 900, y: 700, r: 18 }, { id: 'rock2', type: 'rock', x: 560, y: 1104, r: 9, solid: false }, { id: 'rock3', type: 'rock', x: 1000, y: 1840, r: 20 },
+      { id: 'rock1', type: 'rock', x: 900, y: 700, r: 18 }, { id: 'rock2', type: 'rock', x: 560, y: 1104, r: 9, solid: false }, { id: 'rock3', type: 'rock', x: 1000, y: 1840, r: 20 },
     ],
   },
   spots: {

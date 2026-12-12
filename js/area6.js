@@ -387,7 +387,7 @@ export function install(G) {
     states: { idle: { update(E, dt) {
       const a = E.a, d = E.dist(a), near = d < 130, sit = near && !b.moving && b.idle > 3.5;
       if (d < 140) E.face(a, b.x, b.y, dt * 0.25);
-      a.pose = E.talking ? 'talk' : near && E.flags.hi && E.gap < 2.2 ? 'lie' : 'liehead';
+      a.pose = E.talking ? 'talk' : near && E.flags.hi && !E.done && E.gap < 2.2 ? 'lie' : 'liehead';
       const deep = E.sx >= 2 && sit;
       cubs(near && E.flags.hi && !G.events.busy, deep ? [[wr.x - 22, wr.y + 24], [wr.x + 22, wr.y + 26]] : [[b.x - 16, b.y + 20], [b.x + 12, b.y + 22]], deep ? ['lie', 'lie'] : ['sit', 'sit'], 'wolf');
       for (const c of w.cubs) if (c.leadBy === 'wolf') c.asleep = deep && c.pose === 'lie';
