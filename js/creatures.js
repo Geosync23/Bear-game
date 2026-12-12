@@ -492,7 +492,7 @@ function muskrat(kit) {
 }
 const MUSK = { fur: ['#2c1a12', '#4a2e1e', '#6c462a', '#8e6238', '#b0824c'], pale: ['#7a5a3c', '#b08a5c', '#dcc090'], dark: ['#120c0a', '#221612', '#34241c'] };
 MODELS.muskrat = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.25, scale: 1.15 }, ramps: MUSK, build: muskrat(false) };
-MODELS.muskit = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.2, scale: 0.72 }, ramps: MUSK, build: muskrat(true) };
+MODELS.muskit = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.2, scale: 0.92 }, ramps: MUSK, build: muskrat(true) };
 
 // ----- the old forest's animals (area2.js)
 // A beaver: broad, low, a paddle of a tail. 'talk' sits him up; 'slap' beats the tail; 'swim' is a back and a head.
@@ -546,9 +546,10 @@ MODELS.heron = { box: [40, 52, 20, 46], out: '#1a1c22', frames: 6, look: { scale
     return p;
   } };
 // A jay (blue, loud) and a woodpecker (black, white and a red cap): the same small bird, larger than the songbirds.
-MODELS.jay = Object.assign(birdM(['#1c3c7c', '#2a5eb6', '#4488e2', '#86bcf8'], ['#b8ac9c', '#e6dccc', '#fffaf0']), { look: { scale: 1.9 } });
-MODELS.woodpecker = Object.assign(birdM(['#141418', '#26262e', '#3e3e4a', '#f4f0e8'], ['#c0b8ac', '#ece6da', '#ffffff']), { look: { scale: 1.9 } });
-MODELS.woodpecker.ramps = Object.assign({}, MODELS.woodpecker.ramps, { bill: ['#b0201c', '#e83a2c'] });
+MODELS.jay = Object.assign(birdM(['#1c3c7c', '#2a5eb6', '#4488e2', '#86bcf8'], ['#b8ac9c', '#e6dccc', '#fffaf0']), { look: { scale: 1.5 } });
+MODELS.woodpecker = Object.assign(birdM(['#141418', '#26262e', '#3e3e4a', '#f4f0e8'], ['#c0b8ac', '#ece6da', '#ffffff']), { look: { scale: 1.5 } });
+MODELS.woodpecker.ramps = Object.assign({}, MODELS.woodpecker.ramps, { bill: ['#5a5a62', '#8a8a94'], cap: ['#a01c18', '#e03428', '#ff6a50'] });
+{ const base = MODELS.woodpecker.build; MODELS.woodpecker.build = (pose, ph) => { const p = base(pose, ph), a = ph * TAU, hop = pose === 'walk' ? Math.max(0, Math.sin(a * 2)) * 1.6 : 0, pk = pose === 'idle' && Math.sin(a) > 0.72 ? 1 : 0; p.push([1.7 + pk * 1.3, 0, 6.35 + hop - pk * 2.2, 1.25, 1.15, 0.75, 'cap']); return p; }; }
 MODELS.foxkit = Object.assign({}, MODELS.fox, { look: { scale: 0.6 } });
 
 // the owl of the night camps, and her owlet. She perches upright and turns her whole head to look at you;
@@ -572,7 +573,7 @@ function owl(chick) {
 }
 MODELS.owl = { box: [34, 36, 17, 31], out: '#16100c', frames: 6, look: { fur: 'noise', furAmt: 0.3, scale: 1.25 },
   ramps: { fur: ['#2a2018', '#463626', '#685238', '#8c7250', '#b09672'], pale: ['#9a8a6c', '#cbbf9e', '#f2ead0'], wing: ['#1c1610', '#342818', '#4e3c26', '#6a5436'], eye: ['#b87a08', '#f0b818', '#ffe060'], dark: ['#0c0806', '#181210', '#241a16'] }, build: owl(false) };
-MODELS.owlet = { box: [34, 36, 17, 31], out: '#2a2620', frames: 6, look: { fur: 'noise', furAmt: 0.35, scale: 0.72 },
+MODELS.owlet = { box: [34, 36, 17, 31], out: '#2a2620', frames: 6, look: { fur: 'noise', furAmt: 0.35, scale: 0.92 },
   ramps: { fur: ['#6a665e', '#8e8a80', '#b2aea2', '#d2cec2', '#ecebe0'], pale: ['#c4c0b4', '#e6e4d8', '#ffffff'], wing: ['#56524a', '#76726a', '#96928a', '#b6b2a8'], eye: ['#b87a08', '#f0b818', '#ffe060'], dark: ['#0c0806', '#181210', '#241a16'] }, build: owl(true) };
 
 export const DIRS = 16;

@@ -14,9 +14,9 @@ export function install(G) {
   const WHO = ['mother', 'bramble', 'moss'];
   const soothe = (sec, rest = 0) => { NS.calm = Math.max(NS.calm, sec); if (N) for (const n of WHO) { N.add(n, 'fear', -1); N.add(n, 'cold', -1); if (rest) N.add(n, 'tired', -rest); } };
   // park the cubs somewhere with something to do (spots: [x, y, lookX, lookY]), or let them go
-  const cubs = (on, spots, poses) => w.cubs.forEach((c, i) => {
-    if (on && spots[i]) { if (c.called > 0) return; if (!c.lead || c.leadBy === 'event') { c.lead = { x: spots[i][0], y: spots[i][1] }; c.leadBy = 'event'; if (dist(c, c.lead) < 6) { c.pose = poses[i]; c.poseBy = 'event'; if (spots[i][2] != null) c.yaw = Math.atan2((spots[i][3] - c.y) / ysc, spots[i][2] - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } } }
-    else if (c.leadBy === 'event') { c.lead = null; c.leadBy = null; if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } }
+  const cubs = (on, spots, poses, tag = 'event') => w.cubs.forEach((c, i) => { // `tag` says whose lead it is, so one animal never lets go of another's cubs
+    if (on && spots[i]) { if (c.called > 0) return; if (!c.lead || c.leadBy === tag) { c.lead = { x: spots[i][0], y: spots[i][1] }; c.leadBy = tag; if (dist(c, c.lead) < 6) { c.pose = poses[i]; c.poseBy = tag; if (spots[i][2] != null) c.yaw = Math.atan2((spots[i][3] - c.y) / ysc, spots[i][2] - c.x); } else if (c.poseBy === tag) { c.pose = null; c.poseBy = null; } } }
+    else if (c.leadBy === tag) { c.lead = null; c.leadBy = null; if (c.poseBy === tag) { c.pose = null; c.poseBy = null; } }
   });
   const sleeping = () => G.day && G.day.phase === 'night';
   // keep the tall pines from standing in front of the places where things happen (a crown hides whatever is just north of its trunk)
@@ -36,8 +36,12 @@ export function install(G) {
       if (NS.calm > 0) NS.calm -= dt;
       if (NS.glow > 0) NS.glow -= dt;
       if (N) {
-        const lit = NS.calm > 0 || NS.glow > 0 || glowSpots.some(g => dist(b, g) < g.r + 40);
-        [['mother', 0.1], ['bramble', 0.3], ['moss', 0.44]].forEach(([n, top]) => { const s = N.get(n); if (!s) return; if (lit) N.add(n, 'fear', -dt * 0.03); else if (s.fear < top) N.add(n, 'fear', dt * 0.008); });
+        // the needs system lets fear and cold drain away by themselves; in the dark they are topped back up to a level
+        // that depends on what is near: nothing (most), a mushroom patch (less), spore-light on your fur (little).
+        // A kind word or a good deed (calm) switches the dark off altogether for a couple of minutes.
+        const near = glowSpots.some(g => dist(b, g) < g.r + 30), k = NS.calm > 0 ? 0 : NS.glow > 0 ? 0.3 : near ? 0.7 : 1;
+        [['mother', 0.12, 0.06], ['bramble', 0.32, 0.16], ['moss', 0.46, 0.22]].forEach(([n, top, chill]) => { const s = N.get(n); if (!s) return;
+          if (s.fear < top * k) N.add(n, 'fear', dt * 0.05); if (s.cold < chill * k) N.add(n, 'cold', dt * 0.035); });
       }
       for (const q of bats) { q.x += q.vx * dt; q.ph += dt * 16; q.y += Math.sin(q.ph * 0.23) * 26 * dt; q.t -= dt; if (q.t < 0) { q.t = 1 + Math.random() * 4; q.vx = (Math.random() < 0.5 ? 1 : -1) * (36 + Math.random() * 44); } if (q.x < -20) q.x = w.W + 18; if (q.x > w.W + 20) q.x = -18; if (q.y < 20) q.y = 21; if (q.y > w.H * 0.8) q.y = w.H * 0.8; }
       still = !b.moving && b.idle > 2.5 ? Math.min(1, still + dt * 0.4) : Math.max(0, still - dt * 1.5);
@@ -464,7 +468,7 @@ export function install(G) {
       const a = E.a, d = E.dist(a), near = d < 86, sit = near && !b.moving && b.idle > 3.5;
       if (d < 120) E.face(a, b.x, b.y, dt);
       if (kind === 'frog') a.pose = null; else if (kind === 'deer') a.pose = E.talking ? null : (near ? null : 'graze');
-      cubs(sit && E.flags.hi && !G.events.busy, [[a.x - 13, a.y + 9, a.x, a.y], [a.x + 12, a.y + 10, a.x, a.y]], ['sit', 'lie']);
+      cubs(sit && E.flags.hi && !G.events.busy, [[a.x - 13, a.y + 9, a.x, a.y], [a.x + 12, a.y + 10, a.x, a.y]], ['sit', 'lie'], 'tell-' + id);
       if (sleeping() || G.events.busy || E.talking) return;
       if (!E.flags.hi) { if (d < 66 && E.onScreen(a)) { E.flags.hi = 1; E.say(a, hello, { delay: 0.2 }); E.gap = 2.4; } return; }
       if (!near) { if (E.ch > 0 && (E.ch < chapters.length || E.sx < sitting.length) && d < 130 && E.once('bye' + E.ch + E.sx)) E.say(a, [opts.bye || 'Go well. Keep to the water.']); return; }

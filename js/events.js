@@ -241,7 +241,7 @@ const BADGER = {
 
 // ================================================================================================
 // 2. The fawn in the brambles. A doe who cannot get to her fawn and is terrified of the only
-//    animal who can. Walk, do not run; leave the cubs; pull each bramble until the fawn flinches.
+//    animal who can. Tap a ringed bramble and the mother walks in and takes hold; tap it three times to pull it off.
 const CUE = 0.62; // strain at which the fawn flinches: let go between here and 1
 const FAWN = {
   id: 'fawn', first: 'cry', leave: 215, back: 170,
@@ -254,7 +254,7 @@ const FAWN = {
     // the thicket behind her, and the three canes that have her by the leg
     E.bushes = [[-15, -5, 10], [13, -6, 9], [-1, -11, 11], [-24, 3, 7]].map(([dx, dy, r]) => ({ k: 3, x: T.x + dx, y: T.y + dy, s: SP.genBush(R, w.S, w.P, { r, dots: rgb('#f4b6d0') }), draw(ctx, sx, sy) { ctx.drawImage(this.s.f[0], sx - this.s.ax, sy - this.s.ay); } }));
     E.canes = [[-9, 3], [9, 4], [1, 7]].map(([dx, dy], i) => ({ k: 3, E, i, x: T.x + dx, y: T.y + dy, dx, dy, s: 0, gone: false, drop: 0, draw: drawCane }));
-    E.cur = null; E.press = false; E.bleat = 3; E.fails = 0; E.panic = 0; E.calm = []; E.watch = null;
+    E.cur = null; E.press = false; E.bleat = 3; E.fails = 0; E.panic = 0; E.calm = []; E.watch = null; E.tugT = 0; E.tugCd = 0; E.idleT = 0;
   },
   cubsBack(E, on) { // the cubs wait where she left them
     E.w.cubs.forEach((c, i) => {
@@ -330,7 +330,7 @@ const FAWN = {
         if (!E.walk(doe, E.d2.x, E.d2.y, 30, dt)) { /* coming back */ } else E.face(doe, d < 70 ? b.x : T.x, d < 70 ? b.y : T.y, dt);
         if (d < 105 && !E.watch) E.watch = { x: b.x, y: b.y };
         FAWN.cubsBack(E, d < 115);
-        if (d < 36 && !b.run) { E.say(doe, E.flags.shown ? ['Please.'] : ['There. On her leg.', 'Pull them off her. Gently.', 'Stop when she flinches.'], { delay: 0.2 }); E.flags.shown = 1; E.go('free'); }
+        if (d < 36 && !b.run) { E.say(doe, E.flags.shown ? ['Please.'] : ['There. Three brambles, on her leg.', 'Tap a bramble. Your mother takes hold of it.', 'Then tap it again to pull. Three pulls each.'], { delay: 0.2 }); E.flags.shown = 1; E.go('free'); }
       },
     },
     free: { // three canes; each one: hold until she flinches, then let go
@@ -344,30 +344,24 @@ const FAWN = {
         if (E.dist(T) > 80 && !E.cur) { E.go('approach'); return; }
         f.pose = E.yelp > 0 ? 'pull' : c && c.s > CUE ? 'flinch' : (E.strug > 0 || close) && !(c && c.s > 0) ? 'pull' : null; // the flinch is the cue and nothing else looks like it
         if (E.yelp > 0) { E.yelp -= dt; f.jx = Math.sin(w.t * 44); }
-        if (!c) return;
-        const sx = c.x + c.dx * 1.3, sy = c.y + c.dy * 0.6 + 5, at = Math.hypot(b.x - sx, (b.y - sy) / w.ysc) < 7 || (!b.moving && Math.hypot(b.x - sx, (b.y - sy) / w.ysc) < 16);
-        const held = E.press && w.ptr.raw;
-        if (at && held) {
-          if (!E.mine) { E.mine = true; b.lock = true; }
+        if (E.tugT > 0) { E.tugT -= dt; f.pose = 'flinch'; f.jx = Math.sin(w.t * 44) * (E.tugT > 0.25 ? 1 : 0); }
+        if (E.tugCd > 0) E.tugCd -= dt;
+        E.idleT = (E.idleT || 0) + dt;
+        if (!c) { if (E.idleT > 9 && !E.talking) { E.idleT = 0; E.say(doe, [E.once('n1') ? 'Tap a bramble. Any of them.' : 'The ringed ones. Tap one.']); } return; }
+        const sx = c.x + c.dx * 1.3, sy = c.y + c.dy * 0.6 + 5, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16);
+        if (at) { // she has it in her teeth; every tap from here is a pull
+          if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(doe, ['She has it. Now tap it. Pull!']); }
           b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((c.y - b.y) / w.ysc, c.x - b.x);
-          const s0 = c.s; c.s += dt / 1.75 * (close ? 1.5 : 1);
-          if (s0 < CUE && c.s >= CUE) { G.sfx('bleat', { x: f.x, y: f.y, vol: 0.35 }); if (G.fx) G.fx.burst(f.x, f.y - 16, 'star', 2, 10); }
-          if (c.s >= 1) { // too far: she cries out, and the cane springs back
-            c.s = 0; E.yelp = 1.3; E.fails++; G.sfx('bleat', { x: f.x, y: f.y }); FAWN.let(E); E.cur = null;
-            if (!E.talking) E.say(doe, [E.fails === 1 ? 'Gently!' : E.fails === 2 ? "You're hurting her." : 'Let go sooner. Please.']);
-          }
-        } else if (E.press && !w.ptr.raw) { // let go
-          if (at && c.s >= CUE) {
-            c.gone = true; E.cur = null; G.sfx('rustle', { x: c.x, y: c.y }); if (G.fx) G.fx.burst(c.x, c.y - 4, 'leaf', 7, 4);
+          c.s += (c.tug / 3 * 0.92 + (E.tugT > 0.3 ? 0.12 : 0) - c.s) * Math.min(1, dt * 9);
+          if (E.idleT > 7 && !E.talking) { E.idleT = 0; E.say(doe, ['Tap the bramble. Pull!']); }
+          if (c.tug >= 3 && E.tugT <= 0.2) { // off it comes
+            c.gone = true; E.cur = null; G.sfx('rustle', { x: c.x, y: c.y }); if (G.fx) G.fx.burst(c.x, c.y - 4, 'leaf', 9, 4);
             const left = E.canes.filter(q => !q.gone).length;
-            if (left === 2) E.say(doe, ['Yes. Like that.']); else if (left === 1) E.say(doe, ['One more.']);
-            FAWN.let(E);
+            if (left === 2) E.say(doe, ['Yes! Like that.', 'Two more.']); else if (left === 1) E.say(doe, ['One more. The last one.']);
+            FAWN.let(E); E.idleT = 0;
             if (!left) { E.go('freed'); return; }
-          } else {
-            if (at && c.s > 0.18 && !E.talking && E.once('more')) E.say(doe, ['A little more.', 'Until she flinches.']);
-            c.s = 0; FAWN.let(E); if (at) E.cur = null;
           }
-        } else if (!held && c.s > 0) c.s = Math.max(0, c.s - dt * 3);
+        }
       },
     },
     freed: {
@@ -420,17 +414,33 @@ const FAWN = {
   },
   tap(E, wx, wy) {
     if ((E.state !== 'free' && E.state !== 'approach') || E.gone || E.yelp > 0 || E.panic > 0) return false;
-    const w = E.w, T = E.T; if (Math.hypot(wx - T.x, (wy - (T.y - 4)) / w.ysc) > 30) return false;
-    let best = null, bd = 1e9; for (const c of E.canes) { if (c.gone) continue; const d = Math.hypot(wx - c.x, (wy - c.y) / w.ysc); if (d < bd) { bd = d; best = c; } }
+    const w = E.w, T = E.T; if (Math.hypot(wx - T.x, (wy - (T.y - 2)) / w.ysc) > 46) return false;
+    // a tap anywhere on the thicket: on the bramble she is holding it is a pull; otherwise it picks the nearest one
+    let best = null, bd = 1e9; for (const c of E.canes) { if (c.gone) continue; const d = Math.hypot(wx - (c.x + c.dx * 0.5), (wy - (c.y - 3)) / w.ysc); if (d < bd) { bd = d; best = c; } }
     if (!best) return false;
-    if (E.cur && E.cur !== best) E.cur.s = 0;
-    E.cur = best; E.press = true;
     const b = w.bear; if (b.lock && !E.mine) return true;
-    if (E.mine) { E.mine = false; b.lock = false; if (b.pose === 'heave') b.pose = null; }
+    if (E.cur && E.mine) { // already holding one: any tap here pulls it
+      const c = E.cur; if (E.tugCd > 0 || c.tug >= 3) return true;
+      c.tug++; E.tugT = 0.55; E.tugCd = 0.3; E.idleT = 0; E.G.sfx('rustle', { x: c.x, y: c.y, vol: 0.8 }); E.G.sfx('bleat', { x: E.fawn.x, y: E.fawn.y, vol: 0.3 }); if (E.G.fx) { E.G.fx.burst(c.x, c.y - 5, 'leaf', 4, 5); E.G.fx.burst(E.fawn.x, E.fawn.y - 20, 'star', 2, 14); }
+      if (c.tug === 1 && E.once('again') && !E.talking) E.say(E.doe, ['Again!']);
+      return true;
+    }
+    if (E.cur && E.cur !== best) { E.cur.s = 0; E.cur.tug = 0; }
+    E.cur = best; best.tug = best.tug || 0; E.idleT = 0;
     E.goal = { x: best.x + best.dx * 1.3, y: best.y + best.dy * 0.6 + 5 }; // a tap on the thicket is a careful walk, never a run
     return true;
   },
   things(E, out) { for (const s of E.bushes) out.push(s); for (const c of E.canes) if (c.drop < 1) out.push(c); },
+  overlay(E, ctx, view) { // every bramble left has a ring on it; the one in her teeth shows how many pulls it has had
+    if (E.state !== 'free' || E.gone) return; const t = view.t;
+    for (const c of E.canes) { if (c.gone) continue;
+      const [sx, sy] = view.fine(c.x + c.dx * 0.5, c.y - 4), cur = c === E.cur, r = (cur ? 8 : 6.5) + Math.sin(t * 5 + c.i * 2) * 1.2;
+      ctx.fillStyle = cur ? '#fff2a0' : '#ffffff';
+      for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; ctx.globalAlpha = cur ? 0.95 : 0.55 + 0.3 * Math.sin(t * 5 + c.i * 2); ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.7), 2, 1); }
+      if (cur) for (let k = 0; k < 3; k++) { ctx.globalAlpha = 1; ctx.fillStyle = '#1c1410'; ctx.fillRect(Math.round(sx) - 7 + k * 5, Math.round(sy) - 14, 4, 4); ctx.fillStyle = k < c.tug ? '#fff2a0' : '#6a5a40'; ctx.fillRect(Math.round(sx) - 6 + k * 5, Math.round(sy) - 13, 2, 2); }
+    }
+    ctx.globalAlpha = 1;
+  },
 };
 
 // a bramble cane arched over the fawn's leg: brown, thorned, a few leaves and one pale flower
@@ -479,6 +489,7 @@ const FLOOD = {
     E.pc = PIECES.map(p => Object.assign({ s: 0, gone: false, drop: 0 }, p));
     E.jamD = { k: 3, E, x: E.J.x, y: E.J.y + 3, draw: drawJam }; E.logD = { k: 3, E, x: E.log.x, y: E.log.y, draw: drawRaft };
     E.holeD = { k: 3, E, x: E.burrow.x, y: E.burrow.y - 2, draw: drawBurrow }; E.storeD = { k: 3, E, x: E.store.x, y: E.store.y, draw: drawStore };
+    E.tugT = 0; E.tugCd = 0; E.idleT = 0;
     E.cur = null; E.press = false; E.mine = false; E.wrongs = 0; E.shake = 0; E.flood = 0; E.flow = false; E.hopT = 0; E.rip = 0; E.nag = 0; E.nagT = 0;
     E.farT = 0; E.scoutCd = 20; E.scoutT = 0; E.circ = 0; E.roots = 0;
   },
@@ -496,6 +507,7 @@ const FLOOD = {
     if (E.state === 'kits') { const riding = E.kits.filter(k => k.at === 'bear' || k.at === 'cub'); if (riding.length && E.once('thief')) E.say(E.M, ['Where are you going with those?!']); for (const k of riding) FLOOD.toLog(E, k); E.needCub = E.needCub && true; }
     else if (E.state === 'jam' && E.once('awayJam')) E.say(E.M, ["It won't pull itself!"]);
     else if (E.state === 'lead' || E.state === 'ask') E.say(E.M, [E.once('aw1') ? 'Big one! BIG ONE!' : 'Fine. I will drown politely.']);
+    else if (E.state === 'lore') { E.done = true; E.go('after'); } // she has heard enough: that is allowed
   },
   back2(E) { if (E.state === 'jam') E.say(E.M, ['Good. Good. The loose one first.']); else if (E.state === 'kits') E.say(E.M, ['They are still out there!']); },
   toLog(E, k) { k.at = 'log'; k.x = E.log.x - 7 + k.i * 7; k.y = E.log.y - 1; k.z = 3; k.pose = 'beg'; k.sh = 0; },
@@ -576,35 +588,36 @@ const FLOOD = {
     },
     jam: { // three branches and the log they are holding: loosest first
       live: true,
-      enter(E) { E.say(E.M, E.flags.seen ? ['The loose one first.'] : ['There. See it?', 'All that. In my way out.', 'Pull it. You pull, I shout.'], { delay: 0.2 }); E.flags.seen = 1; },
+      enter(E) { E.say(E.M, E.flags.seen ? ['The loose one first.'] : ['There. See it? All that, in my way out.', 'Tap a branch. She takes hold of it.', 'Then tap again to pull. You pull, I shout.'], { delay: 0.2 }); E.flags.seen = 1; },
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, M = E.M, J = E.J, c = E.cur, next = E.pc.find(p => !p.gone);
         FLOOD.move(E, M, J.x + 16, J.y - 11, 30, dt); if (!M.mv) { M.pose = E.talking ? 'talk' : 'swim'; E.face(M, c && E.mine ? J.x : b.x, c && E.mine ? J.y : b.y, dt); }
         const big = c && c.big && E.mine;
         FLOOD.cubs(E, !!big, [[J.x - 15, J.y + 15, J.x, J.y], [J.x + 22, J.y + 17, J.x + 8, J.y - 14]], ['heave', 'sit']);
         if (!c) { if (!E.talking && E.t > 9 && E.once('hintA')) G.gossip(E.J, ['The one that wobbles.', 'That is the loose one.'], { delay: 0.2 }); return; }
-        const sx = J.x + c.hx * 1.12, sy = J.y + c.hy * 1.12 + 2, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16), held = E.press && w.ptr.raw;
-        if (at && held) {
-          if (!E.mine) { E.mine = true; b.lock = true; }
+        const sx = J.x + c.hx * 1.12, sy = J.y + c.hy * 1.12 + 2, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16), need = c.big ? 5 : 3;
+        if (E.tugCd > 0) E.tugCd -= dt; if (E.tugT > 0) E.tugT -= dt; E.idleT = (E.idleT || 0) + dt;
+        if (at) { // she has hold of it: every tap from here is a pull (the same as the brambles)
+          if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(M, ['She has it! Tap it! Pull!']); }
           b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((J.y - b.y) / w.ysc, J.x - b.x);
-          c.s += dt / c.dur; E.grT = (E.grT || 0) - dt; if (E.grT < 0) { E.grT = 0.55; G.sfx('rustle', { x: J.x, y: J.y, vol: 0.6 }); if (G.fx) G.fx.burst(J.x + c.hx * 0.5, J.y + c.hy * 0.5, 'water', 3, 3); }
-          if (c !== next && c.s > 0.55) { // the wrong one: the whole pile groans and sits down harder
-            c.s = 0; E.shake = 0.9; E.wrongs++; G.sfx('groan', { x: J.x, y: J.y }); if (G.fx) G.fx.splash(J.x, J.y - 4, 0.8); FLOOD.let(E); E.cur = null;
-            E.say(M, E.wrongs === 1 ? ['Not that one!', 'The one on top! The loose one!'] : E.wrongs === 2 ? ['No! It is pinned!', 'Whatever is lying on it. That first.'] : ['The WOBBLY one!']);
-            if (E.wrongs === 1) G.gossip(E.J, ['Top one first.', 'Even I can see that.'], { delay: 3.4 });
-          } else if (c.s >= 1) { // out it comes
-            c.gone = true; E.cur = null; FLOOD.let(E); G.sfx('splash', { x: J.x, y: J.y, vol: c.big ? 1 : 0.6 }); if (G.fx) G.fx.splash(J.x + c.hx * 0.4, J.y + c.hy * 0.4, c.big ? 1.6 : 0.9);
+          c.s += ((c.tug || 0) / need * 0.95 + (E.tugT > 0.3 ? 0.1 : 0) - c.s) * Math.min(1, dt * 9);
+          if (E.idleT > 7 && !E.talking) { E.idleT = 0; E.say(M, [c.big ? 'Tap! Tap! All of you, pull!' : 'Tap the branch! Pull!']); }
+          if (c !== next && (c.tug || 0) >= 1 && E.tugT <= 0.25) { // the wrong one: the whole pile groans and sits down harder
+            c.s = 0; c.tug = 0; E.shake = 0.9; E.wrongs++; G.sfx('groan', { x: J.x, y: J.y }); if (G.fx) G.fx.splash(J.x, J.y - 4, 0.8); FLOOD.let(E); E.cur = null;
+            E.say(M, E.wrongs === 1 ? ['Not that one!', 'The bright one! The one that wobbles!'] : E.wrongs === 2 ? ['No! It is pinned!', 'The bright ring. That one first.'] : ['The WOBBLY one!']);
+            if (E.wrongs === 1) G.gossip(E.J, ['The gold ring. That one is loose.', 'Even I can see that.'], { delay: 3.4 });
+          } else if ((c.tug || 0) >= need && E.tugT <= 0.2) { // out it comes
+            c.gone = true; E.cur = null; FLOOD.let(E); E.idleT = 0; G.sfx('splash', { x: J.x, y: J.y, vol: c.big ? 1 : 0.6 }); if (G.fx) G.fx.splash(J.x + c.hx * 0.4, J.y + c.hy * 0.4, c.big ? 1.6 : 0.9);
             const left = E.pc.filter(p => !p.gone).length;
             if (left === 3) E.say(M, ['Yes! That one!']); else if (left === 2) E.say(M, ['Two. Go on, go on!']); else if (left === 1) E.say(M, ['Now the big one.', 'All of you! Pull!']);
             else { E.flood = 3.3; E.flow = true; FLOOD.cubs(E, false); E.say(M, ["It's going! It's GOING!", 'Ha! Look at it run!'], { delay: 0.3 }); E.after(4.2, () => E.go('kits')); }
           }
-        } else if (E.press && !w.ptr.raw) { E.press = false; if (E.mine) FLOOD.let(E); if (at && c.s > 0.15 && c.s < 1 && !E.talking && E.once('hold')) E.say(M, ['Keep hold! Keep pulling!']); }
-        else if (!held && c.s > 0) c.s = Math.max(0, c.s - dt * 0.9);
+        }
       },
     },
     kits: { // the ferry: two at a time on her back, and the third on Bramble
       live: true,
-      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet."], { delay: 0.2 }); E.needCub = false; E.landed = 0; },
+      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet.", 'Swim to the ring by the log. Stop there.'], { delay: 0.2 }); E.needCub = false; E.landed = 0; },
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, M = E.M, L = E.log, K = E.kits, c0 = w.cubs[0];
         // she keeps alongside whoever is carrying
@@ -615,7 +628,7 @@ const FLOOD = {
         E.hopT -= dt;
         if (atLog && E.hopT < 0) {
           const k = onLog.find(q => q.i !== 2);
-          if (k && riders.length < 2) { k.at = 'bear'; E.hopT = 0.8; G.sfx('peep', { x: k.x, y: k.y }); if (G.fx) G.fx.ripple(L.x, L.y, 0.6); E.say(k, [['Big.'], ['Wet.'], ['Up!']][E.landed + riders.length] || ['Big.']); if (E.once('hold2')) E.say(M, ['Hold on to her! Claws in!'], { delay: 1 }); }
+          if (k && riders.length < 2) { k.at = 'bear'; E.hopT = 0.8; G.sfx('peep', { x: k.x, y: k.y }); if (G.fx) G.fx.ripple(L.x, L.y, 0.6); E.say(k, [['Big.'], ['Wet.'], ['Up!']][E.landed + riders.length] || ['Big.']); if (E.once('hold2')) E.say(M, ['Hold on to her! Claws in!', 'Now back to the bank. The ring!'], { delay: 1 }); }
           else if (!k && onLog.length === 1 && !riders.length && E.once('stub')) { E.say(onLog[0], ['No.', 'Too big.']); E.say(M, ['That one. Always that one.', 'He wants a small one. Send a small one!'], { delay: 2.6 }); E.after(3.4, () => { E.needCub = true; }); }
           else if (k && riders.length >= 2 && E.once('full')) E.say(M, ['Two is plenty! Bring them in!']);
         }
@@ -688,9 +701,14 @@ const FLOOD = {
       let best = null, bd = 1e9; for (const p of E.pc) { if (p.gone) continue; if (p.big && E.pc.some(q => !q.gone && !q.big && Math.hypot(wx - (J.x + q.hx), wy - (J.y + q.hy)) < 9)) continue; const d = p.big ? Math.hypot((wx - J.x) * 0.5, wy - (J.y + 2)) + 3 : Math.hypot(wx - (J.x + p.hx * 0.7), wy - (J.y + p.hy * 0.7)); if (d < bd) { bd = d; best = p; } }
       if (!best) return false;
       if (b.lock && !E.mine) return true;
-      if (E.cur && E.cur !== best) { E.cur.s = 0; if (E.mine) FLOOD.let(E); }
-      E.cur = best; E.press = true;
-      if (!E.mine) { b.tx = J.x + best.hx * 1.12; b.ty = J.y + best.hy * 1.12 + 2; b.go = true; }
+      if (E.cur && E.mine) { // holding one already: any tap on the pile pulls it
+        const c = E.cur, need = c.big ? 5 : 3; if (E.tugCd > 0 || (c.tug || 0) >= need) return true;
+        c.tug = (c.tug || 0) + 1; E.tugT = 0.5; E.tugCd = 0.28; E.idleT = 0; E.G.sfx('rustle', { x: J.x, y: J.y, vol: 0.8 }); if (E.G.fx) E.G.fx.burst(J.x + c.hx * 0.5, J.y + c.hy * 0.5, 'water', 5, 4);
+        return true;
+      }
+      if (E.cur && E.cur !== best) { E.cur.s = 0; E.cur.tug = 0; }
+      E.cur = best; best.tug = 0; E.idleT = 0;
+      b.tx = J.x + best.hx * 1.12; b.ty = J.y + best.hy * 1.12 + 2; b.go = true;
       return true;
     }
     if (E.state === 'kits') { const L = E.log; if (Math.hypot(wx - L.x, (wy - L.y) / w.ysc) < 22 && !b.lock) { b.tx = L.x - 2; b.ty = L.y + 5; b.go = true; return true; } return false; }
@@ -699,7 +717,17 @@ const FLOOD = {
   },
   things(E, out) { out.push(E.holeD, E.storeD); if (!E.pc.every(p => p.gone && p.drop >= 1)) out.push(E.jamD); out.push(E.logD); },
   overlay(E, ctx, view) {
-    const t = E.w.t;
+    const t = E.w.t, ring = (x, y, r, col, a, n = 24) => { const [sx, sy] = view.fine(x, y); ctx.fillStyle = col; for (let i = 0; i < n; i++) { const an = i / n * TAU + t * 0.8; ctx.globalAlpha = a; ctx.fillRect(Math.round(sx + Math.cos(an) * r), Math.round(sy + Math.sin(an) * r * 0.6), 2, 1); } ctx.globalAlpha = 1; return [sx, sy]; };
+    if (E.state === 'jam' && !E.gone) { // every piece left has a ring on its handle; the loose one's is gold and beating
+      const J = E.J, next = E.pc.find(p => !p.gone), brLeft = E.pc.some(p => !p.gone && !p.big);
+      for (const p of E.pc) { if (p.gone || (p.big && brLeft)) continue; const isN = p === next, cur = p === E.cur, [sx, sy] = ring(J.x + p.hx * 0.95, J.y + p.hy * 0.95 - 2, (isN ? 8 : 6) + (isN ? Math.sin(t * 6) * 1.5 : 0), isN ? '#ffe070' : '#ffffff', isN || cur ? 0.95 : 0.5);
+        if (cur) { const need = p.big ? 5 : 3; for (let k = 0; k < need; k++) { ctx.fillStyle = '#1c1410'; ctx.fillRect(Math.round(sx) - need * 2.5 + k * 5, Math.round(sy) - 15, 4, 4); ctx.fillStyle = k < (p.tug || 0) ? '#fff2a0' : '#6a5a40'; ctx.fillRect(Math.round(sx) - need * 2.5 + 1 + k * 5, Math.round(sy) - 14, 2, 2); } } }
+    }
+    if (E.state === 'kits' && !E.gone) { // where to stop: beside the log to pick up, at the bank to set down
+      const riding = E.kits.some(k => k.at === 'bear'), onLog = E.kits.filter(k => k.at === 'log');
+      if (riding) ring(E.bank.x, E.bank.y + 6, 10 + Math.sin(t * 5) * 1.5, '#ffe070', 0.9);
+      else if (onLog.length > 1 || (onLog.length === 1 && !E.needCub && !E.flags.stub)) ring(E.log.x - 2, E.log.y + 6, 11 + Math.sin(t * 5) * 1.5, '#ffe070', 0.9);
+    }
     if (E.spark) { const [sx, sy] = view.fine(E.store.x, E.store.y - 4); ctx.fillStyle = '#fff6a8'; for (let i = 0; i < 7; i++) { const a = t * 1.4 + i * 0.9, r = 9 + (i % 3) * 3; ctx.globalAlpha = 0.4 + 0.6 * Math.max(0, Math.sin(t * 5 + i * 2)); ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.5 - 2), 1, 1); if (i % 2) ctx.fillRect(Math.round(sx + Math.cos(a) * r) - 1, Math.round(sy + Math.sin(a) * r * 0.5 - 2), 3, 1); } ctx.globalAlpha = 1; }
   },
 };
