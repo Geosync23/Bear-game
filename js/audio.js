@@ -46,6 +46,12 @@ function pad(notes, when, len, vol = 0.05) {
   for (const n of notes) for (const det of [-5, 4]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = det; o.connect(lp); o.start(when); o.stop(when + len + 0.1); }
   lp.connect(g); out(g, 0.8);
 }
+function bell(n, when, vol = 0.08, len = 5) { // a soft glassy note for the night
+  const g = AC.createGain(), f = hz(n);
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+  for (const [m, a] of [[1, 1], [2.76, 0.18], [5.4, 0.05]]) { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.value = f * m; og.gain.value = a; o.connect(og); og.connect(g); o.start(when); o.stop(when + len + 0.1); }
+  out(g, 0.9);
+}
 function noise(when, len, type, f0, f1, vol, q = 1, send = 0.3) {
   const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
   s.buffer = noiseBuf; s.loop = true; s.loopStart = Math.random(); fl.type = type; fl.Q.value = q;
@@ -98,12 +104,42 @@ const CUES = {
   beds(t) { tone(t, 9, 73.4, 73.4, 0.07, 'sine', 0.8); piano(81, t + 2.2, 0.07, 6); piano(78, t + 5.4, 0.05, 6); },
   begin(t) { pad([38, 45, 54], t, 8, 0.04); THEME.forEach((n, i) => piano(n + 12, t + 0.3 + i * 0.9, 0.11, 3)); piano(50, t + 4.2, 0.12, 5); },
   night(t) { pad([38, 45, 50], t, 18, 0.04); [[66, 1], [69, 3.2], [64, 5.4], [62, 8], [57, 11], [62, 14]].forEach(([n, o]) => piano(n, t + o, 0.1, 5)); },
+  // arriving in the old forest: the theme opened out, warm
+  arrive(t) { pad([38, 45, 54, 57], t, 10, 0.055); pad([43, 50, 59, 62], t + 9, 10, 0.055); pad([45, 52, 57, 61], t + 18, 9, 0.05); pad([38, 45, 54, 62], t + 26, 12, 0.055);
+    [[66, 0.6], [69, 1.7], [74, 2.8], [73, 4.4], [71, 5.5], [69, 6.6], [71, 9.4], [74, 10.5], [78, 11.6], [76, 13.4], [74, 14.6], [73, 18.4], [76, 19.5], [81, 20.6], [78, 22.4], [66, 26.4], [69, 27.5], [64, 28.7], [62, 30.2]].forEach(([n, o]) => piano(n, t + o, 0.14, 3.4));
+    [[38, 0], [43, 9], [45, 18], [38, 26]].forEach(([n, o]) => piano(n, t + o, 0.12, 7)); },
+  // the night climb: the same four notes, turned minor, far apart
+  moonrise(t) { pad([35, 47, 54, 59], t, 14, 0.05); pad([31, 43, 50, 59], t + 13, 14, 0.05); pad([28, 40, 47, 55], t + 26, 14, 0.045);
+    [[78, 1.5], [81, 4.5], [76, 7.6], [74, 10.8], [83, 14.5], [81, 17.8], [78, 21.4], [86, 27], [83, 30.5], [78, 34]].forEach(([n, o]) => bell(n, t + o, 0.07, 6));
+    [[35, 0], [31, 13], [28, 26]].forEach(([n, o]) => piano(n, t + o, 0.1, 9)); },
   nod(t) { piano(74, t, 0.06, 2); piano(78, t + 0.16, 0.05, 2.4); },
 };
 
+// A little music now and then while you walk: never a loop, a phrase and then the forest again.
+const SCORES = {
+  'old-forest': { chords: [[38, 45, 54, 57], [43, 50, 59, 62], [35, 47, 54, 59], [45, 52, 57, 61], [40, 47, 55, 59]], scale: [62, 64, 66, 69, 71, 74, 76, 78, 81], voice: 'piano', step: 1.15, gap: [45, 80] },
+  'night-climb': { chords: [[35, 47, 54, 59], [31, 43, 50, 59], [28, 40, 47, 55], [30, 42, 49, 57]], scale: [66, 69, 71, 74, 76, 78, 81, 83, 86], voice: 'bell', step: 2.3, gap: [40, 70] },
+};
+function phrase(sc) {
+  const t = AC.currentTime + 0.1, n = 2 + ((Math.random() * 2) | 0); let at = 0, i = (Math.random() * sc.scale.length) | 0;
+  for (let c = 0; c < n; c++) {
+    const ch = sc.chords[(Math.random() * sc.chords.length) | 0], len = sc.step * (5 + ((Math.random() * 3) | 0));
+    pad(ch, t + at, len + 3, 0.045); piano(ch[0], t + at, 0.09, len);
+    for (let k = 0, u = 0.5; u < len - 1; k++) {
+      i = Math.max(0, Math.min(sc.scale.length - 1, i + ((Math.random() * 5) | 0) - 2));
+      if (Math.random() < 0.82) (sc.voice === 'bell' ? bell : piano)(sc.scale[i], t + at + u, sc.voice === 'bell' ? 0.06 : 0.11, sc.voice === 'bell' ? 6 : 3.2);
+      u += sc.step * (Math.random() < 0.3 ? 2 : 1);
+    }
+    at += len;
+  }
+  if (Math.random() < 0.4) THEME.forEach((nn, k) => (sc.voice === 'bell' ? bell : piano)(nn + (sc.voice === 'bell' ? 12 : 0), t + at + k * sc.step, 0.09, 4)); // the family's four notes, sometimes
+  return at + 6;
+}
+
 export function install(G) {
   const w = G.world, b = w.bear, ysc = w.ysc, streams = w.S.world.streams || [];
-  const st = { on: false, g: {}, src: [], tick: 0, night: false, stepPh: 0 };
+  const st = { on: false, g: {}, src: [], tick: 0, night: false, stepPh: 0, mus: 38 };
+  const score = SCORES[w.S.area], DARK = !!w.S.night;
   const ready = () => AC && AC.state === 'running';
   G.sfx = (name, o) => {
     if (!ready() || muted || !SFX[name]) return;
@@ -142,13 +178,14 @@ export function install(G) {
       const hush = G.audio.quiet > 0 ? 0 : 1, night = G.day && G.day.phase === 'night', late = G.day ? G.day.t : 0;
       if (st.tick <= 0) {
         st.tick = 0.25;
-        const d = streamDist(), near = Math.max(0, 1 - d / 300) ** 2, dusk = Math.max(0, Math.min(1, (late - 0.8) / 0.14)), now = AC.currentTime;
+        const d = streamDist(), near = Math.max(0, 1 - d / 300) ** 2, dusk = DARK ? 1 : Math.max(0, Math.min(1, (late - 0.8) / 0.14)), now = AC.currentTime;
         st.g.stream.gain.setTargetAtTime((0.015 + 0.3 * near) * hush, now, 0.4);
         st.g.birds.gain.setTargetAtTime(0.2 * (1 - dusk) * hush, now, 0.8);
         st.g.night.gain.setTargetAtTime(0.16 * dusk * hush, now, 0.8);
         st.g.wind.gain.setTargetAtTime((0.05 + 0.05 * w.gust(b.x, b.y, w.t)) * (hush ? 1 : 2.4), now, 0.6);
         G.audio.streamDist = d;
       }
+      if (score && hush && !night && !G.intro) { st.mus -= dt; if (st.mus <= 0) st.mus = phrase(score) + score.gap[0] + Math.random() * (score.gap[1] - score.gap[0]); }
       if (night && !st.night) { st.night = true; setTimeout(() => G.music('night'), 3500); } else if (!night) st.night = false;
       if (b.moving && hush) { const p = b.ph % 0.5; if (p < st.stepPh) SFX[b.wet ? 'plop' : 'step'](AC.currentTime, b.wet ? 0.28 : 0.6); st.stepPh = p; }
     },

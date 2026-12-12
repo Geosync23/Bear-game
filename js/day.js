@@ -16,7 +16,7 @@ function wrap(ctx, text, maxW) {
   return out;
 }
 
-export function install(G) {
+export function install(G, opts) {
   const w = G.world, b = w.bear, camps = (G.spots && G.spots.camps) || [];
   const m = /[?&]day=(\d+)/.exec(location.search);
   const D = G.day = { t: 0, len: m ? +m[1] : 600, phase: 'day', going: null, camp: null, nt: 0 };
@@ -30,7 +30,9 @@ export function install(G) {
     const hungry = G.needs && G.needs.worst && w.cubs.some(c => G.needs.worst(c) === 'hungry');
     D.owl = hungry ? OWL.hungry : OWL.fine;
   };
-  const wake = () => { // the slice has one day: morning comes round again in the same meadow
+  const NIGHT = !!w.S.night; // an area walked after dark: no sun to cross the sky, and you may sleep whenever you find a place
+  const wake = () => { // morning: on to the next area if there is one
+    if (G.leave && opts && opts.onLeave) { G.leave(); return; }
     D.t = 0; D.phase = 'day'; D.camp = null; G.notes.length = 0;
     b.lock = false; b.pose = null;
     for (const c of w.cubs) { c.lead = null; c.leadBy = null; c.pose = null; c.asleep = false; }
@@ -39,13 +41,13 @@ export function install(G) {
   w.ext.push({
     tap(wx, wy) {
       if (D.phase === 'night') { if (D.nt > 17) wake(); return true; }
-      if (D.t < 0.66 || b.lock) return false;
+      if ((D.t < 0.66 && !NIGHT) || b.lock) return false;
       for (const c of camps) if (Math.hypot(wx - c.x, (wy - c.y) / ysc) < 30) { D.going = c; b.tx = c.x; b.ty = c.y; b.go = true; return true; }
       return false;
     },
     update(dt) {
       if (D.phase === 'day') {
-        D.t = Math.min(1, D.t + dt / D.len);
+        D.t = NIGHT ? 0.3 : Math.min(1, D.t + dt / D.len);
         if (D.going) { if (Math.hypot(b.x - D.going.x, (b.y - D.going.y) / ysc) < 12 || !b.go) { if (Math.hypot(b.x - D.going.x, (b.y - D.going.y) / ysc) < 40) sleep(D.going); else D.going = null; } }
         if (D.t >= 1 && !b.lock) sleep({ id: 'open', kind: 'open', x: b.x, y: b.y });
       } else {
@@ -60,11 +62,11 @@ export function install(G) {
       const c = A[1].map((v, k) => Math.round(v + (B[1][k] - v) * u)), al = A[2] + (B[2] - A[2]) * u;
       w.grade2 = al > 0.01 ? ['multiply', `rgb(${c[0]},${c[1]},${c[2]})`, al] : null;
       const ff = D.t > 0.86 ? 46 : 0;
-      if (w.S.fx.fireflies !== ff) { w.S.fx.fireflies = ff; w.resize(w.W, w.H); }
+      if (!NIGHT && w.S.fx.fireflies !== ff) { w.S.fx.fireflies = ff; w.resize(w.W, w.H); }
     },
     overlay(ctx, v) {
       const { W, H, t } = v;
-      if (D.phase === 'day' && D.t > 0.66 && !b.lock) { // places a bear could sleep give off a warm shimmer
+      if (D.phase === 'day' && (D.t > 0.66 || NIGHT) && !b.lock) { // places a bear could sleep give off a warm shimmer
         ctx.fillStyle = '#ffe9a0';
         for (const c of camps) {
           const [sx, sy] = v.fine(c.x, c.y);
@@ -120,7 +122,7 @@ export function install(G) {
       }
       const end = fade(17, 18.5);
       if (end > 0) {
-        ctx.globalAlpha = end; ctx.font = `600 16px ${FONT}`; ctx.fillStyle = '#f3ea78'; ctx.fillText('End of day one', Math.round(W / 2), Math.round(H * 0.3));
+        ctx.globalAlpha = end; ctx.font = `600 16px ${FONT}`; ctx.fillStyle = '#f3ea78'; ctx.fillText('End of day ' + (['', 'one', 'two', 'three', 'four', 'five', 'six'][w.S.day || 1]), Math.round(W / 2), Math.round(H * 0.3));
         ctx.font = `8px ${FONT}`; ctx.fillStyle = '#e8f0d0'; ctx.globalAlpha = end * (0.5 + 0.5 * Math.sin(t * 3)); ctx.fillText('tap for morning', Math.round(W / 2), Math.round(H * 0.3) + 22);
       }
       ctx.globalAlpha = 1; ctx.textAlign = 'left';

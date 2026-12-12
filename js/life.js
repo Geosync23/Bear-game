@@ -103,27 +103,30 @@ class Life {
     const stage = this.stage = []; this.hinted = {}; this.hintT = 3; this.live = 0; this.seenNotes = new Set(); this.fell = 0; this.fellT = 0;
     const beat = (e, r, lines, after, delay, reply) => { if (e) stage.push({ e, r, lines, after, delay: delay || 0, done: false, rel: 0, reply }); };
     this.along = along; this.tlen = tlen; this.trail = trail;
-    if (sp.wake && tlen > 300) { // a songbird comes down by the den the moment the family is out: the first voice of the game
+    // everything staged below belongs to the Den Meadow; any other area gets the animals, the talk and nothing scripted
+    const den = G.area === 'den-meadow';
+    if (den && sp.wake && tlen > 300) { // a songbird comes down by the den the moment the family is out: the first voice of the game
       const p = this.land(sp.wake[0] + 70, sp.wake[1] - 150, 30) || [sp.wake[0] + 60, sp.wake[1] - 120];
       this.guide = { e: add('bird_y', p[0], p[1], { state: 'staged', sh: 2 }), state: 'wait', t: 0, s: 0, s0: 0, nag: 0, at: [sp.wake[0] + 30, sp.wake[1] - 30] };
     }
-    if (tlen > 300) { // a rabbit beside the trail, a little way up
+    if (den && tlen > 300) { // a rabbit beside the trail, a little way up
       const q = along(250), p = this.land(q[0] - 22, q[1] - 4, 9) || this.land(q[0], q[1], 30);
       if (p) beat(add('rabbit', p[0], p[1], { state: 'staged', sh: 4, voice: 'rabbit' }), 96, ["Still down here? Best hurry.", "The lake won't wait.", 'Mind my burrow, little ones.', "They're very... bouncy."], 'critter', 0, ['He says that to everyone.', 'He has never left this field.']);
     }
     { // a frog on the pond bank nearest the trail
       const pond = (w.S.world.ponds || [])[0]; let f = null, fd = 1e9;
-      if (pond && tlen) for (const e of this.ents) if (e.kind === 'frog' && Math.abs(e.x - pond[0]) < pond[2] + 30 && Math.abs(e.y - pond[1]) < pond[3] + 30) { let m = 1e9; for (let s = 0; s < tlen; s += 30) { const q = along(s); m = Math.min(m, Math.hypot(q[0] - e.x, (q[1] - e.y) / w.ysc)); } if (m < fd) { fd = m; f = e; } }
+      if (den && pond && tlen) for (const e of this.ents) if (e.kind === 'frog' && Math.abs(e.x - pond[0]) < pond[2] + 30 && Math.abs(e.y - pond[1]) < pond[3] + 30) { let m = 1e9; for (let s = 0; s < tlen; s += 30) { const q = along(s); m = Math.min(m, Math.hypot(q[0] - e.x, (q[1] - e.y) / w.ysc)); } if (m < fd) { fd = m; f = e; } }
       if (f) { f.staged = true; beat(f, 92, ['Follow the water up.', "That's all there is to it.", "I'd come too. But. Legs.", 'Tell the lake I said hello.'], 'sit', 0, ['He says hello to the lake every year.', 'It has never answered.']); }
     }
-    if (tlen > 600) { // a squirrel where the stream comes in under the trees
-      const q = along(tlen - 95), p = this.land(q[0] - 16, q[1] + 6, 10) || this.land(q[0], q[1], 26);
-      if (p) beat(add('squirrel', p[0], p[1], { state: 'staged', sh: 4 }), 124, ["That's the way.", 'Tomorrow, though. Little legs.', "Bears go up thin and come down round.", 'Sleep first. It is a long hill.'], 'forage', 0, ['She is right about the hill.']);
+    if (den && tlen > 600) { // where the stream comes in under the trees: the way out, and three small animals to say so
+      const ex = (w.S.world.exits || [])[0], q = ex ? [ex.x, ex.y] : along(tlen - 40), at = (dx, dy, r) => this.land(q[0] + dx, q[1] + dy, r) || this.land(q[0], q[1] + 40, 40);
+      const p1 = at(-30, 34, 12), p2 = at(22, 40, 12), p3 = at(-4, 56, 12);
+      this.exitBeat = { x: q[0], y: q[1], done: false, who: [p1 && add('squirrel', p1[0], p1[1], { state: 'staged', sh: 4 }), p2 && add('bird_b', p2[0], p2[1], { state: 'staged', sh: 2 }), p3 && add('rabbit', p3[0], p3[1], { state: 'staged', sh: 4, voice: 'rabbit' })].filter(Boolean) };
     }
 
     // the duck and her eleven
     const dw = sp.duckWalk;
-    if (dw && dw.length) {
+    if (den && dw && dw.length) {
       // they wait a little way off the trail, somewhere no tree crown hides them
       let s0 = dw[0], bs = -1;
       for (let a = 0; a < 16; a++) {
@@ -307,6 +310,20 @@ class Life {
     const w = this.w, G = this.G, b = w.bear, D = this.duck;
     this.live += dt;
     if (this.stageOut && w.t > this.stageOut) { this.stageOut = 0; if (this.guide.e.state === 'staged') { this.guide.e.state = 'ground'; this.guide.e.t = 1; this.guide.e.roam = true; } }
+    const X = this.exitBeat;
+    if (X && X.who.length) { // nearly there: everyone at the far end says the same thing, their own way
+      for (const e of X.who) { if (e.state === 'staged') this.face(e, b.x, b.y, dt); if (e.kind === 'squirrel' && e.state === 'staged') e.pose = 'alert'; }
+      if (!X.done && !this.opening && !(G.events && G.events.busy) && !(D && (D.state === 'cross' || D.state === 'count')) && Math.hypot(b.x - X.x, (b.y - X.y) / w.ysc) < 170 && this.onScreen(X.who[0])) {
+        X.done = true; const [a1, a2, a3] = [X.who[0], X.who[1] || X.who[0], X.who[2] || X.who[0]];
+        let at = this.say(a1, 'You made it!', { delay: 0.2 });
+        at = this.say(a2, "That's the way up. Straight through the brush.", { delay: at + 0.3 });
+        at = this.say(a1, 'Just follow the stream. It goes right through.', { delay: at + 0.3 });
+        at = this.say(a3, "Don't leave the water and you can't get lost.", { delay: at + 0.3 });
+        at = this.say(a2, 'Go on, bears. Up!', { delay: at + 0.3 });
+        this.quiet = Math.max(this.quiet, at + 6); X.rel = w.t + at + 2;
+      }
+      if (X.rel && w.t > X.rel) { X.rel = 0; for (const e of X.who) if (e.state === 'staged') { e.state = e.kind === 'squirrel' ? 'forage' : e.voice === 'bird' ? 'ground' : 'staged'; e.t = 1; e.roam = e.voice === 'bird'; } }
+    }
     for (const s of this.stage) {
       const e = s.e;
       if (s.done) {
@@ -320,7 +337,7 @@ class Life {
       if (e.state === 'staged') this.face(e, b.x, b.y, dt);
       if (e.kind === 'squirrel' && e.state === 'staged') e.pose = 'alert';
       if (this.live < s.delay || e.hidden || this.dist(e, b) > s.r || !this.onScreen(e)) continue;
-      if (this.opening) continue;
+      if (this.opening || (G.events && G.events.busy)) continue;
       if (D && (D.state === 'cross' || D.state === 'count')) continue;
       let at = 0; for (let i = 0; i < s.lines.length; i++) at = this.say(e, s.lines[i], { delay: at + (i ? 0.35 : 0) });
       if (s.reply) { const rp = s.reply; this.after = this.after || []; this.after.push([w.t + at + 0.5, () => this.gossip(e, rp, { r: 120 })]); at += 1; } // someone nearby has an opinion about that
@@ -330,7 +347,7 @@ class Life {
     this.guiding(dt);
     // things an animal can say better than a tooltip: once each, when the family first comes near
     this.hintT -= dt;
-    if (this.hintT <= 0 && !(D && (D.state === 'cross' || D.state === 'count')) && !(this.guide && this.guide.state === 'talk')) {
+    if (this.hintT <= 0 && !(D && (D.state === 'cross' || D.state === 'count')) && !this.opening) {
       this.hintT = 1.5;
       const f = G.food || {}, noted = id => G.notes.some(n => n.id === id), sp = G.spots || {}, near = (list, ok) => { for (const o of list || []) if (ok(o) && this.dist(o, b) < 74) return o; return null; };
       const H = this.hinted, tryIt = (id, o, lines) => { if (!H[id] && o && this.gossip(o, lines, { delay: 0.5, r: 150 })) H[id] = w.t; };
@@ -550,9 +567,12 @@ class Life {
     if (gd && gd.state === 'bush' && gd.bush) { // the first meal: a ring of light that nobody could miss
       const B0 = gd.bush, [sx, sy] = view.fine(B0.x, B0.y - B0.r * 0.6), ph = (t * 0.9) % 1;
       for (const [u, a0] of [[ph, 0.9], [(ph + 0.5) % 1, 0.9]]) {
-        const rad = B0.r * (0.9 + u * 1.1); ctx.globalAlpha = a0 * (1 - u); ctx.fillStyle = '#fff6a8';
-        for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; ctx.fillRect(Math.round(sx + Math.cos(a) * rad), Math.round(sy + Math.sin(a) * rad * 0.62), 1, 1); }
+        const rad = B0.r * (0.9 + u * 1.3); ctx.globalAlpha = a0 * (1 - u * u); ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; ctx.fillRect(Math.round(sx + Math.cos(a) * rad) - 1, Math.round(sy + Math.sin(a) * rad * 0.62), 2, 2); }
       }
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff2a0'; // and a warm glow under it
+      for (let k = 0; k < 4; k++) { const rad = B0.r * (1.5 - k * 0.28); ctx.globalAlpha = 0.07 + 0.04 * Math.sin(t * 4); for (let j = -rad * 0.62; j <= rad * 0.62; j++) { const hw = Math.sqrt(Math.max(0, rad * rad - (j / 0.62) ** 2)); ctx.fillRect(Math.round(sx - hw), Math.round(sy + j), Math.round(hw * 2), 1); } }
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); ctx.fillStyle = '#ffffff';
       for (let i = 0; i < 6; i++) { const a = t * 1.3 + i * 1.047, rad = B0.r * 1.05; ctx.fillRect(Math.round(sx + Math.cos(a) * rad), Math.round(sy + Math.sin(a) * rad * 0.62), 1, 1); ctx.fillRect(Math.round(sx + Math.cos(a) * rad) - 1, Math.round(sy + Math.sin(a) * rad * 0.62), 3, 1); ctx.fillRect(Math.round(sx + Math.cos(a) * rad), Math.round(sy + Math.sin(a) * rad * 0.62) - 1, 1, 3); }
       ctx.globalAlpha = 1;

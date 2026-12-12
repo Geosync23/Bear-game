@@ -460,6 +460,40 @@ MODELS.fawn = {
 // a doe is the deer without his antlers
 MODELS.doe = Object.assign({}, MODELS.deer, { build: (pose, ph) => MODELS.deer.build(pose, ph).filter(q => q[6] !== 'antler') });
 
+// a muskrat: a round brown water-rat with a flat bare tail. 'swim' sinks her to the eyes; 'talk' and
+// 'beg' sit her up. MODELS.muskit is one of her kits: the same animal, smaller, with a bigger head.
+function muskrat(kit) {
+  return (pose, ph) => {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', swim = pose === 'swim', up = pose === 'talk' || pose === 'beg';
+    const hs = kit ? 1.25 : 1, bob = walk ? Math.abs(Math.sin(a)) * 0.5 : Math.sin(a) * 0.12;
+    if (swim) { // only the back, the head and the tail trailing behind
+      const w2 = Math.sin(a * 2) * 0.25;
+      B(-0.6, 0, 0.5, 4.4, 2.9, 1.5, 'fur'); B(-7, Math.sin(a) * 1.3, 0.2, 3.6, 0.8, 0.4, 'dark');
+      B(4.2, 0, 1 + w2, 2.3 * hs, 2.1 * hs, 1.6 * hs, 'fur'); B(6.1 * hs, 0, 0.8 + w2, 1.1, 1, 0.7, 'pale'); B(7 * hs, 0, 0.9 + w2, 0.45, 0.45, 0.4, 'dark');
+      for (const s of [-1, 1]) { B(4.9, s * 1.5 * hs, 2 + w2, 0.42, 0.42, 0.42, 'dark'); B(3.3, s * 1.7 * hs, 2.3 + w2, 0.6, 0.5, 0.55, 'fur'); }
+      return p;
+    }
+    if (up) { // sat up on her haunches, paws together, telling you
+      const t2 = pose === 'talk' ? Math.sin(a * 2) * 0.3 : 0;
+      B(-0.8, 0, 3.2, 3.6, 3.4, 3.2, 'fur'); B(0.4, 0, 5.6, 3, 3, 3, 'fur'); B(0.9, 0, 4.4, 2.2, 2.3, 2.6, 'pale');
+      B(-5.6, 0, 0.6, 3.4, 0.8, 0.45, 'dark');
+      const hz = 8.6 + t2; B(1.4, 0, hz, 2.3 * hs, 2.2 * hs, 2 * hs, 'fur'); B(3.3 * hs, 0, hz - 0.5, 1.2, 1.05, 0.9, 'pale'); B(4.2 * hs, 0, hz - 0.4, 0.45, 0.45, 0.4, 'dark');
+      for (const s of [-1, 1]) { B(2.2, s * 1.5 * hs, hz + 0.7, 0.42, 0.42, 0.42, 'dark'); B(0.5, s * 1.7 * hs, hz + 1.6 * hs, 0.65, 0.5, 0.65, 'fur'); B(2.6, s * 1.1, 5.4 + t2, 0.8, 0.6, 0.6, 'pale'); B(1.4, s * 2.6, 0.7, 1.5, 1, 0.7, 'dark'); }
+      return p;
+    }
+    B(-2.4, 0, 3 + bob, 3.6, 3.3, 2.9, 'fur'); B(0.8, 0, 3.1 + bob, 4.2, 3.2, 2.8, 'fur'); B(0.6, 0, 1.9 + bob, 3.8, 2.6, 1.5, 'pale');
+    B(-7.4, walk ? Math.sin(a) * 0.8 : 0, 0.8, 3.8, 0.8, 0.45, 'dark');
+    const hz = 3.5 + bob + (walk ? 0 : Math.sin(a * 3) * 0.15);
+    B(4.4, 0, hz, 2.3 * hs, 2.1 * hs, 1.9 * hs, 'fur'); B(6.3 * hs, 0, hz - 0.5, 1.2, 1.05, 0.85, 'pale'); B(7.2 * hs, 0, hz - 0.4, 0.45, 0.45, 0.4, 'dark');
+    for (const s of [-1, 1]) { B(5.1, s * 1.5 * hs, hz + 0.8, 0.42, 0.42, 0.42, 'dark'); B(3.5, s * 1.7 * hs, hz + 1.5 * hs, 0.65, 0.5, 0.65, 'fur'); }
+    legs(B, walk, a, [[2.8, 2.2, 0], [-3, -2.3, 0], [2.8, -2.2, 0.5], [-3, 2.3, 0.5]], 1.4, 0.9, [1.1, 1, 1.4, 'fur'], [1.2, 1, 0.7, 'dark', 0.4]);
+    return p;
+  };
+}
+const MUSK = { fur: ['#2c1a12', '#4a2e1e', '#6c462a', '#8e6238', '#b0824c'], pale: ['#7a5a3c', '#b08a5c', '#dcc090'], dark: ['#120c0a', '#221612', '#34241c'] };
+MODELS.muskrat = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.25, scale: 1.15 }, ramps: MUSK, build: muskrat(false) };
+MODELS.muskit = { box: [34, 28, 17, 21], out: '#1c120e', frames: 6, look: { fur: 'noise', furAmt: 0.2, scale: 0.72 }, ramps: MUSK, build: muskrat(true) };
+
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 

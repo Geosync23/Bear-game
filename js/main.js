@@ -1,6 +1,6 @@
 import { STYLES } from './styles.js';
 import { World } from './world.js';
-import { DEN_MEADOW } from './areas.js';
+import { AREAS } from './areas2.js';
 import { attach } from './game.js';
 import * as audio from './audio.js';
 import { Creature, setBear } from './creatures.js';
@@ -33,12 +33,14 @@ STYLES.forEach((s, i) => {
   $('grid').appendChild(b);
 });
 
-let fromSplash = false;
+let fromSplash = false, areaIdx = 0;
+// through the brush at the top of one area, or a night's sleep, and the next one begins
+function nextArea() { areaIdx = (areaIdx + 1) % AREAS.length; fromSplash = false; try { localStorage.setItem('bear-area', String(areaIdx)); } catch (e) { /* not saved */ } show('play'); }
 async function show(i) {
   const my = ++token;
   const play = i === 'play';
   if (!play) i = (i + STYLES.length) % STYLES.length;
-  const S = play ? DEN_MEADOW : STYLES[i];
+  const S = play ? AREAS[areaIdx] : STYLES[i];
   if (scene && scene.ext) for (const e of scene.ext) if (e.dispose) e.dispose();
   if (scene && scene.dispose) scene.dispose();
   scene = null; cur = play ? -2 : i;
@@ -55,7 +57,7 @@ async function show(i) {
   try {
     let sc;
     if (S.mode === '3d') { const m = await import('./scene3d.js'); sc = new m.Scene3D(cv3, W, H); }
-    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash }); }
+    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea }); }
     if (my !== token) { if (sc.dispose) sc.dispose(); return; }
     scene = sc;
   } catch (e) {
@@ -123,7 +125,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
   if (!scene) { if (splash.style.display !== 'none') drawSplash(now); return; }
-  scene.update(dt);
+  const sc0 = scene; sc0.update(dt);
+  if (scene !== sc0) return; // the update walked us out of this area
   scene.draw(ctx);
   // a device that cannot keep up at the fine output grid falls back to plain art pixels
   if (!lowQ && q > scale) { slow = (now - last0 > 30) ? slow + 1 : Math.max(0, slow - 2); if (slow > 90) { lowQ = true; measure(); scene.resize(W, H, q); } }
@@ -156,5 +159,5 @@ muteLabel();
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
-else if (location.hash === '#play') { splash.style.display = 'none'; show('play'); }
+else if (/^#play[123]?$/.test(location.hash)) { splash.style.display = 'none'; areaIdx = Math.max(0, (+location.hash.slice(5) || 1) - 1); show('play'); }
 window.__bear = { get scene() { return scene; } };

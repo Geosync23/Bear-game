@@ -28,7 +28,7 @@ import { rng, clamp, rgb } from './util.js';
 import * as SP from './sprites.js';
 
 const TAU = Math.PI * 2;
-const STRIDE = { badger: 11, doe: 22, deer: 22, fawn: 12 }, SHADOW = { badger: 7, doe: 9, deer: 9, fawn: 5 }, TALL = { badger: 15, doe: 41, deer: 41, fawn: 27 };
+const STRIDE = { badger: 11, doe: 22, deer: 22, fawn: 12, muskrat: 9, muskit: 6 }, SHADOW = { badger: 7, doe: 9, deer: 9, fawn: 5, muskrat: 5, muskit: 3 }, TALL = { badger: 15, doe: 41, deer: 41, fawn: 27, muskrat: 14, muskit: 10 };
 
 function drawActor(ctx, sx, sy, world) {
   const C = this.E.sys.cr(this.kind), pose = this.pose || (this.mv ? 'walk' : 'idle');
@@ -450,14 +450,316 @@ function drawCane(ctx, sx, sy) {
 }
 
 // ================================================================================================
+// 3. The flood at the pond. A quest in six parts: a muskrat whose burrow is filling because a fallen
+//    branch has jammed the way out of the pond. She asks; you follow; you clear the jam in the right
+//    order; you ferry her kits off their log; she pays in cattail roots; and while everyone eats she
+//    tells you where all this water comes from, and to keep to it.
+const PIECES = [ // pulled in this order: each one lies across the next
+  { id: 'a', hx: -25, hy: 9, dur: 1.5 }, { id: 'b', hx: 1, hy: 16, dur: 1.5 }, { id: 'c', hx: 26, hy: 10, dur: 1.5 }, { id: 'log', hx: 0, hy: 15, dur: 3.2, big: true },
+];
+function nearStream(w, x, y) { // [distance, px, py] to the nearest point of any stream
+  let m = 1e9, bx = x, by = y;
+  for (const l of w.S.world.streams || []) for (let i = 0; i < l.length - 1; i++) {
+    const a = l[i], c = l[i + 1], px = x - a[0], py = (y - a[1]) / w.ysc, vx = c[0] - a[0], vy = (c[1] - a[1]) / w.ysc;
+    const u = clamp((px * vx + py * vy) / (vx * vx + vy * vy)), d = Math.hypot(px - vx * u, py - vy * u);
+    if (d < m) { m = d; bx = a[0] + (c[0] - a[0]) * u; by = a[1] + (c[1] - a[1]) * u; }
+  }
+  return [m, bx, by];
+}
+const FLOOD = {
+  id: 'muskrat', first: 'hide', leave: 210, back: 120,
+  home(E) { const s = E.state; return s === 'jam' ? E.J : s === 'kits' ? E.mid : s === 'reward' || s === 'lore' ? E.store : E.M; },
+  setup(E) {
+    const m = E.G.spots.muskrat, P = a => ({ x: a[0], y: a[1] });
+    E.homeP = P(m.home); E.bank = P(m.bank); E.burrow = P(m.burrow); E.log = P(m.log); E.J = P(m.jam); E.store = P(m.store);
+    E.mid = { x: (E.log.x + E.bank.x) / 2, y: (E.log.y + E.bank.y) / 2 };
+    E.M = E.actor('muskrat', E.homeP.x, E.homeP.y, { pose: 'swim', hidden: true, sh: 0 });
+    E.kits = [0, 1, 2].map(i => E.actor('muskit', E.log.x - 7 + i * 7, E.log.y - 1, { pose: 'beg', z: 3, sh: 0, at: 'log', yaw: 1.2 + i * 0.5, i }));
+    E.scout = E.actor('muskit', 0, 0, { hidden: true });
+    E.pc = PIECES.map(p => Object.assign({ s: 0, gone: false, drop: 0 }, p));
+    E.jamD = { k: 3, E, x: E.J.x, y: E.J.y + 3, draw: drawJam }; E.logD = { k: 3, E, x: E.log.x, y: E.log.y, draw: drawRaft };
+    E.holeD = { k: 3, E, x: E.burrow.x, y: E.burrow.y - 2, draw: drawBurrow }; E.storeD = { k: 3, E, x: E.store.x, y: E.store.y, draw: drawStore };
+    E.cur = null; E.press = false; E.mine = false; E.wrongs = 0; E.shake = 0; E.flood = 0; E.flow = false; E.hopT = 0; E.rip = 0; E.nag = 0; E.nagT = 0;
+    E.farT = 0; E.scoutCd = 20; E.scoutT = 0; E.circ = 0; E.roots = 0;
+  },
+  let(E) { const b = E.w.bear; if (E.mine) { E.mine = false; b.lock = false; if (b.pose === 'heave' || b.pose === 'dig' || b.pose === 'eat') b.pose = null; } E.press = false; },
+  cubs(E, on, spots, poses) { // park the cubs somewhere with something to do, or let them go
+    E.w.cubs.forEach((c, i) => {
+      if (on && spots[i]) { if (c.called > 0) return; if (!c.lead || c.leadBy === 'event') { c.lead = { x: spots[i][0], y: spots[i][1] }; c.leadBy = 'event'; if (E.dist(c, c.lead) < 6) { c.pose = poses[i]; c.poseBy = 'event'; if (spots[i][2] != null) c.yaw = Math.atan2((spots[i][3] - c.y) / E.w.ysc, spots[i][2] - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } } }
+      else if (c.leadBy === 'event') { c.lead = null; c.leadBy = null; if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } }
+    });
+  },
+  // she is a water animal: swims where it is wet, scurries where it is not
+  move(E, e, x, y, sp, dt) { const wet = E.w.kindAt(e.x, e.y) === 2, done = E.walk(e, x, y, wet ? sp : sp * 0.8, dt); e.pose = wet ? 'swim' : null; e.sh = wet ? 0 : SHADOW[e.kind]; return done; },
+  away(E) {
+    FLOOD.let(E); FLOOD.cubs(E, false);
+    if (E.state === 'kits') { const riding = E.kits.filter(k => k.at === 'bear' || k.at === 'cub'); if (riding.length && E.once('thief')) E.say(E.M, ['Where are you going with those?!']); for (const k of riding) FLOOD.toLog(E, k); E.needCub = E.needCub && true; }
+    else if (E.state === 'jam' && E.once('awayJam')) E.say(E.M, ["It won't pull itself!"]);
+    else if (E.state === 'lead' || E.state === 'ask') E.say(E.M, [E.once('aw1') ? 'Big one! BIG ONE!' : 'Fine. I will drown politely.']);
+  },
+  back2(E) { if (E.state === 'jam') E.say(E.M, ['Good. Good. The loose one first.']); else if (E.state === 'kits') E.say(E.M, ['They are still out there!']); },
+  toLog(E, k) { k.at = 'log'; k.x = E.log.x - 7 + k.i * 7; k.y = E.log.y - 1; k.z = 3; k.pose = 'beg'; k.sh = 0; },
+  idle(E, dt) {
+    const G = E.G, w = E.w, b = w.bear, M = E.M;
+    for (const p of E.pc) if (p.gone && p.drop < 1) p.drop = Math.min(1, p.drop + dt * 0.7);
+    if (E.shake > 0) E.shake -= dt;
+    if (E.flood > 0) { // the pond lets go: a run of white water down the stream bed
+      const f0 = E.flood; E.flood -= dt; const l = w.S.world.streams[0];
+      for (let k = 0; k < 7; k++) { const tk = 3.2 - k * 0.42; if (f0 > tk && E.flood <= tk) { const u = k / 6 * 1.6, i = Math.min(l.length - 2, u | 0), v = u - i, x = l[i][0] + (l[i + 1][0] - l[i][0]) * v, y = l[i][1] + (l[i + 1][1] - l[i][1]) * v; if (G.fx) { G.fx.splash(x, y, 1.5 - k * 0.12); G.fx.burst(x, y, 'water', 10, 8); } G.sfx('splash', { x, y, vol: 0.9 - k * 0.08 }); } }
+    }
+    // ripples wherever a muskrat is swimming
+    E.rip -= dt;
+    if (E.rip < 0) { E.rip = 0.45; for (const e of [M, ...E.kits]) if (!e.hidden && e.pose === 'swim' && e.mv !== undefined && E.onScreen(e, -10) && G.fx) G.fx.ripple(e.x, e.y, 0.35); }
+    // kits being carried sit on whoever is carrying them
+    let n = 0;
+    for (const k of E.kits) {
+      if (k.at === 'bear') { k.x = b.x + (n ? -6 : 4); k.y = b.y + 0.4; k.z = 14 - (b.sink || 0) + Math.sin(w.t * 5 + n) * 0.6; k.yaw = b.yaw; k.pose = 'beg'; k.sh = 0; n++; }
+      else if (k.at === 'cub') { const c = w.cubs[0]; k.x = c.x + 1; k.y = c.y + 0.4; k.z = 7 - (c.sink || 0) + Math.sin(w.t * 9) * 1.2; k.yaw = c.yaw + Math.sin(w.t * 3) * 0.6; k.pose = 'beg'; k.sh = 0; }
+      else if (k.at === 'log') { k.z = 3 + Math.sin(w.t * 1.7 + k.i) * 0.5; if (E.near(k, 60)) E.face(k, b.x, b.y, dt); }
+      else if (k.at === 'hop') { k.u += dt * 2.4; const u = clamp(k.u); k.x = k.fx + (k.gx - k.fx) * u; k.y = k.fy + (k.gy - k.fy) * u; k.z = Math.sin(u * Math.PI) * 9 + (1 - u) * k.z0; if (u >= 1) { k.at = 'home'; k.z = 0; k.pose = null; k.sh = 3; k.t = 1 + Math.random() * 2; if (G.fx) G.fx.dust(k.x, k.y, 2); } }
+      else if (k.at === 'home') { // safe on the bank: they do not keep still
+        k.t -= dt; if (k.tx != null) { if (E.walk(k, k.tx, k.ty, 22, dt)) k.tx = null; } else if (k.t < 0) { k.t = 1.2 + Math.random() * 2.5; const a = Math.random() * TAU, x = E.bank.x + Math.cos(a) * 11, y = E.bank.y - 3 + Math.sin(a) * 4; if (w.kindAt(x, y) !== 2) { k.tx = x; k.ty = y; } else k.pose = Math.random() < 0.5 ? 'beg' : null; }
+      }
+    }
+    if (!E.done) return;
+    // afterwards: she and the kits live at the bank, and one of them keeps an eye on you
+    if (!E.near(M, 70)) { E.circ += dt * 0.5; FLOOD.move(E, M, E.homeP.x + Math.cos(E.circ) * 12, E.homeP.y + Math.sin(E.circ) * 5, 16, dt); } else { M.pose = w.kindAt(M.x, M.y) === 2 ? 'swim' : 'beg'; E.face(M, b.x, b.y, dt); }
+    const sc = E.scout;
+    if (E.scoutT > 0) {
+      E.scoutT -= dt;
+      if (E.scoutT < 2.6) { sc.pose = null; E.walk(sc, sc.gx, sc.gy, 46, dt); } else { sc.pose = 'beg'; E.face(sc, b.x, b.y, dt); }
+      if (E.scoutT <= 0) { sc.hidden = true; if (G.fx) G.fx.burst(sc.x, sc.y - 2, 'leaf', 4, 3); }
+      return;
+    }
+    E.scoutCd -= dt;
+    const ns = nearStream(w, b.x, b.y);
+    E.farT = ns[0] > 200 ? E.farT + dt : ns[0] < 150 ? 0 : E.farT;
+    if (E.farT > 12 && E.scoutCd < 0 && !b.lock && !E.sys.busy && !(G.day && (G.day.phase !== 'day'))) { // strayed: a small voice from the grass, on the water's side
+      const dx = ns[1] - b.x, dy = (ns[2] - b.y) / w.ysc, d = Math.hypot(dx, dy) || 1; let x = b.x + dx / d * 30, y = b.y + dy / d * 30 * w.ysc;
+      if (w.inside(x, y) < 6) { x = b.x + dx / d * 16; y = b.y + dy / d * 16 * w.ysc; }
+      sc.x = x; sc.y = y; sc.hidden = false; sc.pose = 'beg'; sc.z = 0; sc.gx = b.x + dx / d * 150; sc.gy = b.y + dy / d * 150 * w.ysc;
+      E.scoutT = 6; E.scoutCd = 50; E.farT = 0; E.nScout = (E.nScout || 0) + 1;
+      if (G.fx) G.fx.burst(x, y - 2, 'leaf', 5, 4); G.sfx('peep', { x, y });
+      E.say(sc, E.nScout % 2 ? ["Stream's over here!", 'This way, big!'] : ['Wrong way, big!', 'Water is THIS way!'], { delay: 0.2 });
+    }
+  },
+  states: {
+    hide: { // not until the ducks have had the pond to themselves and gone
+      update(E) { const D = E.G.life && E.G.life.duck; if (!D || D.state === 'swim') { E.M.hidden = false; E.go('circle'); } },
+    },
+    circle: { // seen from the trail: round and round in front of her own front door
+      update(E, dt) {
+        const M = E.M, G = E.G, d = E.dist(M);
+        E.circ += dt * 2.2; FLOOD.move(E, M, E.homeP.x + Math.cos(E.circ) * 9, E.homeP.y + Math.sin(E.circ) * 4, 30, dt);
+        E.nagT -= dt;
+        if (d < 150 && E.onScreen(M) && E.nagT < 0 && !E.talking) { E.nagT = 6; E.say(M, E.once('c1') ? ['No, no, no, no.'] : E.once('c2') ? ['Not the burrow. Not the burrow!'] : E.once('c3') ? ['Three springs. Three!'] : []); }
+        if (d < 120 && E.flags.c1 && !E.talking && E.once('frog')) G.gossip(M, ["Water's up.", 'Has been since the big branch came down.'], { delay: 0.4 });
+        if (d < 62) E.go('ask');
+      },
+    },
+    ask: {
+      live: true,
+      enter(E) { E.say(E.M, ['You! Big one!', "You're big.", 'I need big.', 'Follow me. Please. Now.'], { delay: 0.2 }); },
+      update(E, dt) { const M = E.M; FLOOD.move(E, M, E.bank.x - 2, E.bank.y + 6, 26, dt); if (!M.mv) { M.pose = 'talk'; E.face(M, E.w.bear.x, E.w.bear.y, dt); } if (!E.talking) { E.leg = 0; E.go('lead'); } },
+    },
+    lead: { // along the bank to where the water ought to be getting out
+      live: true,
+      update(E, dt) {
+        const M = E.M, b = E.w.bear, J = E.J, route = [[1296, 556], [1236, 558], [1196, 584], [J.x + 4, J.y - 12]], tk = [["Dug it myself. Three springs' work.", 'Dry as a bone. Till now.'], ['Then the big branch came down.', 'Right across the way out.'], ['Water comes in. Water cannot leave.', 'So it comes to my house instead.'], null];
+        const d = E.dist(M);
+        if (E.leg < route.length) {
+          if (d < 84) { if (FLOOD.move(E, M, route[E.leg][0], route[E.leg][1], 40, dt)) { const l = tk[E.leg]; if (l && !E.talking) E.say(M, l); E.leg++; } E.nagT = 5; }
+          else { M.pose = 'swim'; E.face(M, b.x, b.y, dt); E.nagT -= dt; if (E.nagT < 0 && !E.talking) { E.nagT = 7; E.nag++; E.say(M, [['Come on!'], ['This way. This way!'], ['Big. Feet. Move.'], ['Now!']][Math.min(3, E.nag - 1)]); } }
+        } else if (E.bearAt(J.x, J.y + 6, 56)) E.go('jam');
+        else { M.pose = 'swim'; E.face(M, b.x, b.y, dt); E.nagT -= dt; if (E.nagT < 0 && !E.talking) { E.nagT = 7; E.say(M, ['Here! Here!']); } }
+      },
+    },
+    jam: { // three branches and the log they are holding: loosest first
+      live: true,
+      enter(E) { E.say(E.M, E.flags.seen ? ['The loose one first.'] : ['There. See it?', 'All that. In my way out.', 'Pull it. You pull, I shout.'], { delay: 0.2 }); E.flags.seen = 1; },
+      update(E, dt) {
+        const G = E.G, w = E.w, b = w.bear, M = E.M, J = E.J, c = E.cur, next = E.pc.find(p => !p.gone);
+        FLOOD.move(E, M, J.x + 16, J.y - 11, 30, dt); if (!M.mv) { M.pose = E.talking ? 'talk' : 'swim'; E.face(M, c && E.mine ? J.x : b.x, c && E.mine ? J.y : b.y, dt); }
+        const big = c && c.big && E.mine;
+        FLOOD.cubs(E, !!big, [[J.x - 15, J.y + 15, J.x, J.y], [J.x + 22, J.y + 17, J.x + 8, J.y - 14]], ['heave', 'sit']);
+        if (!c) { if (!E.talking && E.t > 9 && E.once('hintA')) G.gossip(E.J, ['The one that wobbles.', 'That is the loose one.'], { delay: 0.2 }); return; }
+        const sx = J.x + c.hx * 1.12, sy = J.y + c.hy * 1.12 + 2, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16), held = E.press && w.ptr.raw;
+        if (at && held) {
+          if (!E.mine) { E.mine = true; b.lock = true; }
+          b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((J.y - b.y) / w.ysc, J.x - b.x);
+          c.s += dt / c.dur; E.grT = (E.grT || 0) - dt; if (E.grT < 0) { E.grT = 0.55; G.sfx('rustle', { x: J.x, y: J.y, vol: 0.6 }); if (G.fx) G.fx.burst(J.x + c.hx * 0.5, J.y + c.hy * 0.5, 'water', 3, 3); }
+          if (c !== next && c.s > 0.55) { // the wrong one: the whole pile groans and sits down harder
+            c.s = 0; E.shake = 0.9; E.wrongs++; G.sfx('groan', { x: J.x, y: J.y }); if (G.fx) G.fx.splash(J.x, J.y - 4, 0.8); FLOOD.let(E); E.cur = null;
+            E.say(M, E.wrongs === 1 ? ['Not that one!', 'The one on top! The loose one!'] : E.wrongs === 2 ? ['No! It is pinned!', 'Whatever is lying on it. That first.'] : ['The WOBBLY one!']);
+            if (E.wrongs === 1) G.gossip(E.J, ['Top one first.', 'Even I can see that.'], { delay: 3.4 });
+          } else if (c.s >= 1) { // out it comes
+            c.gone = true; E.cur = null; FLOOD.let(E); G.sfx('splash', { x: J.x, y: J.y, vol: c.big ? 1 : 0.6 }); if (G.fx) G.fx.splash(J.x + c.hx * 0.4, J.y + c.hy * 0.4, c.big ? 1.6 : 0.9);
+            const left = E.pc.filter(p => !p.gone).length;
+            if (left === 3) E.say(M, ['Yes! That one!']); else if (left === 2) E.say(M, ['Two. Go on, go on!']); else if (left === 1) E.say(M, ['Now the big one.', 'All of you! Pull!']);
+            else { E.flood = 3.3; E.flow = true; FLOOD.cubs(E, false); E.say(M, ["It's going! It's GOING!", 'Ha! Look at it run!'], { delay: 0.3 }); E.after(4.2, () => E.go('kits')); }
+          }
+        } else if (E.press && !w.ptr.raw) { E.press = false; if (E.mine) FLOOD.let(E); if (at && c.s > 0.15 && c.s < 1 && !E.talking && E.once('hold')) E.say(M, ['Keep hold! Keep pulling!']); }
+        else if (!held && c.s > 0) c.s = Math.max(0, c.s - dt * 0.9);
+      },
+    },
+    kits: { // the ferry: two at a time on her back, and the third on Bramble
+      live: true,
+      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet."], { delay: 0.2 }); E.needCub = false; E.landed = 0; },
+      update(E, dt) {
+        const G = E.G, w = E.w, b = w.bear, M = E.M, L = E.log, K = E.kits, c0 = w.cubs[0];
+        // she keeps alongside whoever is carrying
+        const wetB = w.kindAt(b.x, b.y) === 2;
+        if (wetB) FLOOD.move(E, M, b.x + 15, b.y + 5, 44, dt); else FLOOD.move(E, M, E.bank.x - 4, E.bank.y + 7, 34, dt);
+        if (!M.mv) { M.pose = w.kindAt(M.x, M.y) === 2 ? 'swim' : 'talk'; E.face(M, b.x, b.y, dt); }
+        const riders = K.filter(k => k.at === 'bear'), onLog = K.filter(k => k.at === 'log'), atLog = E.bearAt(L.x, L.y + 3, 21) && !b.moving, atBank = E.bearAt(E.bank.x, E.bank.y + 6, 24);
+        E.hopT -= dt;
+        if (atLog && E.hopT < 0) {
+          const k = onLog.find(q => q.i !== 2);
+          if (k && riders.length < 2) { k.at = 'bear'; E.hopT = 0.8; G.sfx('peep', { x: k.x, y: k.y }); if (G.fx) G.fx.ripple(L.x, L.y, 0.6); E.say(k, [['Big.'], ['Wet.'], ['Up!']][E.landed + riders.length] || ['Big.']); if (E.once('hold2')) E.say(M, ['Hold on to her! Claws in!'], { delay: 1 }); }
+          else if (!k && onLog.length === 1 && !riders.length && E.once('stub')) { E.say(onLog[0], ['No.', 'Too big.']); E.say(M, ['That one. Always that one.', 'He wants a small one. Send a small one!'], { delay: 2.6 }); E.after(3.4, () => { E.needCub = true; }); }
+          else if (k && riders.length >= 2 && E.once('full')) E.say(M, ['Two is plenty! Bring them in!']);
+        }
+        if (atBank && riders.length && E.hopT < 0) { // off they get, one at a time, and she counts
+          const k = riders[0], i = E.landed++; k.at = 'hop'; k.u = 0; k.fx = k.x; k.fy = k.y; k.z0 = k.z; k.gx = E.bank.x - 8 + i * 7; k.gy = E.bank.y - 3 - (i & 1) * 2; E.hopT = 0.7; G.sfx('peep', { x: k.x, y: k.y });
+          E.say(M, [i === 0 ? 'One.' : 'Two.']); if (i === 1) E.say(k, ['Again!'], { delay: 1 });
+        }
+        // the last one will only ride something his own size
+        if (E.needCub && onLog.length === 1) {
+          const k = onLog[0];
+          if (c0.called > 0) { /* she wants him back: wait */ }
+          else if (!c0.lead || c0.leadBy === 'event') { c0.lead = { x: L.x + 9, y: L.y + 4 }; c0.leadBy = 'event'; if (E.dist(c0, c0.lead) < 9) { k.at = 'cub'; G.sfx('peep', { x: k.x, y: k.y }); E.say(k, ['Small big!']); E.say(M, ['Oh, for... Fine. FINE. Paddle!'], { delay: 1.3 }); } }
+        }
+        const cubK = K.find(k => k.at === 'cub');
+        if (cubK) {
+          if (!c0.lead || c0.leadBy === 'event') { c0.lead = { x: E.bank.x + 9, y: E.bank.y + 3 }; c0.leadBy = 'event'; }
+          if (E.dist(c0, c0.lead) < 11) { const i = E.landed++; cubK.at = 'hop'; cubK.u = 0; cubK.fx = cubK.x; cubK.fy = cubK.y; cubK.z0 = cubK.z; cubK.gx = E.bank.x + 6; cubK.gy = E.bank.y - 4; c0.lead = null; c0.leadBy = null; G.sfx('peep', { x: cubK.x, y: cubK.y }); }
+        }
+        if (E.landed >= 3 && K.every(k => k.at === 'home') && E.once('count')) { E.say(M, ['One. Two. ... Two.', "Where's— there. Three.", 'Three. Oh, thank the mud.'], { delay: 0.3 }); E.after(7.4, () => E.go('reward')); }
+      },
+    },
+    reward: {
+      live: true,
+      enter(E) { E.say(E.M, ['Wait. Wait there.', "Don't go."], { delay: 0.2 }); E.step = 0; E.digT = 0; },
+      update(E, dt) {
+        const G = E.G, w = E.w, b = w.bear, M = E.M, S = E.store;
+        if (E.step === 0) { if (!E.talking) { M.hidden = true; if (G.fx) G.fx.splash(M.x, M.y, 0.5); G.sfx('plop', { x: M.x, y: M.y }); E.step = 1; E.t = 0; } else { M.pose = 'talk'; E.face(M, b.x, b.y, dt); } }
+        else if (E.step === 1) { if (E.t > 1.6) { M.hidden = false; M.x = S.x - 12; M.y = S.y + 1; M.pose = 'talk'; M.sh = 5; E.step = 2; E.t = 0; E.spark = true; if (G.fx) G.fx.dust(M.x, M.y, 4); E.say(M, ['Here. Dig here.', 'The good ones. I was saving them.', "I'm not saving them."], { delay: 0.2 }); } }
+        else if (E.step === 2) {
+          M.pose = E.talking ? 'talk' : 'beg'; E.face(M, b.x, b.y, dt);
+          if (!E.talking && E.t > 16 && E.once('digNag')) E.say(M, ['Dig! There! Under your nose!']);
+          const at = E.bearAt(S.x - 1, S.y + 7, 8) || (!b.moving && E.bearAt(S.x - 1, S.y + 7, 15));
+          if (E.want && at && !b.lock) { E.mine = true; b.lock = true; b.go = false; b.pose = 'dig'; b.yawT = Math.atan2((S.y - b.y) / w.ysc, S.x - b.x); E.step = 3; E.t = 0; E.digT = 0; }
+        } else if (E.step === 3) {
+          E.digT -= dt; if (E.digT < 0) { E.digT = 0.45; G.sfx('dig', { x: S.x, y: S.y }); if (G.fx) G.fx.burst(S.x, S.y - 2, 'dirt', 6, 5); }
+          if (E.t > 2.3) { // up they come: fat white roots, and everyone eats
+            E.roots = 1; E.spark = false; E.step = 4; E.t = 0; b.pose = 'eat'; G.sfx('munch', { x: S.x, y: S.y });
+            if (G.needs) { G.needs.feed('bramble', 0.6); G.needs.feed('moss', 0.6); G.needs.feed('mother', 0.6); }
+            E.G.note('muskrat', 'The flood at the pond'); E.go('lore');
+          }
+        }
+      },
+    },
+    lore: { // slower now. Where the water comes from, who lived in that den, and the one instruction
+      live: true,
+      enter(E) {
+        E.t0 = E.say(E.M, ['Sweet, aren\'t they? Cattail. Best in the pond.', 2.2,
+          'All this water comes down from the lake.', 'Every drop.', "I've never seen it. My mother's mother did.", 2.4,
+          "There's always been a bear in that den.", 'Big. Slow. Kind about the eyes.', "You've the same eyes.", 2.4,
+          'Everyone goes up when the thaw comes.', "You're late. But the water still runs the same way.", 2,
+          'So. Follow the stream. Do not leave it.', 'The forest is big, and it all looks the same.', 'The water knows the way.', 'Lose it? Stop. Listen. It is never quiet.'], { delay: 1.2 });
+        E.eatT = 0;
+      },
+      update(E, dt) {
+        const G = E.G, w = E.w, b = w.bear, M = E.M, S = E.store;
+        M.pose = E.talking ? 'talk' : 'beg'; E.face(M, b.x, b.y, dt); E.eatT += dt;
+        FLOOD.cubs(E, E.eatT < 9, [[S.x - 9, S.y + 9, S.x, S.y], [S.x + 10, S.y + 8, S.x, S.y]], ['eat', 'eat']);
+        if (E.mine && E.eatT > 3.2) FLOOD.let(E);
+        if (E.eatT > 3 && E.eatT < 3.2) G.sfx('munch', { x: S.x, y: S.y });
+        if (!E.talking && E.once('bye')) { E.say(E.kits[1], ['Bye, big!'], { delay: 0.3 }); E.say(E.kits[0], ['Bye, small bigs!'], { delay: 1.5 }); E.say(M, ['Up the stream. Go on. Go!'], { delay: 3.2 }); E.after(5.5, () => { FLOOD.cubs(E, false); FLOOD.let(E); E.done = true; E.go('after'); }); }
+      },
+    },
+    after: {},
+  },
+  tap(E, wx, wy) {
+    const w = E.w, b = w.bear;
+    if (E.gone || E.done) return false;
+    if (E.state === 'jam') {
+      const J = E.J; if (Math.hypot(wx - J.x, (wy - (J.y + 5)) / w.ysc) > 44 || wy < J.y - 14) return false;
+      let best = null, bd = 1e9; for (const p of E.pc) { if (p.gone) continue; if (p.big && E.pc.some(q => !q.gone && !q.big && Math.hypot(wx - (J.x + q.hx), wy - (J.y + q.hy)) < 9)) continue; const d = p.big ? Math.hypot((wx - J.x) * 0.5, wy - (J.y + 2)) + 3 : Math.hypot(wx - (J.x + p.hx * 0.7), wy - (J.y + p.hy * 0.7)); if (d < bd) { bd = d; best = p; } }
+      if (!best) return false;
+      if (b.lock && !E.mine) return true;
+      if (E.cur && E.cur !== best) { E.cur.s = 0; if (E.mine) FLOOD.let(E); }
+      E.cur = best; E.press = true;
+      if (!E.mine) { b.tx = J.x + best.hx * 1.12; b.ty = J.y + best.hy * 1.12 + 2; b.go = true; }
+      return true;
+    }
+    if (E.state === 'kits') { const L = E.log; if (Math.hypot(wx - L.x, (wy - L.y) / w.ysc) < 22 && !b.lock) { b.tx = L.x - 2; b.ty = L.y + 5; b.go = true; return true; } return false; }
+    if (E.state === 'reward' && E.step === 2) { const S = E.store; if (Math.hypot(wx - S.x, (wy - (S.y - 3)) / w.ysc) < 22 && !b.lock) { E.want = true; b.tx = S.x - 1; b.ty = S.y + 7; b.go = true; return true; } }
+    return false;
+  },
+  things(E, out) { out.push(E.holeD, E.storeD); if (!E.pc.every(p => p.gone && p.drop >= 1)) out.push(E.jamD); out.push(E.logD); },
+  overlay(E, ctx, view) {
+    const t = E.w.t;
+    if (E.spark) { const [sx, sy] = view.fine(E.store.x, E.store.y - 4); ctx.fillStyle = '#fff6a8'; for (let i = 0; i < 7; i++) { const a = t * 1.4 + i * 0.9, r = 9 + (i % 3) * 3; ctx.globalAlpha = 0.4 + 0.6 * Math.max(0, Math.sin(t * 5 + i * 2)); ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.5 - 2), 1, 1); if (i % 2) ctx.fillRect(Math.round(sx + Math.cos(a) * r) - 1, Math.round(sy + Math.sin(a) * r * 0.5 - 2), 3, 1); } ctx.globalAlpha = 1; }
+  },
+};
+
+// the jam: a log across the mouth of the stream, three branches lying over it, and the pond backing up white behind
+function drawJam(ctx, sx, sy) {
+  const E = this.E, t = E.w.t, b = E.w.bear, J = E.J, sh = E.shake > 0 ? Math.round(Math.sin(t * 50) * 1.5) : 0, next = E.pc.find(p => !p.gone);
+  sy -= 3;
+  if (!E.flow) { // foam piling up on the pond side
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 44; i++) { const a = i * 2.4, r = 5 + (i % 6) * 3.6, x = Math.round(sx + 2 + Math.cos(a) * r * 1.6 + Math.sin(t * 2 + i) * 1.2), y = Math.round(sy - 9 - Math.abs(Math.sin(a)) * r * 0.5 + Math.cos(t * 1.6 + i)); ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 3 + i * 1.7); ctx.fillRect(x, y, i % 3 ? 2 : 3, 1); }
+    ctx.globalAlpha = 1;
+  }
+  for (let i = E.pc.length - 1; i >= 0; i--) { // the log first, so the branches lie over it
+    const p = E.pc[i]; if (p.gone && p.drop >= 1) continue;
+    const pl = Math.hypot(b.x - J.x, b.y - J.y) || 1, px = (b.x - J.x) / pl, py = (b.y - J.y) / pl, wob = p === next && !p.gone && !E.mine ? Math.round(Math.sin(t * 9) * 1.2) : 0;
+    const ox = Math.round(px * p.s * 6 - p.drop * 46) + sh + (p.s > 0.3 ? Math.round(Math.sin(t * 40) * p.s) : 0), oy = Math.round(py * p.s * 3 + p.drop * 22);
+    ctx.globalAlpha = 1 - p.drop;
+    if (p.big) {
+      for (let x = -22; x <= 22; x++) for (let y = -4; y <= 3; y++) { if (Math.abs(x) >= 21 && (y === -4 || y === 3)) continue; ctx.fillStyle = y === -4 ? '#a47a48' : y < 0 ? (((x + 40) >> 2) & 1 ? '#74502c' : '#644424') : y === 3 ? '#20140c' : '#4a2e1a'; ctx.fillRect(sx + x + ox, sy + y + oy + (x > 0 ? 1 : 0), 1, 1); }
+      ctx.fillStyle = '#d8b080'; ctx.fillRect(sx - 22 + ox, sy - 3 + oy, 2, 5); ctx.fillStyle = '#8a6238'; ctx.fillRect(sx - 22 + ox, sy - 1 + oy, 1, 2); ctx.fillStyle = '#3f8a34'; ctx.fillRect(sx - 8 + ox, sy - 5 + oy, 4, 1); ctx.fillRect(sx + 9 + ox, sy - 4 + oy, 3, 1); ctx.fillStyle = '#1a100a'; ctx.fillRect(sx - 23 + ox, sy + 4 + oy, 46, 1);
+    } else {
+      for (let k = 0; k <= 12; k++) { const u = k / 12, X = Math.round(sx + p.hx * (0.05 + u * 1.05)) + ox + (u > 0.5 ? wob : 0), Y = Math.round(sy + p.hy * (0.05 + u * 1.05) - 3 + u * 3) + oy; ctx.fillStyle = '#1a100a'; ctx.fillRect(X - 1, Y - 1, 4, 4); ctx.fillStyle = k % 3 ? '#8a5a30' : '#6a4424'; ctx.fillRect(X, Y, 2, 2); ctx.fillStyle = '#b07e48'; ctx.fillRect(X, Y, 2, 1); if (k === 3 || k === 6 || k === 10) { ctx.fillStyle = '#4a2e18'; ctx.fillRect(X + (p.hx > 0 ? -2 : 3), Y - 3, 1, 3); ctx.fillStyle = '#6cbc44'; ctx.fillRect(X + (p.hx > 0 ? -4 : 3), Y - 4, 3, 2); } }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+// the old log the kits are sitting on, turning slowly out in the pond
+function drawRaft(ctx, sx, sy) {
+  const t = this.E.w.t, bob = Math.round(Math.sin(t * 1.7) * 0.6);
+  for (let x = -13; x <= 13; x++) for (let y = -2; y <= 2; y++) { if (Math.abs(x) === 13 && Math.abs(y) === 2) continue; ctx.fillStyle = y === -2 ? '#9a7044' : y < 1 ? (((x + 30) >> 2) & 1 ? '#74502c' : '#664424') : '#3a2414'; ctx.fillRect(sx + x, sy + y + bob, 1, 1); }
+  ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.6; for (let x = -12; x <= 12; x += 3) if (Math.sin(t * 2 + x) > 0) ctx.fillRect(sx + x, sy + 3 + bob, 2, 1); ctx.globalAlpha = 1;
+}
+// her front door in the bank: awash until the jam goes
+function drawBurrow(ctx, sx, sy) {
+  const E = this.E, t = E.w.t; sy += 2;
+  for (let j = -3; j <= 1; j++) { const hw = Math.round(5 * Math.sqrt(1 - ((j + 1) / 3.2) ** 2)); ctx.fillStyle = '#4a2e1a'; ctx.fillRect(sx - hw - 1, sy + j, hw * 2 + 2, 1); ctx.fillStyle = '#140c08'; ctx.fillRect(sx - hw, sy + j, hw * 2, 1); }
+  if (!E.flow) { ctx.fillStyle = '#52a8e4'; ctx.fillRect(sx - 4, sy, 8, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 3 + Math.round(Math.sin(t * 3) * 2), sy, 3, 1); }
+  else { ctx.fillStyle = '#c8a458'; ctx.fillRect(sx - 3, sy + 1, 2, 1); ctx.fillRect(sx + 1, sy, 2, 1); }
+}
+// the winter store: a hump in the bank with last year's cattails over it; dug, it shows its roots
+function drawStore(ctx, sx, sy) {
+  const E = this.E;
+  for (let j = -4; j <= 0; j++) { const hw = Math.round(7 * Math.sqrt(1 - (j / 4.6) ** 2)); ctx.fillStyle = j === -4 ? '#8a6238' : E.roots ? '#3a2416' : '#6a4a2a'; ctx.fillRect(sx - hw, sy + j, hw * 2, 1); }
+  for (const [x, h] of [[-5, 9], [-1, 12], [4, 10]]) { ctx.fillStyle = '#b89a4a'; ctx.fillRect(sx + x, sy - 4 - h, 1, h); ctx.fillStyle = '#5a3a20'; ctx.fillRect(sx + x - (x < 0 ? 0 : 1), sy - 4 - h, 2, 4); }
+  if (E.roots) { ctx.fillStyle = '#fff4dc'; for (const [x, y] of [[-6, 1], [-2, 2], [3, 1], [6, 2], [0, 0]]) { ctx.fillRect(sx + x, sy + y, 3, 1); ctx.fillRect(sx + x + 1, sy + y + 1, 2, 1); } ctx.fillStyle = '#e8c890'; ctx.fillRect(sx - 4, sy + 1, 1, 1); ctx.fillRect(sx + 4, sy + 2, 1, 1); }
+}
+
+// ================================================================================================
 class Events {
   constructor(G) {
     this.G = G; this.w = G.world; this.C = {}; this.vis = []; this.list = []; this.hungryT = 9;
-    const sp = G.spots || {};
-    if (sp.badger) this.list.push(new Encounter(this, BADGER));
-    if (sp.thicket && sp.doe) this.list.push(new Encounter(this, FAWN));
-    this.by = {}; for (const E of this.list) this.by[E.id] = E;
+    const sp = G.spots || {}, den = this.den = G.area === 'den-meadow'; // the three below are day one's; other areas add their own with add()
+    this.by = {};
+    if (den && sp.badger) this.add(BADGER);
+    if (den && sp.thicket && sp.doe) this.add(FAWN);
+    if (den && sp.muskrat) this.add(FLOOD);
   }
+  // register an encounter (a definition as described at the top of this file): G.events.add(def) -> the live Encounter
+  add(def) { const E = new Encounter(this, def); this.list.push(E); this.by[E.id] = E; return E; }
   cr(kind) { return this.C[kind] || (this.C[kind] = new Creature(kind, this.w.S)); }
   // true while someone is in the middle of something with the family: other systems keep quiet
   get busy() { return this.list.some(E => { const s = E.def.states[E.state]; return s && s.live && !E.gone && !E.done; }); }
@@ -471,7 +773,7 @@ class Events {
       this.hungryT = 3;
       const fed = G.notes.some(n => n.id === 'berries' || n.id === 'logs' || n.id === 'dig'), bg = this.by.badger, dk = G.life && G.life.duck;
       const hungry = G.needs && w.cubs.some(c => { const s = G.needs.get(c); return s && s.hunger > 0.45; });
-      if (!this.said && this.ctlT > 100 && hungry && !fed && !(bg && (bg.flags.told || (bg.state !== 'sun' && bg.state !== 'nap'))) && !this.list.some(E => E.talking) && !(dk && (dk.state === 'cross' || dk.state === 'count'))) {
+      if (this.den && !this.said && this.ctlT > 100 && !this.busy && hungry && !fed && !(bg && (bg.flags.told || (bg.state !== 'sun' && bg.state !== 'nap'))) && !this.list.some(E => E.talking) && !(dk && (dk.state === 'cross' || dk.state === 'count'))) {
         if (G.gossip(w.bear, ['Those two look hungry.', 'Berries. Or fish at the stones.'], { delay: 0.3 })) { this.said = true; if (bg) BADGER.tell(bg); }
       }
     }

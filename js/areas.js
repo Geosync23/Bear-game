@@ -79,11 +79,11 @@ DEN_MEADOW.world.open = [[DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle[1]
 DEN_MEADOW.world.clear.push([DEN_MEADOW.spots.riffle[0], DEN_MEADOW.spots.riffle[1] + 40, 50]);
 { // a berry bush a few steps from the den: the first meal, and the lesson that food is something you look for
   const W = DEN_MEADOW.world, S = DEN_MEADOW.spots;
-  W.props.push({ id: 'berry0', type: 'bush', x: 616, y: 1152, r: 13, dots: '#c8386a' });
-  W.clear.push([616, 1172, 50]); W.open.push([616, 1152, 16]);
+  W.props.push({ id: 'berry0', type: 'bush', x: 500, y: 1166, r: 13, dots: '#c8386a' });
+  W.clear.push([500, 1186, 50]); W.open.push([500, 1166, 16]);
   // the flood at the pond (events.js): the muskrat's burrow on the north bank, her kits' log out on
   // the water, the jam where the stream leaves the pond, and her winter store in the bank
-  S.muskrat = { home: [1338, 552], bank: [1340, 540], burrow: [1346, 537], log: [1296, 584], jam: [1180, 619], store: [1372, 532] };
-  W.clear.push([1345, 560, 60], [1180, 646, 64], [1372, 552, 40]); W.open.push([1180, 620, 30], [1345, 540, 20], [1372, 532, 12]);
+  S.muskrat = { home: [1338, 546], bank: [1342, 532], burrow: [1349, 530], log: [1290, 578], jam: [1180, 619], store: [1310, 518] };
+  W.clear.push([1345, 560, 60], [1180, 646, 64], [1314, 548, 46], [1290, 650, 84], [1360, 660, 84], [1230, 660, 70]); W.open.push([1180, 622, 36], [1345, 532, 20], [1310, 520, 16]);
 }
 
