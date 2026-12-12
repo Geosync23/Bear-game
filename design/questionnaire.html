@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bear game design questionnaire</title>
+<meta name="claude:search" content="A design questionnaire for a pixel art game about a mother bear leading two cubs on one long journey. It pitches four versions of the journey, then asks about structure, voice, survival needs, activities, characters, dangers, nights and the ending. Answers are saved in the browser and can be copied out as text to turn into the design document.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* layout: one reading column; pitches as a 2-up grid; sticky answer bar at the foot */
+    --night: #0c1712; --moss: #14251b; --fern: #26402c; --lichen: #9cc08a; --birch: #e8f0d0; --sun: #f3ea78; --berry: #ff8a6a;
+    --display: 'Pixelify Sans', ui-monospace, Menlo, monospace; --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--night); color: var(--birch); font: 400 16px/1.55 var(--body); }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 150px; }
+  h1 { font: 700 40px/1.05 var(--display); color: var(--sun); margin: 0 0 8px; text-wrap: balance; letter-spacing: 1px; }
+  h2 { font: 700 24px/1.2 var(--display); color: var(--sun); margin: 44px 0 6px; text-wrap: balance; }
+  h3 { font: 700 17px/1.3 var(--body); margin: 0 0 4px; }
+  p { margin: 0 0 12px; max-width: 66ch; }
+  .lede { color: var(--lichen); font-size: 17px; }
+  .fixed { background: var(--moss); border-left: 4px solid var(--fern); padding: 14px 16px; margin: 18px 0; }
+  .fixed ul { margin: 6px 0 0; padding-left: 20px; color: var(--lichen); }
+  .fixed li { margin: 2px 0; }
+  .pitches { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 14px 0; }
+  .q { margin: 26px 0 0; padding-top: 18px; border-top: 2px solid var(--moss); }
+  .q > p { color: var(--lichen); font-size: 15px; }
+  .opts { display: grid; gap: 8px; margin-top: 10px; }
+  .opts.multi { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  label.o { display: block; position: relative; background: var(--moss); border: 2px solid var(--fern); padding: 10px 12px 10px 40px; cursor: pointer; }
+  label.o:hover { border-color: var(--lichen); }
+  label.o input { position: absolute; left: 12px; top: 13px; width: 18px; height: 18px; margin: 0; accent-color: var(--sun); }
+  label.o:has(input:checked) { border-color: var(--sun); background: #1c3424; }
+  label.o:has(input:focus-visible) { outline: 2px solid var(--sun); outline-offset: 2px; }
+  label.o b { display: block; font-weight: 700; }
+  label.o span { display: block; color: var(--lichen); font-size: 14.5px; }
+  label.o em { font-style: normal; font: 500 12px var(--display); color: var(--night); background: var(--sun); padding: 1px 6px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+  label.o .beats { margin: 6px 0 0; padding-left: 18px; color: var(--birch); font-size: 14.5px; }
+  textarea, input[type=text] { width: 100%; margin-top: 8px; background: var(--moss); color: var(--birch); border: 2px solid var(--fern); padding: 10px 12px; font: inherit; }
+  textarea:focus-visible, input[type=text]:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  textarea { min-height: 70px; resize: vertical; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #0f1e16; border-top: 2px solid var(--fern); padding: 10px 18px; }
+  #bar .in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #count { flex: 1; min-width: 150px; color: var(--lichen); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  button { font: 700 16px var(--display); background: var(--sun); color: var(--night); border: 0; padding: 10px 16px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--lichen); border: 2px solid var(--fern); }
+  button:focus-visible { outline: 2px solid var(--birch); outline-offset: 2px; }
+  #out { display: none; margin-top: 12px; }
+  #out textarea { min-height: 0; height: 22vh; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  .note { color: var(--lichen); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Where are the bears going?</h1>
+  <p class="lede">Four pitches for the journey, then about twenty quick choices. Options marked <b style="color:var(--sun)">my pick</b> are what I would build if you had no preference. Skip anything you have no view on. When you are done, copy your answers and paste them back to me: they become the design document.</p>
+
+  <div class="fixed">
+    <h3>Already decided, from what you told me</h3>
+    <ul>
+      <li>You play a mother bear with two cubs. It opens in the den at the end of hibernation, on the cubs' first day outside.</li>
+      <li>Cute and sweet, with weight: tenderness, some sadness, a look at how hard nature is. The cubs make it, but it is tough.</li>
+      <li>Two to three hours. One long continuous journey, built as a chain of wide sandbox areas you cross from one end to the other, free to wander off the trail.</li>
+      <li>You look after your own needs and the cubs'. Random events and dangers, plus scripted meetings with characters.</li>
+      <li>Every night they find a place to sleep and cuddle up.</li>
+      <li>A spectacular alpine lake everyone keeps talking about, full of animals when you arrive.</li>
+      <li>Look: the storybook-outline mother with the level back, her four walks, two cubs, and four forest styles (Golden Hour, Misty Hollow, Wildflower Pond, Moonlit Emerald).</li>
+    </ul>
+  </div>
+
+  <div id="form"></div>
+</main>
+
+<div id="bar"><div class="in">
+  <div id="count"></div>
+  <button class="ghost" id="reset" type="button">Clear all</button>
+  <button id="copy" type="button">Copy my answers</button>
+</div>
+<div class="in" id="out"><textarea id="outText" readonly aria-label="Your answers as text"></textarea></div></div>
+
+<script>
+const Q = [
+  { h: 'The pitch' },
+  { id: 'pitch', t: 'Which journey is this?', p: 'All four fit your structure: a den at the start, a chain of sandboxes, the lake, a night camp each day. They differ in why the family is walking and what the ending means.', type: 'one', big: true, o: [
+    ['high-lake', 'A. The High Lake', 'A thin spring. The valley is picked clean, and the mother remembers a lake high in the mountains where the trout run and the berries come early. She walked there once, as a cub.', ['Route: den, valley forest, river gorge, old burn, alpine meadow, the lake', 'The lake is the finale: every animal you met on the way is there', 'Short epilogue: first snow, a new den, three bears asleep'], 1],
+    ['downriver', 'B. Downriver', 'The den is high on the mountain. Meltwater starts as a trickle outside it and the family follows it down: stream, falls, the alpine lake where it pools, the big river, and at last the salmon run.', ['The water is the trail, so you can always find your way back to it', 'The lake is the midpoint and the turn of the story', 'Finale: a river full of salmon and other bears, and she has to hold a spot']],
+    ['the-year', 'C. There and Back', 'One full year. Up to the lake through spring and summer, then home in autumn through the same places, changed. It ends at the den as the snow comes, and the cubs help dig it.', ['The lake is the midpoint; the walk home is quieter and harder', 'Every area is seen twice, in two seasons, so the world feels known', 'Cheapest to build: areas are reused with new palettes and events']],
+    ['last-summer', 'D. The Last Summer', 'The cubs are not babies by the end. This is the walk where she teaches them everything, because next year they go alone. At the lake, she lets them.', ['Each area is a lesson: fish, climb, read the wind, stand your ground', 'Finale at the lake: she walks away, as bear mothers do', 'Epilogue: you play one grown cub for a minute, alone and fine']],
+  ] },
+  { id: 'pitchNote', t: 'Want to blend or change a pitch?', type: 'text', ph: 'For example: A, but with the ending from D' },
+
+  { h: 'Shape of the journey' },
+  { id: 'lake', t: 'Where does the lake sit in the story?', type: 'one', o: [
+    ['finale', 'It is the destination', 'Everything builds to it. Arriving is the climax.', 0, 1],
+    ['midpoint', 'It is the midpoint', 'A high point of plenty and company, then a harder second half.'],
+    ['twice', 'You reach it twice', 'Once early and empty under ice, once at the end when it is alive.'],
+  ] },
+  { id: 'chapters', t: 'How many areas?', p: 'Each one is a wide map you cross end to end, with room to roam.', type: 'one', o: [
+    ['5', '5 large areas', 'About 30 minutes each. Fewer looks, more time to live in each.'],
+    ['7', '7 medium areas', 'About 20 minutes each. A new place roughly every sitting.', 0, 1],
+    ['10', '10 small areas', 'About 15 minutes each. Fast pace, less wandering.'],
+  ] },
+  { id: 'days', t: 'How do days and nights work?', type: 'one', o: [
+    ['area-day', 'One area is one day', 'Morning at the start, dusk near the end, then you choose where to sleep. The cuddle closes each chapter.', 0, 1],
+    ['clock', 'A running clock', 'Day and night cycle on their own. You sleep whenever night catches you.'],
+    ['story', 'Night only at story beats', 'Most areas are a single time of day. A few end with a camp.'],
+  ] },
+  { id: 'seasons', t: 'Does the season change as you travel?', type: 'one', o: [
+    ['yes', 'Yes, late winter through to autumn', 'Snow patches at the den, full summer at the lake, gold at the end.', 0, 1],
+    ['one', 'One season', 'It all happens in a single spring.'],
+    ['weather', 'One season, changing weather', 'Rain, fog, a late snowstorm, a heatwave.'],
+  ] },
+  { id: 'guide', t: 'How does the game keep you moving forward?', type: 'one', o: [
+    ['scent', 'A scent trail', 'Hold to sniff and a faint line drifts toward the way on. Invisible the rest of the time.', 0, 1],
+    ['path', 'A worn path and landmarks', 'An animal trail on the ground and a far peak that is always in the same direction.'],
+    ['raven', 'A raven flies ahead', 'It waits on branches and calls. Follow it or ignore it.'],
+    ['none', 'Nothing', 'The area only opens at the far end. Find it yourself.'],
+  ] },
+  { id: 'view', t: 'Camera', p: 'Three of the four forests are top-down. Misty Hollow is side-on.', type: 'one', o: [
+    ['mix', 'Top-down for roaming, side-on for set pieces', 'Side-on for the den, river crossings, ridge walks and the lake reveal.', 0, 1],
+    ['top', 'Top-down throughout', 'Misty Hollow is redrawn top-down.'],
+    ['side', 'Side-on throughout', 'A long scrolling journey, less room to roam.'],
+  ] },
+
+  { h: 'Voice and tone' },
+  { id: 'voice', t: 'Who talks?', type: 'one', o: [
+    ['animals', 'The bears never speak, other animals do', 'Short lines from the creatures you meet. The mother answers with a look, a huff, a nudge.', 0, 1],
+    ['nobody', 'Nobody speaks', 'Small picture bubbles and sounds only. Works in any language.'],
+    ['narrator', 'A narrator', 'A storybook voice in a few lines per area. The animals stay animals.'],
+    ['all', 'Everyone speaks', 'The cubs ask questions, the mother answers.'],
+  ] },
+  { id: 'words', t: 'How much writing?', type: 'one', o: [
+    ['little', 'Very little', 'A handful of lines per area. Most of the story is in what happens.', 0, 1],
+    ['some', 'A moderate amount', 'Each character gets a proper short scene.'],
+    ['lots', 'A lot', 'Conversations with choices.'],
+  ] },
+  { id: 'tone', t: 'How hard does it get?', type: 'one', o: [
+    ['cosy', 'Gentle', 'Danger is a fright, never a wound.'],
+    ['tender', 'Tender, with real hard moments', 'A cub goes missing for an evening. You find what a winter left behind. Hunger is felt.', 0, 1],
+    ['unflinching', 'Unflinching', 'You meet a mother who has one cub where she had two. You hunt, and it is not pretty.'],
+  ] },
+  { id: 'fail', t: 'What happens when things go wrong?', p: 'You said the cubs make it. This is about how a bad day shows.', type: 'one', o: [
+    ['consequence', 'No game over, but it costs you', 'A hungry cub lags and whimpers. A bad night means a slow morning. A scare leaves one cub clingy for a while.', 0, 1],
+    ['checkpoint', 'A quiet restart', 'Fade out, wake at the last camp.'],
+    ['none', 'Nothing can go wrong', 'Needs are there for feeling, not pressure.'],
+  ] },
+
+  { h: 'Being a bear' },
+  { id: 'needs', t: 'How are needs shown?', type: 'one', o: [
+    ['body', 'No meters: you read the bears', 'A hungry cub sits down and cries. A tired one falls behind. The mother gets thinner and slower.', 0, 1],
+    ['light', 'Three small meters', 'Hunger for the mother and for each cub.'],
+    ['family', 'One family meter', 'A single measure of how everyone is doing.'],
+    ['full', 'Full survival', 'Hunger, thirst, warmth and rest for all three.'],
+  ] },
+  { id: 'acts', t: 'What do you do along the way?', p: 'Tick everything you want. I ticked the ones I would start with.', type: 'many', o: [
+    ['fish', 'Fishing', 'Stand in the shallows, time the swipe.', 0, 1], ['berries', 'Berries', 'Strip bushes. Cubs copy you.', 0, 1],
+    ['dig', 'Digging and turning logs', 'Roots, grubs, ants.', 0, 1], ['honey', 'The honey tree', 'Worth the stings.'],
+    ['carcass', 'Scavenging', 'A winter kill, and who else wants it.'], ['hunt', 'Hunting', 'Chasing down an elk calf. The heaviest option.'],
+    ['climb', 'Trees', 'Send the cubs up when danger comes.', 0, 1], ['swim', 'River crossings', 'Carry or coax the cubs across.', 0, 1],
+    ['sniff', 'Scent', 'Find food, find a lost cub, find the trail.', 0, 1], ['stand', 'Standing up', 'Rise on two legs to see further.'],
+    ['roar', 'Bluff and roar', 'Face down a threat without fighting.', 0, 1], ['teach', 'Teaching', 'Cubs watch, try, fail, and by the end do it alone.', 0, 1],
+    ['play', 'Play', 'Wrestle, slide on snow, chase butterflies.', 0, 1], ['mark', 'Rubbing trees', 'Scratch and leave a mark. Read who came before.'],
+    ['rest', 'Sitting still', 'Stop anywhere and the world comes to you.', 0, 1],
+  ] },
+  { id: 'cubs', t: 'The two cubs', type: 'one', o: [
+    ['set', 'Set personalities, set names', 'One bold and always ahead, one careful and always watching. Written into every scene.', 0, 1],
+    ['named', 'Set personalities, you name them', 'You name them in the den on the first morning.'],
+    ['plain', 'No names', 'They are the cubs. Told apart by colour and manner.'],
+  ] },
+  { id: 'cubCtl', t: 'How much do you direct the cubs?', type: 'one', o: [
+    ['call', 'They follow, and you can call', 'One button: a grunt that brings them in. They choose the rest themselves.', 0, 1],
+    ['orders', 'A few commands', 'Come, stay, up the tree, hide.'],
+    ['free', 'No control', 'You lead by where you walk.'],
+  ] },
+  { id: 'grow', t: 'Do the cubs change over the journey?', type: 'one', o: [
+    ['yes', 'Yes, you see them grow and learn', 'Bigger by the end, and doing for themselves what you did for them at the start.', 0, 1],
+    ['no', 'They stay small', 'The whole game is one stretch of cubhood.'],
+  ] },
+
+  { h: 'Who and what you meet' },
+  { id: 'chars', t: 'Characters', p: 'Tick the ones you want in the story.', type: 'many', o: [
+    ['raven', 'An old raven', 'Knows everything, tells half. Turns up in every area.', 0, 1], ['otters', 'An otter family', 'All play, no worry. A mirror of yours.', 0, 1],
+    ['mother2', 'Another mother bear', 'With one cub. She does not say why.', 0, 1], ['boar', 'The big male bear', 'The real danger to cubs. Seen far off long before he is close.', 0, 1],
+    ['wolf', 'A lone old wolf', 'Past hunting. Wants company more than food.'], ['pack', 'A wolf pack', 'Follows at a distance for a whole area.'],
+    ['elk', 'The elk herd', 'A matriarch who has walked to the lake thirty times.', 0, 1], ['beaver', 'A beaver', 'Too busy to talk. Their dam is your bridge.'],
+    ['fox', 'A fox', 'Steals your catch, shows you a shortcut.'], ['owl', 'An owl', 'Only at night camps. One line each night.', 0, 1],
+    ['marmots', 'Marmots', 'Whistle warnings across the high meadow.'], ['moose', 'A moose', 'Standing in the marsh. Does not move for anyone.'],
+  ] },
+  { id: 'threats', t: 'Dangers', type: 'many', o: [
+    ['boar', 'The male bear', '', 0, 1], ['wolves', 'Wolves', ''], ['river', 'Fast water', '', 0, 1], ['storm', 'Storm and late snow', '', 0, 1],
+    ['hunger', 'Hunger', '', 0, 1], ['fire', 'Wildfire, or its aftermath', ''], ['eagle', 'An eagle after a cub', ''], ['rock', 'Rockfall and ice', ''], ['people', 'People', 'See the next question.'],
+  ] },
+  { id: 'people', t: 'Are there humans in this world?', type: 'one', o: [
+    ['none', 'None', 'A world with no people in it.'],
+    ['traces', 'Traces only', 'An empty cabin, a fence, a road to cross at night, lights far below.', 0, 1],
+    ['present', 'Present', 'Hikers at a distance, a dog, a campsite that smells of food.'],
+  ] },
+  { id: 'random', t: 'How often do unscripted things happen?', type: 'one', o: [
+    ['rare', 'Rarely', 'The areas are mostly calm between story beats.'],
+    ['some', 'Regularly', 'Every few minutes: a cub chases something, weather turns, a stranger crosses your path.', 0, 1],
+    ['often', 'Constantly', 'More life sim than story.'],
+  ] },
+
+  { h: 'Night and the ending' },
+  { id: 'night', t: 'What happens at the night camp?', type: 'many', o: [
+    ['spot', 'You choose the spot', 'Dry, hidden and out of the wind sleeps better.', 0, 1], ['cuddle', 'The cuddle', 'The cubs climb in. The camera stays.', 0, 1],
+    ['owl', 'A line from the owl', 'Or whoever is nearby.'], ['dream', 'A dream', 'The mother as a cub, on this same walk.', 0, 1],
+    ['sky', 'The sky', 'Stars, moon, once an aurora.', 0, 1], ['recap', 'The day in small pictures', 'What you ate, who you met.'],
+  ] },
+  { id: 'ending', t: 'How does it end?', type: 'one', o: [
+    ['den', 'A new den, the three of them', 'Snow falls. They sleep. The cubs are safe because of you.', 0, 1],
+    ['letgo', 'She lets them go', 'The cubs walk on. She watches, then turns.'],
+    ['circle', 'A circle', 'Years on, one cub leads cubs of her own out of the same den.'],
+  ] },
+  { id: 'audio', t: 'Sound', type: 'one', o: [
+    ['sparse', 'Nature sounds with sparse music', 'Wind, water, birds. A few notes of piano or guitar at the moments that matter.', 0, 1],
+    ['ambient', 'Nature sounds only', ''], ['score', 'A full score', ''],
+  ] },
+  { id: 'title', t: 'Working title', type: 'one', o: [
+    ['Bear', 'Bear', ''], ['The High Lake', 'The High Lake', ''], ['Thaw', 'Thaw', ''], ['Three Bears Walking', 'Three Bears Walking', ''], ['Den to Den', 'Den to Den', ''],
+  ] },
+  { id: 'more', t: 'Anything I have not asked?', type: 'text', ph: 'A scene you can already see, a game it should feel like, a thing it must never do', area: true },
+];
+
+const KEY = 'bear-design-answers-v1';
+let A = {};
+try { A = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { A = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch (e) { /* answers still live on the page */ } };
+const form = document.getElementById('form'), esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render() {
+  let html = '';
+  for (const q of Q) {
+    if (q.h) { html += `<h2>${q.h}</h2>`; continue; }
+    html += `<section class="q" aria-labelledby="t-${q.id}"><h3 id="t-${q.id}">${q.t}</h3>${q.p ? `<p>${q.p}</p>` : ''}`;
+    if (q.type === 'text') {
+      const v = esc(A[q.id] || '');
+      html += q.area ? `<textarea id="f-${q.id}" data-q="${q.id}" placeholder="${esc(q.ph)}" aria-labelledby="t-${q.id}">${v}</textarea>` : `<input type="text" id="f-${q.id}" data-q="${q.id}" value="${v}" placeholder="${esc(q.ph)}" aria-labelledby="t-${q.id}">`;
+    } else {
+      const many = q.type === 'many';
+      html += `<div class="opts ${q.big ? 'pitches' : many ? 'multi' : ''}">`;
+      for (const [val, name, desc, beats, rec] of q.o) {
+        const on = many ? (A[q.id] || []).includes(val) : A[q.id] === val;
+        html += `<label class="o"><input type="${many ? 'checkbox' : 'radio'}" name="${q.id}" id="f-${q.id}-${val.replace(/\W/g, '')}" value="${esc(val)}" data-q="${q.id}" ${on ? 'checked' : ''}><b>${name}${rec ? '<em>my pick</em>' : ''}</b>${desc ? `<span>${desc}</span>` : ''}${beats ? `<ul class="beats">${beats.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}</label>`;
+      }
+      html += '</div>';
+    }
+    html += '</section>';
+  }
+  form.innerHTML = html;
+  status();
+}
+
+function status() {
+  const qs = Q.filter(q => q.id && q.type !== 'text'), done = qs.filter(q => q.type === 'many' ? (A[q.id] || []).length : A[q.id]).length;
+  document.getElementById('count').textContent = `${done} of ${qs.length} answered. Saved in this browser as you go.`;
+}
+
+form.addEventListener('input', e => {
+  const el = e.target, id = el.dataset.q; if (!id) return;
+  if (el.type === 'checkbox') A[id] = [...form.querySelectorAll(`input[name="${id}"]:checked`)].map(i => i.value);
+  else A[id] = el.value;
+  save(); status();
+  if (document.getElementById('out').style.display === 'block') document.getElementById('outText').value = summary();
+});
+
+function summary() {
+  const lines = ['BEAR GAME: design questionnaire answers', ''];
+  for (const q of Q) {
+    if (q.h) { lines.push('## ' + q.h); continue; }
+    const a = A[q.id];
+    if (q.type === 'text') { if (a && a.trim()) lines.push(`${q.t}\n  > ${a.trim()}`); continue; }
+    const name = v => (q.o.find(o => o[0] === v) || [0, v])[1];
+    if (q.type === 'many') lines.push(`${q.t}\n  > ${(a && a.length) ? a.map(name).join('; ') : '(no answer)'}`);
+    else lines.push(`${q.t}\n  > ${a ? name(a) : '(no answer)'}`);
+  }
+  return lines.join('\n');
+}
+
+document.getElementById('copy').addEventListener('click', async () => {
+  const text = summary(), box = document.getElementById('out'), ta = document.getElementById('outText'), btn = document.getElementById('copy');
+  box.style.display = 'block'; ta.value = text;
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied. Paste it in the chat'; }
+  catch (e) { ta.focus(); ta.select(); btn.textContent = 'Select the text below and copy it'; }
+});
+let armed = 0;
+document.getElementById('reset').addEventListener('click', e => {
+  if (Date.now() - armed > 4000) { armed = Date.now(); e.target.textContent = 'Tap again to clear'; return; }
+  A = {}; save(); armed = 0; e.target.textContent = 'Clear all'; document.getElementById('out').style.display = 'none'; render();
+});
+render();
+</script>
+</body>
+</html>
