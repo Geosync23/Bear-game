@@ -7,6 +7,7 @@ import { Creature, setBear } from './creatures.js';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv2 = $('view'), cv3 = $('view3d'), ctx = cv2.getContext('2d');
 const menu = $('menu'), hud = $('hud'), load = $('load'), hint = $('hint');
+let lowQ = false, slow = 0;
 let scene = null, cur = -1, W = 0, H = 0, scale = 1, q = 1, last = 0, token = 0;
 
 function measure() {
@@ -15,7 +16,7 @@ function measure() {
   W = Math.ceil(w / scale); H = Math.ceil(h / scale);
   for (const c of [cv2, cv3]) { c.style.width = W * scale + 'px'; c.style.height = H * scale + 'px'; }
   // output grid: finer than the art pixels so scrolling and animals can move between them
-  q = scale * ((window.devicePixelRatio || 1) >= 2 && W * H * scale * scale * 4 < 3.2e6 ? 2 : 1);
+  q = scale * (!lowQ && (window.devicePixelRatio || 1) >= 2 && W * H * scale * scale * 4 < 3.2e6 ? 2 : 1);
   cv2.width = W * q; cv2.height = H * q;
   ctx.imageSmoothingEnabled = false;
 }
@@ -28,6 +29,7 @@ STYLES.forEach((s, i) => {
   $('grid').appendChild(b);
 });
 
+let fromSplash = false;
 async function show(i) {
   const my = ++token;
   const play = i === 'play';
@@ -38,6 +40,9 @@ async function show(i) {
   menu.style.display = 'none'; hud.style.display = 'flex'; load.style.display = 'flex';
   load.textContent = 'Growing a forest…';
   $('name').textContent = S.name;
+  $('back').textContent = play ? '\u2630' : '\u2630 Styles';
+  $('prev').style.display = $('next').style.display = play ? 'none' : '';
+  hint.textContent = play ? 'Tap to walk · tap her to call the cubs · hold on her to stand' : 'Tap to walk · hold to keep walking';
   try { history.replaceState(null, '', '#' + S.id); } catch (e) { /* hash is a convenience only */ }
   await new Promise(r => setTimeout(r, 40));
   if (my !== token) return;
@@ -45,7 +50,7 @@ async function show(i) {
   try {
     let sc;
     if (S.mode === '3d') { const m = await import('./scene3d.js'); sc = new m.Scene3D(cv3, W, H); }
-    else { sc = new World(S, W, H, q); if (play) attach(sc); }
+    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash }); }
     if (my !== token) { if (sc.dispose) sc.dispose(); return; }
     scene = sc;
   } catch (e) {
@@ -81,12 +86,16 @@ addEventListener('keydown', e => { if (cur < 0) return; if (e.key === 'ArrowRigh
 let rz = 0;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!scene) return; measure(); scene.resize(W, H, q); }, 120); });
 
+let last0 = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
   if (!scene) { if (splash.style.display !== 'none') drawSplash(now); return; }
   scene.update(dt);
   scene.draw(ctx);
+  // a device that cannot keep up at the fine output grid falls back to plain art pixels
+  if (!lowQ && q > scale) { slow = (now - last0 > 30) ? slow + 1 : Math.max(0, slow - 2); if (slow > 90) { lowQ = true; measure(); scene.resize(W, H, q); } }
+  last0 = now;
 }
 requestAnimationFrame(frame);
 
@@ -107,7 +116,7 @@ function drawSplash(now) {
   for (const [, x, y, , , ] of fam) for (let j = -4; j <= 4; j++) { const w = (x === 132 ? 56 : 26) * Math.sqrt(1 - (j / 4.5) ** 2); fctx.fillRect(Math.round(x - w), y + j, Math.round(w * 2), 1); }
   for (const [C, x, y, dir, off] of fam) fctx.drawImage(C.sprite(dir, 'idle', Math.floor((now / 1000 * 0.32 + off) * C.frames) % C.frames, (now / 1000 + off * 7) % 4.2 < 0.15), x - C.ax, y - C.ay);
 }
-splash.onclick = () => { splash.style.display = 'none'; show('play'); };
+splash.onclick = () => { splash.style.display = 'none'; fromSplash = true; show('play'); };
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }

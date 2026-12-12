@@ -15,7 +15,7 @@ const outflow = [[1400, 860], [1500, 900], [1600, 990], [1660, 1070], [1750, 115
 export const DEN_MEADOW = Object.assign(base('meadow'), {
   id: 'play', name: 'The Den Meadow', area: 'den-meadow', seed: 71,
   world: {
-    w: 1900, h: 1320, start: [548, 318], pathW: 8, streamW: 7, dapple: 0.3, trees: 0.34, tuft: 0.62, flowers: 0.95,
+    w: 1900, h: 1400, start: [548, 318], pathW: 8, streamW: 7, dapple: 0.3, trees: 0.34, tuft: 0.62, flowers: 0.95,
     mix: { oak: 5, pine: 1, birch: 3, giant: 1 },
     // [cx, cy, rx, ry] lobes: den hollow, upper meadow, main meadow, pond bowl, lower run,
     // west glade + its neck, hidden north-east nook + its neck, south hollow + its neck
@@ -25,7 +25,11 @@ export const DEN_MEADOW = Object.assign(base('meadow'), {
     ponds: [[1290, 825, 150, 52], [985, 1050, 46, 17]],
     paths: [[[548, 312]].concat(beside(stream, 26)).concat([[1150, 850], [1290, 905], [1440, 910]]).concat(beside(outflow, 24).slice(1, 4)),
       [[640, 600], [560, 700], [450, 750], [360, 770]], [[1010, 740], [1090, 620], [1150, 540], [1270, 450]], [[900, 740], [930, 860], [960, 980]]],
-    clear: [[545, 300, 70], [400, 705, 26], [1310, 425, 40], [985, 1035, 30]],
+    clear: [[545, 300, 70], [400, 705, 26], [1310, 425, 40], [985, 1035, 30],
+      // open ground in front of each food spot (logs, digs, riffle, berries) so no canopy hides it
+      // (written before the north-south flip below, so 'in front' is a smaller y here)
+      [775, 502, 78], [330, 777, 78], [1060, 952, 78], [850, 402, 78], [1345, 432, 78], [410, 797, 78], [1560, 1047, 78], [945, 676, 80], [300, 692, 70], [1620, 962, 70],
+      [775, 455, 52], [330, 730, 52], [1060, 905, 52], [850, 355, 52], [1345, 385, 52], [410, 750, 52], [1560, 1000, 52], [945, 628, 56]],
     props: [
       { id: 'den', type: 'den', x: 520, y: 268 },
       { id: 'log1', type: 'log', x: 775, y: 540, len: 36 }, { id: 'log2', type: 'log', x: 330, y: 815, len: 40 }, { id: 'log3', type: 'log', x: 1060, y: 990, len: 32 },
@@ -46,3 +50,21 @@ export const DEN_MEADOW = Object.assign(base('meadow'), {
   fx: { rays: 2, rayA: 0.3, motes: 30, leaves: 34, fireflies: 0, fog: 0.12, vig: 0.28, grade: ['soft-light', '#fff0b0', 0.12] },
   critters: { deer: 2, rabbit: 9, fox: 0, butterfly: 46, bird: 16 },
 });
+
+// North is up the mountain. The meadow was laid out with the den at the top; turn it over so the
+// stream comes down from the north-east, passes the pond and the den, and runs on south.
+(function flip(A, k) {
+  const W = A.world, S = A.spots, f = p => { p[1] = k - p[1]; };
+  for (const l of W.streams.concat(W.paths)) l.forEach(f);
+  for (const l of [W.shape, W.ponds, W.clear, S.digs, S.duckWalk, S.perches]) l.forEach(f);
+  for (const o of W.props.concat(S.camps)) o.y = k - o.y;
+  for (const p of [S.den, S.wake, S.riffle, S.rubTree]) f(p);
+})(DEN_MEADOW, 1400);
+{ // the den sits at the south end with its mouth toward us; the family wakes on its doorstep
+  const W = DEN_MEADOW.world, S = DEN_MEADOW.spots;
+  W.props[0].y = 1118; S.den = [520, 1118]; S.wake = W.start = [552, 1164];
+  W.shape[0] = [545, 1125, 200, 105]; W.clear[0] = [545, 1130, 78];
+  W.streams[0].unshift([640, 1215], [700, 1300]); W.streams[0].reverse(); // on down the mountain, into the trees
+  W.paths[0][0] = [556, 1150];
+  S.camps.find(c => c.id === 'den').y = 1158;
+}

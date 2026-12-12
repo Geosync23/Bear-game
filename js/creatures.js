@@ -26,6 +26,40 @@ function stdBear(D, pose, ph, blink) {
   const br = walk ? 1 : 1 + Math.sin(a) * 0.035 * G.breathe, roll = walk ? Math.sin(a) * G.roll : 0;
   const hb = up + hop + (D.headLow || 0) + (walk ? -Math.sin(a * 2 + 0.6) * 0.5 * G.head : Math.sin(a) * 0.2 + Math.sin(a * 3) * G.sniff);
   const body = D.body || 'dip';
+  if (pose === 'sit' || pose === 'stand' || pose === 'lie') { // resting and upright poses share one head
+    const s1 = Math.sin(a) * 0.25 * G.breathe, eyeR = D.ramps.eye ? 'eye' : 'dark';
+    const head = (hx, hz, tilt = 0) => {
+      B(hx, 0, hz, 5 * hs, 4.9 * hs, 4.6 * hs, 'fur');
+      const sx = hx + 4.2 * hs + (sl - 1) * 1.5;
+      B(sx, 0, hz - 1.3 * hs + tilt, 3 * sl * hs, 2.4 * hs, 2.1 * hs, 'snout');
+      B(sx + 2.5 * sl * hs, 0, hz - 0.7 * hs + tilt, 1.25, 1.25, 1.05, 'dark');
+      for (const s of [-1, 1]) {
+        B(hx - 1.6 * hs, s * 3.9 * hs, hz + 4.1 * hs, 1.7 * es, 1.6 * es, 1.8 * es, 'furD');
+        B(hx + 2.7 * hs, s * 3.3 * hs, hz + 1.3 * hs, ey, ey, ey, blink ? 'fur' : eyeR, 'eye');
+      }
+    };
+    if (pose === 'sit') {
+      B(-4.5 * L, 0, 6.6, 7 * L, 6.7 * k, 6.2 * k, 'fur'); B(0.2 * L, 0, 9.4 + s1, 7.2 * L, 6.4 * k, 6.5 * k * br, 'fur'); B(3.8 * L, 0, 12.6 + s1, 6 * L, 6.2 * k, 6.3 * k * br, 'fur');
+      B(-10.6 * L, 0, 5, 1.6, 1.6, 1.6, 'fur');
+      head(7.6 * L, 17.4 + s1 + (hs - 1) * 2);
+      for (const s of [-1, 1]) {
+        B(5.6 * L, s * 3.7 * k, 6.2, 2.7 * k, 2.6 * k, 6, 'fur'); B(6.6 * L, s * 3.7 * k, 1.6, 3.3 * k, 2.8 * k, 1.8, 'furD');
+        B(-3.6 * L, s * 5.2 * k, 4.4, 4.6 * k, 3.3 * k, 4.3 * k, 'fur'); B(-0.6 * L, s * 5.8 * k, 1.7, 3.8 * k, 2.7 * k, 1.8, 'furD');
+      }
+    } else if (pose === 'stand') {
+      for (const s of [-1, 1]) { B(-1 * L, s * 3.7 * k, 4.6, 3.3 * k, 3 * k, 5.4, 'fur'); B(0.6 * L, s * 3.7 * k, 1.5, 3.7 * k, 2.9 * k, 1.6, 'furD'); }
+      B(-1.2 * L, 0, 10.4, 6.4 * k, 6.6 * k, 6.6 * k, 'fur'); B(-0.4 * L, 0, 16.4 + s1, 6 * k, 6.4 * k, 6.6 * k * br, 'fur'); B(0.6 * L, 0, 21.6 + s1, 5.7 * k, 6.1 * k, 5.8 * k * br, 'fur');
+      B(-6.4 * k, 0, 8, 1.6, 1.6, 1.6, 'fur');
+      for (const s of [-1, 1]) { B(4.4 * k, s * 5 * k, 19.6 + s1, 3.2 * k, 2.5 * k, 2.8 * k, 'fur'); B(6.6 * k, s * 4.7 * k, 17.6 + s1, 2.5 * k, 2.3 * k, 2.5 * k, 'furD'); }
+      head(3 * L, 28 + s1 + Math.sin(a * 3) * 0.3 + (hs - 1) * 2);
+    } else {
+      B(-4.6 * L, 0, 5.1, 7.4 * L, 6.9 * k, 5 * k * br, 'fur'); B(0.5 * L, 0, 5.3, 8.5 * L, 6.9 * k, 5 * k * br, 'fur'); B(5.2 * L, 0, 5.2, 6.4 * L, 6.6 * k, 4.9 * k * br, 'fur');
+      B(-11.4 * L, 0, 5.4, 1.6, 1.6, 1.6, 'fur');
+      head(10.6 * L, 5 + (hs - 1) * 2 + s1 * 0.5, -0.4);
+      for (const s of [-1, 1]) { B(9.4 * L, s * 5 * k, 1.4, 4.4 * k, 2.6 * k, 1.5, 'furD'); B(-7.4 * L, s * 5.6 * k, 1.5, 4 * k, 2.8 * k, 1.6, 'furD'); }
+    }
+    return p;
+  }
   if (body === 'level') { // three spheres whose tops line up
     B(-4.6 * L, -roll * 0.5, 9.8 + bob, 7.4 * L, 6.5 * k, 6.3 * k * br, 'fur');
     B(0.5 * L, 0, 10 + bob, 8.5 * L, 6.5 * k, 6.2 * k * br, 'fur');
@@ -45,7 +79,8 @@ function stdBear(D, pose, ph, blink) {
   }
   B(-11.4 * L, -roll, 10.6 + bob, 1.6, 1.6, 1.6, 'fur');
   if (D.belly) B(0.5 * L, 0, 7.4 + bob, 7 * L, 5.4 * k, 4.4 * k, 'snout');
-  const hx = 11.2 * L, hy = roll * 1.2, hz = 10.6 + hb + (hs - 1) * 2;
+  const eat = pose === 'eat' ? 6.4 + Math.sin(a * 4) * 0.7 : 0;
+  const hx = 11.2 * L - eat * 0.25, hy = roll * 1.2, hz = 10.6 + hb + (hs - 1) * 2 - eat;
   B(hx, hy, hz, 5 * hs, 4.9 * hs, 4.6 * hs, 'fur');
   const sx = hx + 4.2 * hs + (sl - 1) * 1.5;
   B(sx, hy, hz - 1.3 * hs, 3 * sl * hs, 2.4 * hs, 2.1 * hs, 'snout');
@@ -248,6 +283,131 @@ const cubD = (fur, furD) => Object.assign({}, BASE, { id: 'cub', body: 'level', 
   gait: Object.assign({}, GAIT, { frames: 6, hop: 2.2, bob: 0, swing: 1.2, lift: 1.3, stride: 13, step: true, breathe: 1.5 }) });
 [cubD(BASE.ramps.fur, BASE.ramps.furD), cubD(['#7e4c28', '#aa6c36', '#cf8e4c'], ['#5c3619', '#7e4c28', '#aa6c36'])].forEach((D, i) => {
   MODELS['cub' + i] = { box: MODELS.bear.box, frames: D.gait.frames, out: D.out, ramps: D.ramps, look: D.look, gait: D.gait, design: D, build: (pose, ph, blink, d = D) => stdBear(d, pose, ph, blink) };
+});
+
+// ----- small meadow life (life.js): ducks, squirrels, frogs, songbirds, a hedgehog
+const birdM = (fur, chest) => ({
+  box: [18, 18, 9, 14], out: '#241a16', frames: 4, look: { scale: 1.3 },
+  ramps: { fur, chest, dark: ['#1a1412', '#2a201c'], bill: ['#c88a20', '#f0b840'] },
+  build(pose, ph) {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', fly = pose === 'fly';
+    const hop = walk ? Math.max(0, Math.sin(a * 2)) * 1.6 : 0, pk = pose === 'idle' && Math.sin(a) > 0.72 ? 1 : 0;
+    B(0, 0, 2.9 + hop, 2.5, 2.1, 2.1, 'fur');
+    B(0.9, 0, 2.5 + hop, 2, 1.8, 1.7, 'chest');
+    B(-3 + pk * 0.4, 0, 3.4 + hop + pk * 1.4, 1.7, 0.9, 0.6, 'dark');
+    const hx = 1.9 + pk * 1.3, hz = 5.1 + hop - pk * 2.2;
+    B(hx, 0, hz, 1.7, 1.6, 1.6, 'fur');
+    B(hx + 1.7, 0, hz - 0.2 - pk * 0.5, 0.9, 0.5, 0.45, 'bill');
+    for (const s of [-1, 1]) {
+      B(hx + 0.7, s * 1.25, hz + 0.3, 0.45, 0.45, 0.45, 'dark');
+      if (fly) B(-0.2, s * (2.6 + Math.sin(a * 2) * 0.6), 3.4 + Math.sin(a * 2) * 2.2, 1.7, 1.9, 0.5, 'dark');
+      else B(-0.5, s * 1.9, 3 + hop, 1.9, 0.6, 1.3, 'dark');
+    }
+    return p;
+  },
+});
+Object.assign(MODELS, {
+  duck: {
+    box: [26, 24, 13, 20], out: '#2a1c12', frames: 4,
+    ramps: { fur: ['#5c4228', '#84643c', '#ac8854', '#d0b078'], wing: ['#3e2c1c', '#5c4228', '#84643c'], dark: ['#1c1410', '#2a1e18'], bill: ['#c06a14', '#ee9626', '#ffc050'], white: ['#c8c0b0', '#f2ece0'] },
+    build(pose, ph) {
+      const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk';
+      const roll = walk ? Math.sin(a) * 0.7 : 0, bob = walk ? Math.abs(Math.sin(a)) * 0.6 : Math.sin(a) * 0.12, look = pose === 'count' ? Math.sin(a * 2) * 1.6 : 0;
+      B(0, roll, 4.4 + bob, 5.2, 3.3, 3.1, 'fur');
+      B(0.6, roll, 3.4 + bob, 4.2, 2.8, 2.2, 'white');
+      B(-5, roll, 5.6 + bob, 2, 1.5, 1.5, 'wing');
+      B(3.5, roll, 7.4 + bob, 1.7, 1.6, 2.5, 'fur');
+      B(4.5, roll + look, 9.9 + bob, 2.2, 2, 2, 'fur');
+      B(6.8, roll + look * 1.4, 9.5 + bob, 1.6, 1.15, 0.6, 'bill');
+      for (const s of [-1, 1]) {
+        B(5.4, roll + look + s * 1.6, 10.5 + bob, 0.55, 0.55, 0.55, 'dark');
+        B(-0.6, roll + s * 2.7, 5 + bob, 3.5, 1, 2.1, 'wing');
+        B(0.8 + (walk ? Math.sin(a + (s > 0 ? 0 : Math.PI)) * 1.6 : 0), s * 1.3, 0.7 + (walk ? Math.max(0, Math.cos(a + (s > 0 ? 0 : Math.PI))) * 0.8 : 0), 1.3, 0.9, 0.6, 'bill');
+      }
+      return p;
+    },
+  },
+  duckling: {
+    box: [14, 14, 7, 11], out: '#3a2a10', frames: 4,
+    ramps: { fur: ['#b8861c', '#e6b62e', '#ffdc54', '#fff29a'], dark: ['#3a2a14', '#5c4420'], bill: ['#c06a14', '#ee9626'] },
+    build(pose, ph) {
+      const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk';
+      const hop = walk ? Math.abs(Math.sin(a)) * 1.1 : Math.sin(a) * 0.1, roll = walk ? Math.sin(a) * 0.5 : 0;
+      B(0, roll, 2.5 + hop, 2.5, 2.1, 2.1, 'fur');
+      B(-2.2, roll, 3.2 + hop, 1, 0.9, 0.9, 'fur');
+      B(1.8, roll, 5 + hop, 1.8, 1.7, 1.7, 'fur');
+      B(3.5, roll, 4.7 + hop, 0.9, 0.7, 0.4, 'bill');
+      for (const s of [-1, 1]) { B(2.5, roll + s * 1.25, 5.4 + hop, 0.42, 0.42, 0.42, 'dark'); B(-0.3, roll + s * 1.9, 2.7 + hop, 1.4, 0.5, 1, 'dark'); }
+      return p;
+    },
+  },
+  squirrel: {
+    box: [26, 26, 13, 21], out: '#2a140c', frames: 4,
+    ramps: { fur: ['#6e2e14', '#9a4a1e', '#c46c2c', '#e69044'], tail: ['#8a3c18', '#b85e26', '#e08a3c', '#ffb868'], white: ['#c8bca8', '#f2e8d8'], dark: ['#1c1210', '#2a1a14'] },
+    build(pose, ph) {
+      const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk';
+      if (walk) { // bounding run, tail streaming
+        const hop = Math.max(0, Math.sin(a)) * 2.6, st = Math.sin(a) * 0.9;
+        B(0, 0, 3.2 + hop, 4 + st * 0.5, 2.2, 2.2, 'fur');
+        B(0.6, 0, 2.5 + hop, 3, 1.8, 1.5, 'white');
+        B(4.5 + st, 0, 4.6 + hop, 2.1, 1.9, 1.9, 'fur');
+        B(6.3 + st, 0, 4.2 + hop, 0.6, 0.6, 0.5, 'dark');
+        B(-4.8, 0, 4.8 + hop * 1.1, 2.4, 1.6, 1.8, 'tail');
+        B(-7.6, 0, 6.6 + hop * 1.2 - st, 2.4, 1.8, 2.1, 'tail');
+        for (const s of [-1, 1]) {
+          B(4.2 + st, s * 1.2, 6.6 + hop, 0.6, 0.6, 1, 'fur'); B(5.2 + st, s * 1.4, 5 + hop, 0.5, 0.5, 0.5, 'dark');
+          B(2.6 + st * 2, s * 1.4, 0.8 + hop * 0.6, 1.1, 0.8, 0.8, 'fur'); B(-2.6 - st * 2, s * 1.6, 0.8 + hop * 0.7, 1.5, 0.9, 0.8, 'fur');
+        }
+      } else { // sitting up, nibbling; 'alert' stretches tall and still
+        const al = pose === 'alert' ? 1 : 0, nib = al ? 0 : Math.sin(a * 3) * 0.3;
+        B(0, 0, 3.8 + al * 0.5, 2.7, 2.5, 3.6 + al * 0.6, 'fur');
+        B(1.1, 0, 3.8 + al * 0.5, 2, 2, 2.9, 'white');
+        B(1.5, 0, 8.6 + al * 1.6, 2.2, 2.05, 2, 'fur');
+        B(3.5, 0, 8.1 + al * 1.6, 0.6, 0.6, 0.5, 'dark');
+        B(-3.2, 0, 4.6, 1.9, 1.8, 3.4, 'tail');
+        B(-3.4, 0, 9.2 + Math.sin(a) * 0.3, 2.3, 2.1, 2.6, 'tail');
+        B(-1.8, 0, 11.6 + Math.sin(a) * 0.4, 1.6, 1.6, 1.5, 'tail');
+        for (const s of [-1, 1]) {
+          B(1, s * 1.3, 10.7 + al * 1.6, 0.6, 0.6, 1.1, 'fur'); B(2.5, s * 1.45, 9 + al * 1.6, 0.5, 0.5, 0.5, 'dark');
+          B(2.7, s * 0.7, 6.3 + nib + al * 0.4, 0.75, 0.6, 0.6, 'fur'); B(0.8, s * 2, 0.9, 1.7, 1, 0.9, 'fur');
+        }
+      }
+      return p;
+    },
+  },
+  frog: {
+    box: [16, 14, 8, 11], out: '#12280e', frames: 4,
+    ramps: { fur: ['#1e5a1c', '#2e8426', '#52ae32', '#8ad648'], white: ['#b8c878', '#e8f0a8', '#ffffd8'], dark: ['#0c140a', '#18200e'] },
+    build(pose, ph) {
+      const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk';
+      const hop = walk ? Math.sin(ph * Math.PI) * 4.5 : 0, ext = walk ? Math.sin(ph * Math.PI) : 0, puff = pose === 'idle' ? Math.max(0, Math.sin(a)) : 0;
+      B(0, 0, 1.9 + hop, 3.1, 2.7, 1.8, 'fur');
+      B(2, 0, 2.4 + hop, 2.1, 2.3, 1.6, 'fur');
+      B(2.3, 0, 1.4 + hop, 1.6 + puff * 0.8, 1.7 + puff * 0.9, 1.1 + puff * 0.7, 'white');
+      for (const s of [-1, 1]) {
+        B(2.4, s * 1.5, 3.8 + hop, 0.95, 0.95, 0.95, 'fur'); B(3, s * 1.75, 4 + hop, 0.48, 0.48, 0.48, 'dark');
+        B(-2 - ext * 2.4, s * 2.5, 0.8 + hop * 0.5, 1.9 + ext, 1, 0.8, 'fur'); B(2.4, s * 2.3, 0.6 + hop * 0.8, 0.9, 0.7, 0.6, 'fur');
+      }
+      return p;
+    },
+  },
+  hedgehog: {
+    box: [20, 16, 10, 13], out: '#241810', frames: 4, look: { fur: 'noise', furAmt: 0.55 },
+    ramps: { spine: ['#3a2a1c', '#5e4830', '#8a7050', '#c0a680'], face: ['#a88462', '#d0ac84', '#ecd0a8'], dark: ['#140e0a', '#1e1610'] },
+    build(pose, ph) {
+      const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', ball = pose === 'ball';
+      const bob = walk ? Math.abs(Math.sin(a)) * 0.4 : 0;
+      B(-0.4, 0, 3 + bob, ball ? 4.4 : 4.3, 3.3, ball ? 3.3 : 2.9, 'spine');
+      if (ball) return p;
+      B(3.7, 0, 2.1 + bob, 1.9, 1.6, 1.4, 'face');
+      B(5.4, 0, 2 + bob, 0.6, 0.55, 0.5, 'dark');
+      for (const s of [-1, 1]) { B(4.1, s * 1.1, 2.8 + bob, 0.42, 0.42, 0.42, 'dark'); B(2.4 + (walk ? Math.sin(a + s) * 0.8 : 0), s * 1.8, 0.5, 0.8, 0.6, 0.5, 'face'); B(-2.4 - (walk ? Math.sin(a + s) * 0.8 : 0), s * 1.9, 0.5, 0.8, 0.6, 0.5, 'face'); }
+      return p;
+    },
+  },
+  bird_r: birdM(['#4a3626', '#6e5236', '#94744e', '#b8986c'], ['#b8481c', '#e86e2a', '#ff9a4a']),
+  bird_b: birdM(['#1c3e7a', '#2c62b4', '#4a8ee0', '#8cc0f8'], ['#c8b8a0', '#f0e6d2', '#ffffff']),
+  bird_y: birdM(['#7a6a14', '#b8a01e', '#ecd034', '#fff07a'], ['#d8b82a', '#fff07a', '#ffffc8']),
 });
 
 export const DIRS = 16;

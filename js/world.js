@@ -80,7 +80,9 @@ export class World {
       else {
         pr = M.trees * smooth(0.44, 0.64, fbm(x * 0.007, y * 0.007 / ysc, seed + 5, 2));
         const bd = Math.min(x, BW - x, y / ysc * 0.7, (BH - y) / ysc);
-        if (shape) { const ins = inside(x, y); pr = ins < 0 ? clamp(0.5 - ins / 45, 0, 0.97) : pr * smooth(4, 40, ins); }
+        if (shape) { const ins = inside(x, y); pr = ins < 0 ? clamp(0.5 - ins / 45, 0, 0.97) : pr * smooth(4, 40, ins);
+          // tall trees south of open ground would hang over it and hide the bears: keep that edge low
+          if (ins < 0 && inside(x, y - 84) > 0) pr = 0; else if (ins < 0 && inside(x, y - 120) > 0) pr *= 0.45; }
         else if (bd < 120) pr = Math.max(pr, 0.95 - bd / 120 * 0.45);
         for (const c of clear) if (Math.hypot(x - c[0], (y - c[1]) / ysc) < c[2]) pr = 0;
       }
@@ -163,6 +165,7 @@ export class World {
     for (let gy = 0; gy * sy0 < BH; gy++) for (let gx = 0; gx * sx0 < BW; gx++) {
       const x = (gx + R()) * sx0, y = (gy + R()) * sy0, wb = wob(x, y), wd = waterD(x, y, wb), r = R();
       if (wd > 0) { if (wd > 6 && r < 0.02) put(x, y, pk(lilies)); else if (wd < 5 && r < 0.12) put(x, y, pk(reeds)); continue; }
+      if (shape) { const ins = inside(x, y); if (ins < 3 && ins > -50 && wd < -10 && hash2(gx, gy, 91) < (ins < -8 ? 0.2 : 0.1)) { put(x, y, hash2(gx, gy, 92) < 0.8 ? pk(bushes) : pk(ferns)); continue; } }
       if (wd > -8) { if (r < 0.5) put(x, y, pk(reeds)); else if (r < 0.6) put(x, y, pk(rocks.slice(0, 3))); continue; }
       const pd = pathD(x, y, wb);
       if (pd > 0) { if (r < 0.02) put(x, y, tufts[0]); else if (r < 0.026) put(x, y, rocks[0]); continue; }
@@ -311,6 +314,7 @@ export class World {
   pointer(x, y, down) {
     this.ptr.x = x; this.ptr.y = y;
     if (down === undefined) return;
+    this.ptr.raw = down;
     this.ptr.down = down;
     if (!down) return;
     const wx = x + this.cam.x, wy = y + (this.side ? -this.horizon : this.cam.y);
@@ -324,7 +328,7 @@ export class World {
     b.go = true;
   }
   camTX() { return clamp(this.bear.x - this.W / 2, 0, Math.max(0, this.BW - this.W)); }
-  camTY() { return this.side ? 0 : clamp(this.bear.y - this.H * 0.6, 0, Math.max(0, this.BH - this.H)); }
+  camTY() { return this.side ? 0 : clamp(this.bear.y - this.H * (0.6 + (this.lift || 0)), 0, Math.max(0, this.BH - this.H)); }
 
   // ---------- simulation
   update(dt) {
@@ -371,7 +375,14 @@ export class World {
     this.cubs.forEach((c, i) => {
       c.t -= dt; c.heart -= dt;
       let tx, ty;
-      if (b.moving || b.idle < 1.5) { const back = 17 + i * 10; tx = b.x - hx * back - hy * c.side * 8; ty = b.y + (-hy * back + hx * c.side * 8) * ysc; c.px = c.py = 0; }
+      if (c.lead) { tx = c.lead.x; ty = c.lead.y; }
+      else if (b.moving || b.idle < 1.5 || c.called > 0) { c.called = (c.called || 0) - dt;
+        // cubs do not march: they trail, overtake, and veer off to look at things, then gallop back
+        if (c.t <= 0 || c.fa === undefined) { c.t = 1.2 + R() * 2.6; const ahead = b.moving && R() < (i ? 0.22 : 0.42); c.fa = ahead ? 10 + R() * 30 : -(13 + i * 6 + R() * 22); c.fs = (R() - 0.5) * (ahead ? 80 : 56); }
+        if (c.called > 0 || !b.moving) { c.fa = -(15 + i * 9); c.fs = c.side * 8; }
+        tx = b.x + hx * c.fa - hy * c.fs; ty = b.y + (hy * c.fa + hx * c.fs) * ysc; c.px = c.py = 0;
+        if (this.inside(tx, ty) < 6 || this.kindAt(tx, ty) === 2) { tx = b.x - hx * 16; ty = b.y - hy * 16 * ysc; }
+      }
       else if (b.idle > 7) { tx = b.x + c.side * 9 - 3; ty = b.y + 3 + i; }
       else { if (c.t <= 0) { c.t = 1.5 + R() * 3; const a = R() * TAU, l = R() * 30; c.px = Math.cos(a) * l; c.py = Math.sin(a) * l * ysc; } tx = b.x + c.px; ty = b.y + c.py; }
       const ex = tx - c.x, ey = (ty - c.y) / ysc, ed = Math.hypot(ex, ey);
@@ -633,7 +644,7 @@ export class World {
 
   drawBear(ctx, sx, sy, dotted) {
     const b = this.bear, C = this.bearC;
-    let spr = C.sprite(this.dirOf(b.yaw), b.moving ? 'walk' : 'idle', (b.ph * C.frames) | 0, b.blink < 0);
+    let spr = C.sprite(this.dirOf(b.yaw), b.moving ? 'walk' : b.pose || 'idle', (b.ph * C.frames) | 0, b.blink < 0);
     if (dotted) {
       let m = this.dots.get(spr);
       if (!m) {
@@ -649,9 +660,9 @@ export class World {
   }
   drawCritter(ctx, c, sx, sy) {
     const C = this.kinds[c.kind];
-    const pose = c.state === 'flee' ? 'walk' : c.state === 'graze' && c.kind !== 'deer' ? 'idle' : c.state;
+    const pose = c.cub && c.pose && c.state !== 'walk' ? c.pose : c.state === 'flee' ? 'walk' : c.state === 'graze' && c.kind !== 'deer' ? 'idle' : c.state;
     this.shadow(ctx, Math.round(sx), Math.round(sy), CR[c.kind].shadow);
-    ctx.drawImage(C.sprite(this.dirOf(c.yaw), pose, (c.ph * C.frames) | 0), sx - C.ax, sy - C.ay);
+    ctx.drawImage(C.sprite(this.dirOf(c.yaw), pose, (c.ph * C.frames) | 0, c.asleep), sx - C.ax, sy - C.ay);
   }
 
   drawSideFG(ctx, cx) {

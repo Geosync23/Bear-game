@@ -12,11 +12,13 @@ import * as day from './day.js';
 import * as needs from './needs.js';
 import * as food from './food.js';
 import * as life from './life.js';
+import * as mother from './mother.js';
+import * as intro from './intro.js';
 
-export function attach(world) {
+export function attach(world, opts) {
   const G = world.game = { world, area: world.S.area, spots: world.S.spots, notes: [] };
   G.note = (id, label) => { if (!G.notes.some(n => n.id === id)) G.notes.push({ id, label, t: world.t }); };
   G.say = () => {}; // replaced by life.js
-  for (const m of [day, needs, food, life]) m.install(G);
+  for (const m of [day, needs, food, life, mother, intro]) m.install(G, opts);
   return G;
 }

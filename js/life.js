@@ -1,3 +1,399 @@
-// life system: see game.js for the extension interface.
+// life system: the small animals of an area, their voices, and the talk that passes between them.
+// See game.js for the extension interface. Exposes on G:
+//   G.say(entity, text, opts) -> seconds until that bubble has finished
+//       entity: anything with { x, y } in world pixels (optional z, bh = bubble height above its feet)
+//       opts:   { delay, dur, h }   delay before it shows, how long it stays, height override
+//   G.hush(seconds)      no ambient cross-talk for a while (use around scripted moments)
+//   G.life               this system (G.life.ents, G.life.duck, G.life.frogsQuiet)
+import { rng, clamp } from './util.js';
+import { Creature } from './creatures.js';
+
+const TAU = Math.PI * 2;
+const FONT = '7px "Pixelify Sans", ui-monospace, Menlo, Consolas, monospace';
+const INK = '#2a1c14', PAPER = '#fff8e4';
+// how far above its feet each kind of animal carries a bubble
+const BH = { squirrel: 20, frog: 9, bird: 11, duck: 21, duckling: 10, hedgehog: 12, rabbit: 17, deer: 40, fox: 24 };
+
+// ----- what they say. Short, dry, kind. Nobody explains anything.
+const SOLO = {
+  bird: ['Bears. Late ones.', 'Oh. A big one.', 'Mind the nest!', 'Still down here?', 'Look at their feet.', 'Spring is half gone, you know.', 'Everyone else went up.'],
+  squirrel: ['Mine. All of this. Mine.', 'Two cubs.', 'Do not dig there.', 'Not scared. Busy.', 'Big. Very big.', 'I buried that.'],
+  rabbit: ['So loud.', 'They squeak.', 'Is it looking at me?', 'Stay still. Stay still.', 'The small one sneezed.'],
+  frog: ['Splashers.', 'Too many feet.', 'It was quiet.', 'Wet enough for you?'],
+  hedgehog: ['No.', 'I am a rock.', 'Hm.'],
+  duck: ['Stay in line.', 'Eleven. Still eleven.', 'Paddle, dear. Paddle.'],
+};
+// [kindA, kindB, [who, line] ...]; `after` = seconds into the day before it may play
+const CONVOS = [
+  ['bird', 'squirrel', [0, 'Bears.'], [1, 'Late ones.'], [0, 'Very.']],
+  ['bird', 'bird', [0, 'I counted th—'], [1, 'Two.'], [0, 'Two. Yes. Two.'], { after: 75 }],
+  ['squirrel', 'bird', [0, 'The small one is watching me.'], [1, 'He watches everything.']],
+  ['rabbit', 'rabbit', [0, 'The loud one fell over.'], [1, 'Again?'], [0, 'Again.']],
+  ['frog', 'frog', [0, 'Bear.'], [1, 'Bear.'], [0, '…Bear.']],
+  ['rabbit', 'bird', [0, 'Why are they still down here?'], [1, 'Slept in.']],
+  ['squirrel', 'squirrel', [0, 'She looks thin.'], [1, 'Long winter.']],
+  ['bird', 'rabbit', [0, 'First day out. Look at them go.'], [1, 'They will learn.']],
+  ['frog', 'bird', [0, 'Tell them to walk softer.'], [1, 'You tell them.']],
+  ['bird', 'frog', [0, 'The little one sneezed at a butterfly.'], [1, 'Bless him.']],
+  ['hedgehog', 'rabbit', [0, 'Is it gone?'], [1, 'No.'], [0, '…Now?']],
+  ['rabbit', 'squirrel', [0, 'You ran.'], [1, 'I climbed. It is different.']],
+  ['bird', 'bird', [0, 'She keeps looking back at them.'], [1, 'They do that.']],
+];
+const FLUSH = ['Rude.', 'Honestly.', 'Every time.', 'I was eating!'];
+
+function drawEnt(ctx, sx, sy, world) { world.game.life.draw(ctx, this, sx, sy); }
+
+class Life {
+  constructor(G) {
+    const w = this.w = G.world, R = this.R = rng(w.S.seed * 7 + 3), sp = G.spots || {};
+    this.G = G; this.C = {}; this.ents = []; this.vis = []; this.bub = []; this.rects = [];
+    this.quiet = 0; this.chatT = 10 + R() * 8; this.used = new Set(); this.lastSay = -99; this.mobT = 14 + R() * 10; this.tick = 0;
+    this.frogsQuiet = 0;
+
+    // places a bird might come down: the named perches, and all along the trail
+    const perch = this.perch = (sp.perches || []).map(p => [p[0], p[1]]);
+    for (const path of w.S.world.paths || []) for (let i = 0; i < path.length - 1; i++) for (let u = 0.25; u < 1; u += 0.5) {
+      const x = path[i][0] + (path[i + 1][0] - path[i][0]) * u, y = path[i][1] + (path[i + 1][1] - path[i][1]) * u;
+      if (this.ok(x, y)) perch.push([x, y]);
+    }
+    for (const id in w.props) { const p = w.props[id]; if (p.type === 'log' || p.type === 'rock') perch.push([p.x, p.y + 5]); }
+
+    const add = (kind, x, y, o) => { const e = Object.assign({ k: 3, kind, x, y, yaw: R() * TAU, ph: R(), t: R() * 3, z: 0, state: 'idle', voice: kind.slice(0, 4) === 'bird' ? 'bird' : kind, far: 0, draw: drawEnt }, o); e.bh = BH[e.voice]; this.ents.push(e); return e; };
+    for (let i = 0; i < 13; i++) { const p = this.land(); if (p) add('squirrel', p[0], p[1], { state: 'forage', sh: 4, roam: true }); }
+    for (let i = 0; i < 3; i++) { const p = this.land(); if (p) add('hedgehog', p[0], p[1], { state: 'walk', sh: 5, roam: true }); }
+    for (let i = 0; i < 20; i++) {
+      const q = perch.length ? perch[(R() * perch.length) | 0] : null, p = q && i % 3 ? this.land(q[0], q[1], 26) : this.land();
+      if (p) add(['bird_r', 'bird_b', 'bird_y'][i % 3], p[0], p[1], { state: 'ground', sh: 2, roam: true });
+    }
+    // frogs live on the banks: find dry points right at the water, and the water beside each
+    const B = w.bounds, banks = [];
+    for (let i = 0; i < 7000 && banks.length < 20; i++) {
+      const x = B[0] + R() * (B[2] - B[0]), y = B[1] + R() * (B[3] - B[1]);
+      if (w.inside(x, y) < 4 || w.kindAt(x, y) === 2) continue;
+      const wd = w.waterAt(x, y); if (wd > -2.5 || wd < -9) continue;
+      if (banks.some(b => Math.hypot(b[0] - x, b[1] - y) < 20)) continue;
+      let wp = null;
+      for (let a = 0; a < 16 && !wp; a++) for (const l of [8, 13, 18]) { const wx = x + Math.cos(a / 16 * TAU) * l, wy = y + Math.sin(a / 16 * TAU) * l * w.ysc; if (w.kindAt(wx, wy) === 2 && w.waterAt(wx, wy) > 2) { wp = [wx, wy]; break; } }
+      if (wp) banks.push([x, y, wp[0], wp[1]]);
+    }
+    for (const b of banks) add('frog', b[0], b[1], { state: 'sit', hx: b[0], hy: b[1], wx: b[2], wy: b[3], sh: 3 });
+
+    // the duck and her eleven
+    const dw = sp.duckWalk;
+    if (dw && dw.length) {
+      // they wait a little way off the trail, somewhere no tree crown hides them
+      let s0 = dw[0], bs = -1;
+      for (let a = 0; a < 16; a++) {
+        const x = dw[0][0] + Math.cos(a / 16 * TAU) * 44, y = dw[0][1] + Math.sin(a / 16 * TAU) * 44 * w.ysc; if (!this.ok(x, y) || w.kindAt(x, y) === 1) continue;
+        let m = 1e9; for (const tr of w.trees) { const dy = tr.y - y; if (dy > -12 && dy < 110) m = Math.min(m, Math.abs(tr.x - x) - (tr.s.cw || 30) * 0.9 + (dy < 0 ? 20 : 0)); }
+        m = Math.min(m, 30) - (x > dw[0][0] ? 6 : 0); if (m > bs) { bs = m; s0 = [x, y]; }
+      }
+      const mom = add('duck', s0[0], s0[1], { state: 'duck', sh: 6, yaw: Math.atan2((dw[0][1] - s0[1]) / w.ysc, dw[0][0] - s0[0]) });
+      const kids = [];
+      for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, l = 6 + (i % 3) * 3; kids.push(add('duckling', s0[0] - 8 + Math.cos(a) * l, s0[1] + 3 + Math.sin(a) * l * 0.5, { state: 'duck', sh: 2 })); }
+      this.duck = { state: 'wait', mom, kids, route: dw, leg: 0, t: 0, late: 0, cubT: 0 };
+    }
+  }
+
+  cr(kind) { return this.C[kind] || (this.C[kind] = new Creature(kind, this.w.S)); }
+  ok(x, y) { const w = this.w; return w.inside(x, y) > 8 && w.kindAt(x, y) !== 2; }
+  // a random walkable point: anywhere, or within r of (cx, cy)
+  land(cx, cy, r) {
+    const w = this.w, R = this.R, B = w.bounds;
+    for (let i = 0; i < 40; i++) {
+      let x, y;
+      if (cx === undefined) { x = B[0] + R() * (B[2] - B[0]); y = B[1] + R() * (B[3] - B[1]); }
+      else { const a = R() * TAU, l = (0.3 + 0.7 * R()) * r; x = cx + Math.cos(a) * l; y = cy + Math.sin(a) * l * w.ysc; }
+      if (this.ok(x, y)) return [x, y];
+    }
+    return null;
+  }
+  // just out of sight of the bear, so the forest is never empty where the player is
+  ring() {
+    const w = this.w, R = this.R, b = w.bear, r0 = Math.max(w.W, w.H / w.ysc) * 0.62 + 16;
+    for (let i = 0; i < 12; i++) { const a = R() * TAU, l = r0 + R() * 130, x = b.x + Math.cos(a) * l, y = b.y + Math.sin(a) * l * w.ysc; if (this.ok(x, y)) return [x, y]; }
+    return null;
+  }
+  step(e, tx, ty, sp, dt, stride) {
+    const ysc = this.w.ysc, dx = tx - e.x, dy = (ty - e.y) / ysc, d = Math.hypot(dx, dy);
+    if (d < 1.5) return true;
+    const st = Math.min(d, sp * dt);
+    e.x += dx / d * st; e.y += dy / d * st * ysc;
+    let da = Math.atan2(dy, dx) - e.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); e.yaw += clamp(da, -dt * 14, dt * 14);
+    e.ph = (e.ph + dt * sp / stride) % 1; e.mv = true;
+    return false;
+  }
+  face(e, x, y, dt) { let da = Math.atan2((y - e.y) / this.w.ysc, x - e.x) - e.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); e.yaw += clamp(da, -dt * 8, dt * 8); }
+  dist(e, o) { return Math.hypot(e.x - o.x, (e.y - o.y) / this.w.ysc); }
+  // distance to the nearest bear of the family, and whether that bear is the mother
+  nearBear(e) { const w = this.w; let d = this.dist(e, w.bear); for (const c of w.cubs) d = Math.min(d, this.dist(e, c) + 16); return d; }
+
+  // ---------- speech
+  say(e, text, o = {}) {
+    const now = this.w.t; let start = now + (o.delay || 0);
+    for (const b of this.bub) if (b.e === e && b.end > start - 0.2) start = b.end + 0.25;
+    const dur = o.dur || clamp(1.5 + text.length * 0.075, 2, 5.5);
+    this.bub.push({ e, text, start, end: start + dur, h: o.h });
+    this.lastSay = Math.max(this.lastSay, start + dur);
+    return start + dur - now;
+  }
+  speakers() {
+    const w = this.w, out = [], x0 = w.cam.x + 14, x1 = w.cam.x + w.W - 14, y0 = w.cam.y + 34, y1 = w.cam.y + w.H - 8;
+    const on = e => e.x > x0 && e.x < x1 && e.y > y0 && e.y < y1;
+    for (const e of this.ents) {
+      if (e.hidden || !on(e) || e.kind === 'duckling') continue;
+      if (e.kind === 'duck' ? this.duck.state !== 'swim' : !(e.state === 'forage' || e.state === 'alert' || e.state === 'ground' || e.state === 'sit' || e.state === 'walk' || e.state === 'ball')) continue;
+      out.push(e);
+    }
+    for (const c of w.critters) if (c.kind === 'rabbit' && c.state !== 'flee' && on(c)) { c.voice = 'rabbit'; c.bh = BH.rabbit; out.push(c); }
+    return out;
+  }
+  chat() {
+    const R = this.R, sp = this.speakers();
+    if (!sp.length) return false;
+    if (R() < 0.6) {
+      const order = CONVOS.map((c, i) => i).sort(() => R() - 0.5);
+      for (const i of order) {
+        const c = CONVOS[i], opt = typeof c[c.length - 1][0] === 'number' ? {} : c[c.length - 1];
+        if (this.used.has('c' + i) || (opt.after && this.w.t < opt.after)) continue;
+        for (const a of sp) {
+          if (a.voice !== c[0]) continue;
+          const b = sp.find(o => o !== a && o.voice === c[1] && this.dist(a, o) < 150);
+          if (!b) continue;
+          let at = 0;
+          for (let j = 2; j < c.length; j++) { if (typeof c[j][0] !== 'number') break; at = this.say(c[j][0] ? b : a, c[j][1], { delay: at + (j > 2 ? 0.35 : 0) }); }
+          this.used.add('c' + i);
+          return true;
+        }
+      }
+    }
+    const e = sp[(R() * sp.length) | 0], pool = SOLO[e.voice]; if (!pool) return false;
+    let free = pool.filter(l => !this.used.has(l));
+    if (!free.length) { for (const l of pool) this.used.delete(l); free = pool; }
+    const line = free[(R() * free.length) | 0];
+    this.used.add(line); this.say(e, line);
+    return true;
+  }
+
+  // ---------- simulation
+  update(dt) {
+    const w = this.w, R = this.R, b = w.bear, t = w.t;
+    this.tick++;
+    for (const e of this.ents) {
+      e.mv = false; e.pose = undefined;
+      const d = e.hidden && e.state !== 'up' && e.state !== 'under' ? 1e9 : this.nearBear(e);
+      if (e.kind === 'squirrel') this.squirrel(e, dt, d);
+      else if (e.kind === 'frog') this.frog(e, dt, d);
+      else if (e.kind === 'hedgehog') this.hedgehog(e, dt, d);
+      else if (e.voice === 'bird') this.bird(e, dt, d);
+      if (!e.mv && e.state !== 'duck') e.ph = (e.ph + dt * (e.kind === 'frog' ? 0.22 : e.kind === 'squirrel' ? 0.5 : 0.55)) % 1;
+      // far from the family and doing nothing: slip round to somewhere the player will soon be
+      if (e.roam) {
+        if (this.dist(e, b) > Math.max(w.W, w.H / w.ysc) * 0.62 + 190 && (e.state === 'forage' || e.state === 'ground' || e.state === 'walk')) { e.far += dt; if (e.far > 5 + (e.x % 7)) { const p = this.ring(); if (p) { e.x = p[0]; e.y = p[1]; e.tx = undefined; } e.far = 0; } }
+        else e.far = 0;
+      }
+    }
+    if (this.duck) this.ducks(dt);
+    // now and then a few birds go up together over nothing at all
+    this.mobT -= dt;
+    if (this.mobT < 0) {
+      this.mobT = 16 + R() * 18;
+      const on = this.ents.filter(e => e.voice === 'bird' && e.state === 'ground' && Math.abs(e.x - b.x) < w.W * 0.6 && Math.abs(e.y - b.y) < w.H * 0.6);
+      if (on.length >= 2) { const c = on[(R() * on.length) | 0]; let n = 0; for (const e of on) if (n < 5 && this.dist(e, c) < 110) { n++; e.state = 'swirl'; e.t = 2.6 + R() * 1.2; e.cx = c.x; e.cy = c.y; e.a = R() * TAU; e.r = 12 + R() * 16; e.bx = e.x; e.by = e.y; } }
+    }
+    // cross-talk
+    this.quiet -= dt; this.frogsQuiet -= dt;
+    this.chatT -= dt * (b.moving ? 1 : 0.6);
+    if (this.chatT <= 0 && this.quiet <= 0 && t > this.lastSay + 3) this.chatT = this.chat() ? 20 + R() * 18 : 3;
+    if (this.bub.length && this.bub[0].end < t) this.bub.shift();
+    for (let i = this.bub.length - 1; i > 0; i--) if (this.bub[i].end < t) this.bub.splice(i, 1);
+  }
+
+  squirrel(e, dt, d) {
+    const w = this.w, R = this.R, b = w.bear;
+    if (e.state === 'forage') {
+      if (e.tx !== undefined) { if (this.step(e, e.tx, e.ty, 38, dt, 11)) { e.tx = undefined; e.t = 0.8 + R() * 3.5; } }
+      else { e.t -= dt; if (e.t <= 0) { const p = this.land(e.x, e.y, 46); if (p) { e.tx = p[0]; e.ty = p[1]; } else e.t = 1; } }
+      let scare = d < 56 || d < 92 && b.run;
+      if (!scare && (this.tick + (e.x | 0)) % 20 === 0) for (const c of w.critters) if (c.kind === 'rabbit' && c.state !== 'idle' && this.dist(e, c) < 20) { scare = true; break; }
+      if (scare) this.bolt(e); else if (d < 96) { e.state = 'alert'; e.tx = undefined; }
+    } else if (e.state === 'alert') {
+      e.pose = 'alert'; this.face(e, b.x, b.y, dt);
+      if (d < 56 || d < 84 && b.run) this.bolt(e); else if (d > 112) { e.state = 'forage'; e.t = 0.5; }
+    } else if (e.state === 'bolt') {
+      if (this.step(e, e.tr.x + e.side * 2, e.tr.y + 1.5, 104, dt, 13)) { e.state = 'climb'; e.x = e.tr.x + e.side * 2; e.y = e.tr.y + 1.5; e.yaw = -Math.PI / 2; e.top = clamp((e.tr.s.cBot || 20) + 5, 14, 64); }
+    } else if (e.state === 'climb') {
+      e.z += 46 * dt; e.ph = (e.ph + dt * 4) % 1; e.mv = true; e.yaw = -Math.PI / 2;
+      if (e.z >= e.top) { e.hidden = true; e.state = 'up'; e.t = 5 + R() * 8; }
+    } else if (e.state === 'up') {
+      e.t -= dt; if (e.t <= 0 && d > 96) { e.hidden = false; e.state = 'down'; }
+    } else if (e.state === 'down') {
+      e.z -= 34 * dt; e.ph = (e.ph + dt * 3) % 1; e.mv = true; e.yaw = Math.PI / 2;
+      if (d < 50) { e.state = 'climb'; return; }
+      if (e.z <= 0) { e.z = 0; e.state = 'forage'; e.t = 0.6; if (d < 150 && R() < 0.25 && w.t > this.lastSay + 6 && this.quiet <= 0) this.say(e, 'Is it gone?'); }
+    }
+  }
+  bolt(e) {
+    const w = this.w; let best = null, bd = 1e9;
+    for (const tr of w.trees) { const dx = tr.x - e.x, dy = tr.y - e.y; if (Math.abs(dx) > 160 || Math.abs(dy) > 90) continue; const d = dx * dx + dy * dy * 4; if (d < bd && w.inside(tr.x, tr.y) > -24) { bd = d; best = tr; } }
+    if (!best) { e.state = 'forage'; const p = this.land(e.x, e.y, 90); if (p) { e.tx = p[0]; e.ty = p[1]; } return; }
+    e.state = 'bolt'; e.tr = best; e.side = e.x < best.x ? -1 : 1; e.tx = undefined;
+    for (const o of this.ents) if (o.voice === 'bird' && o.state === 'ground' && this.dist(o, e) < 26) this.flush(o, e);
+  }
+
+  frog(e, dt, d) {
+    const w = this.w, R = this.R;
+    if (e.state === 'sit') {
+      e.t -= dt;
+      if (d < 48) { e.state = 'dive'; this.frogsQuiet = 6; return; }
+      if (e.t <= 0) { e.t = 3 + R() * 7; if (R() < 0.5) { const a = R() * TAU, x = e.hx + Math.cos(a) * 9, y = e.hy + Math.sin(a) * 5; if (this.ok(x, y)) { e.tx = x; e.ty = y; e.state = 'hop'; } } }
+    } else if (e.state === 'hop') {
+      if (d < 48) { e.state = 'dive'; return; }
+      if (this.step(e, e.tx, e.ty, 26, dt, 9)) { e.state = 'sit'; e.ph = R(); }
+    } else if (e.state === 'dive') {
+      if (this.step(e, e.wx, e.wy, 78, dt, 13) || w.kindAt(e.x, e.y) === 2 && w.waterAt(e.x, e.y) > 2) { w.ripples.push({ x: e.x, y: e.y, t: 0 }); e.hidden = true; e.state = 'under'; e.t = 7 + R() * 9; }
+    } else if (e.state === 'under') {
+      e.t -= dt;
+      if (e.t <= 0 && d > 84) { e.hidden = false; e.x = e.wx; e.y = e.wy; w.ripples.push({ x: e.x, y: e.y, t: 0 }); e.tx = e.hx; e.ty = e.hy; e.state = 'hop'; }
+    }
+  }
+
+  hedgehog(e, dt, d) {
+    const R = this.R;
+    if (e.state === 'ball') { e.pose = 'ball'; if (d > 62) { e.t -= dt; if (e.t <= 0) e.state = 'walk'; } else e.t = 1.6; return; }
+    if (d < 34) { e.state = 'ball'; e.t = 1.6; e.tx = undefined; return; }
+    if (e.tx !== undefined) { if (this.step(e, e.tx, e.ty, 9, dt, 7)) { e.tx = undefined; e.t = 1 + R() * 4; } }
+    else { e.t -= dt; if (e.t <= 0) { const p = this.land(e.x, e.y, 40); if (p) { e.tx = p[0]; e.ty = p[1]; } else e.t = 2; } }
+  }
+
+  bird(e, dt, d) {
+    const w = this.w, R = this.R;
+    if (e.state === 'ground') {
+      if (d < 44) { this.flush(e, w.bear); if (R() < 0.14 && w.t > this.lastSay + 9 && this.quiet <= 0) this.say(e, FLUSH[(R() * FLUSH.length) | 0], { delay: 0.5 }); return; }
+      if (e.tx !== undefined) { if (this.step(e, e.tx, e.ty, 30, dt, 6)) { e.tx = undefined; e.t = 0.5 + R() * 2.5; } }
+      else { e.t -= dt; if (e.t <= 0) { const p = this.land(e.x, e.y, 14); if (p) { e.tx = p[0]; e.ty = p[1]; } else e.t = 1; } }
+    } else if (e.state === 'fly') {
+      e.u += dt / e.T; e.pose = 'fly'; e.mv = true; e.ph = (e.ph + dt * 5) % 1;
+      const u = Math.min(1, e.u), s = u * u * (3 - 2 * u);
+      e.x = e.fx + (e.gx - e.fx) * s; e.y = e.fy + (e.gy - e.fy) * s; e.z = Math.sin(Math.PI * u) * e.zh;
+      if (u >= 1) { e.z = 0; e.state = 'ground'; e.t = 0.6 + R() * 2; }
+    } else if (e.state === 'swirl') {
+      e.t -= dt; e.a += dt * 3.4; e.pose = 'fly'; e.mv = true; e.ph = (e.ph + dt * 5) % 1;
+      const k = Math.min(1, (3.8 - e.t) * 1.5, e.t * 1.2), tx = e.cx + Math.cos(e.a) * e.r, ty = e.cy + Math.sin(e.a) * e.r * 0.5;
+      e.x += (tx - e.x) * Math.min(1, dt * 4); e.y += (ty - e.y) * Math.min(1, dt * 4); e.z = Math.max(0, k) * (16 + e.r * 0.5); e.yaw = e.a + Math.PI / 2;
+      if (e.t <= 0) { e.state = 'fly'; e.u = 0; e.fx = e.x; e.fy = e.y; e.gx = e.bx; e.gy = e.by; e.T = 0.7; e.zh = e.z * 1.3; e.yaw = Math.atan2((e.gy - e.fy) / w.ysc, e.gx - e.fx); }
+    }
+  }
+  // take off away from whatever startled it and come down somewhere else
+  flush(e, from) {
+    const w = this.w, R = this.R; let g = null;
+    for (let i = 0; i < 10 && !g; i++) {
+      const q = this.perch.length && R() < 0.7 ? this.perch[(R() * this.perch.length) | 0] : null, p = q ? this.land(q[0], q[1], 22) : this.land(e.x, e.y, 200);
+      if (p) { const dd = Math.hypot(p[0] - e.x, (p[1] - e.y) / w.ysc), fd = Math.hypot(p[0] - from.x, (p[1] - from.y) / w.ysc); if (dd > 70 && dd < 380 && fd > 90) g = p; }
+    }
+    if (!g) g = this.land(e.x, e.y, 160) || [e.x, e.y];
+    const dd = Math.hypot(g[0] - e.x, (g[1] - e.y) / w.ysc);
+    e.state = 'fly'; e.u = 0; e.fx = e.x; e.fy = e.y; e.gx = g[0]; e.gy = g[1]; e.T = 0.5 + dd / 110; e.zh = 22 + dd * 0.1; e.tx = undefined;
+    e.yaw = Math.atan2((g[1] - e.y) / w.ysc, g[0] - e.x);
+  }
+
+  // ---------- the duck and her eleven
+  ducks(dt) {
+    const D = this.duck, w = this.w, G = this.G, R = this.R, m = D.mom, K = D.kids, b = w.bear, cub = w.cubs[0];
+    const swim = e => { const s = w.kindAt(e.x, e.y) === 2; if (s && !e.swim && e === m) w.ripples.push({ x: e.x, y: e.y, t: 0 }); e.swim = s; };
+    // the line: each duckling keeps a little behind the one in front
+    const follow = (n, sp) => { for (let i = 0; i < n; i++) { const k = K[i], l = i ? K[i - 1] : m, d = this.dist(k, l); if (d > 8.5) this.step(k, l.x, l.y, Math.min(sp, 8 + d * 3), dt, 5); } };
+    D.t += dt;
+    if (D.state === 'wait') {
+      for (const k of K) { k.t -= dt; if (k.t < 0) { k.t = 1 + R() * 3; k.yaw = R() * TAU; } }
+      const on = m.x > w.cam.x + 18 && m.x < w.cam.x + w.W - 18 && m.y > w.cam.y + 40 && m.y < w.cam.y + w.H - 14; // she waits until the player can see her
+      if (w.t > 2 && on && this.dist(m, b) < 150) { D.state = 'cross'; D.t = 0; G.hush(30); }
+    } else if (D.state === 'cross') {
+      const done = this.step(m, D.route[0][0], D.route[0][1], 20, dt, 8);
+      follow(10, 30); K[10].t -= dt; if (K[10].t < 0) { K[10].t = 0.7 + R(); K[10].yaw += 1.5; } // the last one is looking at something
+      if (done) { D.state = 'count'; D.t = 0; D.said = 0; this.say(m, '…eight, nine, ten…', { dur: 2.6 }); }
+    } else if (D.state === 'count') {
+      m.pose = 'count'; m.ph = (m.ph + dt * 0.35) % 1;
+      this.face(m, K[5].x, K[5].y, dt); follow(10, 26);
+      const late = K[10], lead = K[9];
+      if (D.t > 1.6) { if (this.dist(late, lead) > 7) this.step(late, lead.x, lead.y, 58, dt, 5); else if (!D.said) D.said = 1; }
+      if (D.said === 1 || !D.said && D.t > 9) {
+        D.said = 2;
+        let at = this.say(m, 'Nine, ten, eleven. Good.', { delay: 0.3 });
+        at = this.say(m, 'Only just out?', { delay: at + 0.5 });
+        at = this.say(m, 'Everyone went up weeks ago, dear. Weeks.', { delay: at + 0.2, dur: 4.2 });
+        D.end = D.t + at + 0.4; D.cubT = at + 5; G.note('duck', 'The duck and her eleven'); G.hush(at + 10);
+      }
+      if (D.said === 2) { if (D.t > D.end - 6.2) this.face(m, b.x, b.y, dt * 2); if (D.t > D.end) { D.state = 'go'; D.leg = 1; D.t = 0; } }
+    } else if (D.state === 'go') {
+      const p = D.leg < D.route.length ? D.route[D.leg] : D.pond;
+      if (!p) { // somewhere out on the nearest water
+        for (let i = 0; i < 60 && !D.pond; i++) { const x = m.x + (R() - 0.3) * 220, y = m.y + (R() - 0.5) * 90; if (w.kindAt(x, y) === 2 && w.waterAt(x, y) > 12) D.pond = [x, y]; }
+        if (!D.pond) D.pond = [m.x, m.y];
+      } else if (this.step(m, p[0], p[1], m.swim ? 15 : 20, dt, 8)) { if (D.leg < D.route.length) D.leg++; else { D.state = 'swim'; D.t = 0; D.home = D.pond; } }
+      follow(11, 34);
+    } else if (D.state === 'swim') {
+      if (D.to) { if (this.step(m, D.to[0], D.to[1], 11, dt, 9)) { D.to = null; D.t = -R() * 4; } }
+      else if (D.t > 2) for (let i = 0; i < 20 && !D.to; i++) { const x = D.home[0] + (R() - 0.5) * 190, y = D.home[1] + (R() - 0.5) * 70; if (w.kindAt(x, y) === 2 && w.waterAt(x, y) > 9) D.to = [x, y]; }
+      follow(11, 22);
+      if (R() < dt * 0.5) { const k = K[(R() * 11) | 0]; if (k.swim) w.ripples.push({ x: k.x, y: k.y, t: 0 }); }
+    }
+    swim(m); for (const k of K) { swim(k); if (!k.mv) k.ph = (k.ph + dt * 0.3) % 1; }
+    if (!m.mv && D.state !== 'count') m.ph = (m.ph + dt * 0.3) % 1;
+    // Bramble joins the end of the line for a little while
+    if (D.cubT > 0 && cub) {
+      D.cubT -= dt; const l = K[10], hx = Math.cos(l.yaw), hy = Math.sin(l.yaw);
+      if (D.cubT > 0 && !l.swim) cub.lead = { x: l.x - hx * 11, y: l.y - hy * 11 * w.ysc }; else { delete cub.lead; D.cubT = 0; }
+    }
+  }
+
+  // ---------- drawing
+  things(cx, cy, W, H) {
+    const v = this.vis; v.length = 0;
+    for (const e of this.ents) if (!e.hidden && e.x > cx - 16 && e.x < cx + W + 16 && e.y > cy - 8 && e.y - e.z < cy + H + 30) v.push(e);
+    return v;
+  }
+  draw(ctx, e, sx, sy) {
+    const w = this.w, C = this.cr(e.kind), pose = e.pose || (e.mv ? 'walk' : 'idle');
+    const spr = C.sprite(w.dirOf(e.yaw), pose, (e.ph * C.frames) | 0);
+    if (e.swim) { ctx.drawImage(spr, 0, 0, C.w, C.ay - 2, sx - C.ax, sy - C.ay + 3, C.w, C.ay - 2); return; }
+    if (e.sh && e.state !== 'climb' && e.state !== 'down') w.shadow(ctx, Math.round(sx), Math.round(sy), e.z > 4 ? Math.max(1, e.sh - 1) : e.sh);
+    ctx.drawImage(spr, sx - C.ax, sy - C.ay - Math.round(e.z));
+  }
+  overlay(ctx, view) {
+    const t = this.w.t, { W, H } = view, rects = this.rects; rects.length = 0;
+    ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    for (const b of this.bub) {
+      if (b.start > t || b.end < t || b.e.hidden) continue;
+      const [ex, ey0] = view.fine(b.e.x, b.e.y), ey = ey0 - (b.h || b.e.bh || 14) - (b.e.z || 0);
+      if (ex < -30 || ex > W + 30 || ey < -10 || ey0 > H + 40) continue;
+      // wrap
+      const words = b.text.split(' '), lines = []; let cur = '', mw = 0;
+      for (const wd of words) { const tr = cur ? cur + ' ' + wd : wd; if (cur && ctx.measureText(tr).width > 86) { lines.push(cur); cur = wd; } else cur = tr; }
+      lines.push(cur);
+      for (const l of lines) mw = Math.max(mw, ctx.measureText(l).width);
+      const bw = Math.ceil(mw) + 8, bh = lines.length * 8 + 5;
+      let x = Math.round(clamp(ex - bw / 2, 2, W - bw - 2)), y = Math.round(Math.max(2, ey - bh - 4));
+      for (let pass = 0; pass < 3; pass++) for (const r of rects) if (x < r[0] + r[2] + 2 && x + bw + 2 > r[0] && y < r[1] + r[3] + 2 && y + bh + 5 > r[1]) y = Math.max(2, r[1] - bh - 6);
+      rects.push([x, y, bw, bh]);
+      const age = t - b.start, left = b.end - t, pop = age < 0.1 ? 1 : 0;
+      ctx.globalAlpha = clamp(left / 0.35);
+      ctx.fillStyle = INK; ctx.fillRect(x + 1, y - 1 + pop, bw - 2, bh + 2 - pop); ctx.fillRect(x - 1, y + 1 + pop, bw + 2, bh - 2 - pop); ctx.fillRect(x, y + pop, bw, bh - pop);
+      const tx = Math.round(clamp(ex, x + 4, x + bw - 5));
+      ctx.fillRect(tx - 2, y + bh, 5, 2); ctx.fillRect(tx - 1, y + bh + 2, 3, 1); ctx.fillRect(tx, y + bh + 3, 1, 1);
+      ctx.fillStyle = PAPER; ctx.fillRect(x + 1, y + pop, bw - 2, bh - pop); ctx.fillRect(x, y + 1 + pop, bw, bh - 2 - pop);
+      ctx.fillRect(tx - 1, y + bh - 1, 3, 2); ctx.fillRect(tx, y + bh + 1, 1, 1);
+      ctx.fillStyle = INK;
+      for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], x + 4, y + 2 + i * 8 + pop);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
 export function install(G) {
+  const L = new Life(G);
+  G.life = L;
+  G.say = (e, text, opts) => L.say(e, text, opts);
+  G.hush = s => { L.quiet = Math.max(L.quiet, s); };
+  G.world.ext.push(L);
 }
