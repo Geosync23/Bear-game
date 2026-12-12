@@ -65,6 +65,7 @@ function nextArea() {
   }
   areaIdx = (areaIdx + 1) % AREAS.length; fromSplash = false; try { localStorage.setItem('bear-area', String(areaIdx)); } catch (e) { /* not saved */ } show('play'); }
 async function show(i) {
+  $('reload').style.display = 'none'; $('newgame').style.display = 'none';
   const my = ++token;
   const play = i === 'play';
   if (!play) i = (i + STYLES.length) % STYLES.length;
@@ -153,11 +154,12 @@ addEventListener('keydown', e => { if (cur < 0) return; if (e.key === 'ArrowRigh
 let rz = 0;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!scene) return; measure(); scene.resize(W, H, q); }, 120); });
 
-let last0 = 0;
+let last0 = 0, paused = false;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
   if (!scene) { if (splash.style.display !== 'none') drawSplash(now); return; }
+  if (paused) return;
   const sc0 = scene; sc0.update(dt);
   if (scene !== sc0) return; // the update walked us out of this area
   scene.draw(ctx);
@@ -209,6 +211,11 @@ reloadBtn.onclick = async e => {
 };
 newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); localStorage.removeItem('bear-fat'); } catch (err) { /* fine */ } titleState(); };
 titleState();
+const pauseBtn = $('pause'), pausedEl = $('paused');
+function setPaused(p) { paused = p; pausedEl.style.display = p ? 'block' : 'none'; audio.pause(p); if (!p) last = performance.now(); }
+pauseBtn.onclick = e => { e.stopPropagation(); if (scene) setPaused(true); };
+pausedEl.onclick = e => { e.stopPropagation(); setPaused(false); };
+addEventListener('keydown', e => { if (e.key === 'p' && scene) setPaused(!paused); });
 const mute = $('mute');
 const muteLabel = () => { mute.textContent = audio.isMuted() ? 'sound off' : 'sound on'; };
 mute.onclick = () => { audio.unlock(); audio.setMuted(!audio.isMuted()); muteLabel(); };

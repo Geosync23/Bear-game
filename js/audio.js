@@ -16,6 +16,7 @@ function setup() { // the graph every sound goes through: master, a compressor, 
   noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
   const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
 }
+export function pause(p) { try { if (AC) { if (p) AC.suspend(); else AC.resume(); } } catch (e) { /* fine */ } }
 export function unlock() { // call from a tap: browsers only let sound start inside one
   try {
     if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); setup(); }

@@ -47,9 +47,9 @@ export class Encounter {
   go(name) { this.state = name; this.t = 0; const s = this.def.states[name]; if (s && s.enter) s.enter(this); }
   // one speaker, several bubbles one after another. Returns how long until the last one is gone.
   say(e, lines, o = {}) {
-    let at = o.delay || 0; const list = [].concat(lines);
-    for (let i = 0; i < list.length; i++) { const l = list[i]; if (typeof l === 'number') { at += l; continue; } at = this.G.say(e, l, { delay: at + (i ? (o.gap == null ? 0.35 : o.gap) : 0) }); }
-    this.talk = Math.max(this.talk, at); if (this.G.hush) this.G.hush(at + 4);
+    let at = o.delay || 0, said = 0; const list = [].concat(lines);
+    for (let i = 0; i < list.length; i++) { const l = list[i]; if (typeof l === 'number') { at += l; continue; } at = this.G.say(e, l, { delay: at + (i ? (o.gap == null ? 0.35 : o.gap) : 0), cut: o.cut && !said }); said = 1; }
+    this.talk = o.cut ? at : Math.max(this.talk, at); if (this.G.hush) this.G.hush(at + 4);
     return at;
   }
   get talking() { return this.talk > 0; }
@@ -350,7 +350,7 @@ const FAWN = {
     // however she got here (past the doe, round her, at a run): standing at the thicket starts the rescue
     if ((E.state === 'cry' || E.state === 'plead' || E.state === 'approach') && !E.gone && E.dist(T) < 62) {
       if (!E.watch) E.watch = { x: b.x + (b.x - T.x) * 0.9, y: b.y + (b.y - T.y) * 0.9 + 14 };
-      if (!E.flags.shown) { E.flags.shown = 1; E.say(doe, ['There. Three brambles, on her leg.', 'Tap a bramble. Your mother takes hold of it.', 'Then tap it again to pull. Three pulls each.'], { delay: 0.2 }); }
+      if (!E.flags.shown) { E.flags.shown = 1; E.say(doe, ['There. The thorns have her leg.', 'You are strong. Pull them off her.'], { cut: true }); }
       E.panic = 0; E.go('free');
     }
     if ((E.state === 'approach' || E.state === 'free') && E.flags.shown && !E.flags.plz && b.moving && E.dist(T) > 96 && E.onScreen(doe) && !E.talking) { E.flags.plz = 1; E.say(doe, ['Please.']); } // walking away from it
@@ -376,7 +376,7 @@ const FAWN = {
     },
     plead: {
       live: true,
-      enter(E) { E.say(E.doe, ['Please. Don\'t.', 1, '... Please.', "She's caught. I can't get in.", 'The thorns. Slowly. Please, slowly.'], { delay: 0.9 }); },
+      enter(E) { E.say(E.doe, ['Please. Don\'t.', "She's caught. I can't get in.", 'Slowly. Please.'], { delay: 0.3 }); },
       update(E, dt) {
         const doe = E.doe, b = E.w.bear; E.fawn.pose = E.strug > 0 ? 'pull' : null;
         if (E.talk > 3.2) E.face(doe, b.x, b.y, dt); // frozen, then she breaks for her fawn
@@ -410,17 +410,17 @@ const FAWN = {
         if (E.tugT > 0) { E.tugT -= dt; f.pose = 'flinch'; f.jx = Math.sin(w.t * 44) * (E.tugT > 0.25 ? 1 : 0); }
         if (E.tugCd > 0) E.tugCd -= dt;
         E.idleT = (E.idleT || 0) + dt;
-        if (!c) { if (E.idleT > 9 && !E.talking) { E.idleT = 0; E.say(doe, [E.once('n1') ? 'Tap a bramble. Any of them.' : 'The ringed ones. Tap one.']); } return; }
+        if (!c) { if (E.idleT > 9 && !E.talking) { E.idleT = 0; E.say(doe, [E.once('n1') ? 'The thorns. Please.' : 'Take one in your teeth.']); } return; }
         const sx = c.x + c.dx * 1.7, sy = T.y + 23, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16); // she stands below the thicket, so the fawn stays in view
         if (at) { // she has it in her teeth; every tap from here is a pull
-          if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(doe, ['She has it. Now tap it. Pull!']); }
+          if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(doe, ['Pull!'], { cut: true }); }
           b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((c.y - b.y) / w.ysc, c.x - b.x);
           c.s += (c.tug / 3 * 0.92 + (E.tugT > 0.3 ? 0.12 : 0) - c.s) * Math.min(1, dt * 9);
-          if (E.idleT > 7 && !E.talking) { E.idleT = 0; E.say(doe, ['Tap the bramble. Pull!']); }
+          if (E.idleT > 7 && !E.talking) { E.idleT = 0; E.say(doe, ['Pull!']); }
           if (c.tug >= 3 && E.tugT <= 0.2) { // off it comes
             c.gone = true; E.cur = null; G.sfx('rustle', { x: c.x, y: c.y }); if (G.fx) G.fx.burst(c.x, c.y - 4, 'leaf', 9, 4);
             const left = E.canes.filter(q => !q.gone).length;
-            if (left === 2) E.say(doe, ['Yes! Like that.', 'Two more.']); else if (left === 1) E.say(doe, ['One more. The last one.']);
+            if (left === 2) E.say(doe, ['Yes!'], { cut: true }); else if (left === 1) E.say(doe, ['One more.'], { cut: true });
             FAWN.let(E); E.idleT = 0;
             if (!left) { E.go('freed'); return; }
           }
@@ -437,7 +437,7 @@ const FAWN = {
           const mx = (E.T.x + E.d2.x) / 2 + 6, my = (E.T.y + E.d2.y) / 2 + 6;
           const a = E.walk(f, mx - 7, my + 2, 12, dt); f.z = Math.abs(Math.sin(E.t * 7)) * 1.2; E.walk(doe, mx + 7, my, 22, dt);
           if (a) { E.met = true; f.z = 0; if (G.fx) { G.fx.heart(f.x, f.y, 20); G.fx.heart(doe.x, doe.y, 36); }
-            E.say(doe, ['Thank you.', "I didn't think... a bear.", 1.3, 'I had one last spring.', "I wasn't quick enough.", 1.1, "You're a mother. You know."], { delay: 1.4 }); }
+            E.say(doe, ['Thank you.', "I didn't think... a bear.", 1.3, 'I had one last spring.', "I wasn't quick enough.", 1.1, "You're a mother. You know."], { delay: 0.4, cut: true }); }
           return;
         }
         E.face(f, doe.x, doe.y, dt); if (E.talk > 0) E.face(doe, b.x, b.y, dt);

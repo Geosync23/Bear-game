@@ -190,6 +190,7 @@ class Life {
   // ---------- speech
   say(e, text, o = {}) {
     const now = this.w.t; let start = now + (o.delay || 0);
+    if (o.cut) { this.bub = this.bub.filter(b => b.e !== e || b.start <= now); for (const b of this.bub) if (b.e === e) b.end = Math.min(b.end, now + 0.15); } // a reaction: drop what she had queued
     for (const b of this.bub) if (b.e === e && b.end > start - 0.2) start = b.end + 0.25;
     const dur = o.dur || clamp(1.5 + text.length * 0.075, 2, 5.5);
     // an animal with a story to tell (anyone in an encounter) speaks in a gold-ringed bubble
