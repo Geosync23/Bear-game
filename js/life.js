@@ -197,6 +197,10 @@ class Life {
   chat() {
     const R = this.R, sp = this.speakers();
     if (!sp.length) return false;
+    if (R() < 0.36 || (this.G.tutorial && this.G.tutorial.far > 6)) { // keep to the water: said often, never the same way twice
+      const who = sp.filter(s => WATER[s.voice] && WATER[s.voice].some(l => !this.used.has(l)));
+      if (who.length) { const s = who[(R() * who.length) | 0], free = WATER[s.voice].filter(l => !this.used.has(l)), line = free[(R() * free.length) | 0]; this.used.add(line); this.say(s, line); return true; }
+    }
     if (R() < 0.6) {
       const order = CONVOS.map((c, i) => i).sort(() => R() - 0.5);
       for (const i of order) {
@@ -212,10 +216,6 @@ class Life {
           return true;
         }
       }
-    }
-    if (R() < 0.3 || (this.G.tutorial && this.G.tutorial.far > 6)) { // keep to the water: said often, never the same way twice
-      const who = sp.filter(s => WATER[s.voice] && WATER[s.voice].some(l => !this.used.has(l)));
-      if (who.length) { const s = who[(R() * who.length) | 0], free = WATER[s.voice].filter(l => !this.used.has(l)), line = free[(R() * free.length) | 0]; this.used.add(line); this.say(s, line); return true; }
     }
     const e = sp[(R() * sp.length) | 0], pool = SOLO[e.voice]; if (!pool) return false;
     let free = pool.filter(l => !this.used.has(l));

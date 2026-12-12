@@ -93,6 +93,15 @@ export class World {
       const k = bag[(R() * bag.length) | 0], v = vars[k];
       trees.push({ k: 1, x, y, s: v[(R() * v.length) | 0], ph: R() * TAU, a: 1 });
     }
+    // authored groves: a stand of one kind of tree in a named place, [x, y, radius, kind, how many]
+    for (const [gx0, gy0, gr, kind, n] of M.groves || []) {
+      const v = vars[kind] || vars.oak; let made = 0;
+      for (let i = 0; i < n * 12 && made < n; i++) {
+        const a = R() * TAU, l = Math.sqrt(R()) * gr, x = gx0 + Math.cos(a) * l, y = gy0 + Math.sin(a) * l * ysc;
+        if (trees.some(t => Math.hypot(t.x - x, (t.y - y) / ysc) < 46) || pathD(x, y, 0) > -12 || waterD(x, y, 0) > -14 || clear.some(c => Math.hypot(x - c[0], (y - c[1]) / ysc) < c[2])) continue;
+        trees.push({ k: 1, x, y, s: v[(R() * v.length) | 0], ph: R() * TAU, a: 1 }); made++;
+      }
+    }
     const sw = BW >> 1, sh = (BH >> 1) + 1, shadow = new Float32Array(sw * sh);
     for (const t of trees) {
       const rx = t.s.sh, ry = rx * ysc, cx = t.x - L[0] * rx * 0.4, cy = t.y + 1;
@@ -183,6 +192,12 @@ export class World {
       else if (r > 0.973 && !side) put(x, y, pk(logs));
     }
     if (side) for (let x = 0; x < BW; x += 9 + R() * 12) put(x, 2 + R() * 5, R() < 0.6 ? pk(bushes) : pk(ferns)); // hide the horizon seam
+    // authored patches of glowing mushrooms: [x, y, radius, how many]
+    for (const [gx0, gy0, gr, n] of M.glowSpots || []) for (let i = 0; i < n; i++) {
+      const a = R() * TAU, l = Math.sqrt(R()) * gr, x = gx0 + Math.cos(a) * l, y = gy0 + Math.sin(a) * l * ysc, s = pk(shrooms);
+      if (waterD(x, y, 0) > -4) continue;
+      put(x, y, s); if (P.shroom.glow !== undefined) this.glows.push([x, y - 3]);
+    }
     // authored landmarks: { id, type, x, y } -> a sprite in the depth-sorted scene, findable as world.props[id]
     const mkProp = { den: () => SP.genDen(R, S, P, {}), log: o => SP.genLog(R, S, P, { len: o.len || 34 }), rock: o => SP.genRock(R, S, P, { r: o.r || 12, moss: true }), bush: o => SP.genBush(R, S, P, { r: o.r || 12, dots: o.dots ? rgb(o.dots) : 0 }) };
     for (const o of M.props || []) {

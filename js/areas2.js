@@ -36,7 +36,7 @@ export const OLD_FOREST = Object.assign(base('golden'), {
     ]),
     streams: [s2], ponds: [[610, 1010, 118, 42], [940, 1610, 150, 50]],
     paths: [beside(s2, 30), [[560, 1380], [440, 1440], [310, 1500]], [[900, 760], [1050, 790], [1220, 820]], [[600, 800], [470, 700], [340, 620]], [[840, 1980], [1020, 2000], [1230, 2010]], [[640, 2260], [500, 2300], [310, 2330]]],
-    clear: [[705, 2570, 60], [300, 1500, 40], [1230, 820, 40], [330, 610, 36], [1240, 2010, 30], [820, 150, 70]],
+    clear: [[705, 2570, 60], [300, 1500, 40], [1230, 820, 40], [330, 610, 36], [1240, 2030, 70], [820, 150, 70]],
     exits: [{ x: 822, y: 92, r: 44 }],
     props: [
       { id: 'log1', type: 'log', x: 610, y: 2420, len: 38 }, { id: 'log2', type: 'log', x: 1190, y: 2080, len: 44 }, { id: 'log3', type: 'log', x: 420, y: 1470, len: 36 },
@@ -59,6 +59,7 @@ export const OLD_FOREST = Object.assign(base('golden'), {
   cubs: { indep: [0.25, 0.7] },
 });
 OLD_FOREST.world.open = [[655, 905, 44]];
+OLD_FOREST.world.groves = [[1240, 1985, 130, 'giant', 7], [300, 1470, 95, 'giant', 3], [760, 2000, 80, 'giant', 2]];
 
 // ----- Day 3: The Night Climb. They walk on after dark to make up time. Pines, rock, cold water, moonlight.
 const s3 = [[700, 40], [690, 230], [560, 430], [600, 650], [780, 840], [820, 1060], [640, 1250], [520, 1470], [600, 1690], [760, 1880], [700, 2100], [610, 2300], [640, 2500]];
@@ -97,6 +98,7 @@ export const NIGHT_CLIMB = Object.assign(base('moon'), {
   cubs: { indep: [0.12, 0.4] },
 });
 NIGHT_CLIMB.world.open = [[606, 655, 40]];
+NIGHT_CLIMB.world.glowSpots = [[1000, 1955, 85, 46], [285, 1500, 46, 14], [600, 1690, 36, 9], [820, 1060, 30, 7], [330, 525, 40, 10], [700, 2250, 30, 7]];
 
 // where the family walks in at the south end, keep the tall trees back so they can be seen
 for (const A of [OLD_FOREST, NIGHT_CLIMB]) { const [x, y] = A.world.start; A.world.clear.push([x, y + 95, 160], [x - 90, y + 30, 90], [x + 90, y + 30, 90]); }
