@@ -14,11 +14,16 @@ import * as food from './food.js';
 import * as life from './life.js';
 import * as mother from './mother.js';
 import * as intro from './intro.js';
+import * as audio from './audio.js';
+import * as fx from './fx.js';
+import * as tutorial from './tutorial.js';
 
 export function attach(world, opts) {
   const G = world.game = { world, area: world.S.area, spots: world.S.spots, notes: [] };
   G.note = (id, label) => { if (!G.notes.some(n => n.id === id)) G.notes.push({ id, label, t: world.t }); };
   G.say = () => {}; // replaced by life.js
-  for (const m of [day, needs, food, life, mother, intro]) m.install(G, opts);
+  G.sfx = () => {}; // replaced by audio.js: G.sfx(name, { x, y, vol }) plays a short synthesized sound
+  G.intro = false;  // true while the opening cutscene has control
+  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, intro]) m.install(G, opts);
   return G;
 }
