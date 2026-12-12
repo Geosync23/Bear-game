@@ -50,8 +50,8 @@ function face(C, state, fr) {
   return cv;
 }
 
-const BAR = [['health', '#e2506c', '#ffc2cc'], ['food', '#f0c84a', '#fff4b8'], ['comfort', '#58b8d8', '#d0f0ff']];
-const LABEL = { health: 'Health', food: 'Food', comfort: 'Comfort' }, WHO = ['Mother', 'Bramble', 'Moss'];
+const BAR = [['health', '#e2506c', '#ffc2cc'], ['food', '#f0c84a', '#fff4b8'], ['comfort', '#58b8d8', '#d0f0ff'], ['fat', '#eadcb8', '#fffaf0']];
+const LABEL = { health: 'Health', food: 'Food', comfort: 'Comfort', fat: 'Winter fat' }, WHO = ['Mother', 'Bramble', 'Moss'];
 const SAY = { hungry: 'hungry', tired: 'tired', cold: 'cold', scared: 'frightened' };
 const FONT = '"Pixelify Sans", ui-monospace, monospace';
 // 5x5 icons: a heart, a berry, a moon
@@ -59,6 +59,7 @@ const ICON = {
   health: ['.#.#.', '#####', '#####', '.###.', '..#..'],
   food: ['..+..', '.###.', '#####', '#####', '.###.'],
   comfort: ['.###.', '###..', '##...', '###..', '.###.'],
+  fat: ['..+..', '#####', '.###.', '.###.', '..#..'],
 };
 
 export function install(G) {
@@ -68,14 +69,21 @@ export function install(G) {
     { hunger: 0.52, tired: 0.05, cold: 0, fear: 0, health: 1 },
     { hunger: 0.53, tired: 0.08, cold: 0, fear: 0, health: 1 },
   ];
+  // on the way down the family is laying on fat for the winter: a fourth value that only ever grows
+  const DOWN = !!(world.S && world.S.down), NB = DOWN ? 4 : 3;
+  let stash = null; try { stash = JSON.parse(localStorage.getItem('bear-fat') || 'null'); } catch (e) { stash = null; }
+  const f0 = DOWN && stash && Array.isArray(stash.f) && (G.area === 'home' || stash.area === G.area) ? stash.f : G.area === 'home' ? [0.62, 0.6, 0.58] : [0.1, 0.1, 0.08];
+  st.forEach((q, i) => { q.fat = DOWN ? clamp(+f0[i] || 0) : 0; });
+  const keep = () => { if (DOWN) try { localStorage.setItem('bear-fat', JSON.stringify({ area: G.area, f: st.map(q => +q.fat.toFixed(3)) })); } catch (e) { /* private mode: fat lasts the session */ } };
+  const fatten = (i, amt) => { if (DOWN && amt > 0) { st[i].fat = clamp(st[i].fat + amt); keep(); } };
   const ix = who => who === 'mother' || who === b ? 0 : who === 0 || who === 'bramble' || who === cubs[0] ? 1 : who === 1 || who === 'moss' || who === cubs[1] ? 2 : -1;
   const moods = [0, 1, 2].map(() => ({ lag: 0, sit: false, close: false }));
   const cache = new Map();
   const comfortOf = s => 1 - Math.max(s.cold, s.fear, s.tired * 0.85);
-  const target = (i, k) => k === 0 ? st[i].health : k === 1 ? 1 - st[i].hunger : comfortOf(st[i]);
+  const target = (i, k) => k === 0 ? st[i].health : k === 1 ? 1 - st[i].hunger : k === 2 ? comfortOf(st[i]) : st[i].fat;
   // what is drawn: eased bar values, a flash when one jumps, how long things have been bad
-  const ui = [0, 1, 2].map(i => ({ v: [1, 1 - st[i].hunger, 1], last: [1, 1 - st[i].hunger, 1], fl: [0, 0, 0], low: 0, size: 1, a: 1, far: false, ang: 0 }));
-  const hud = { open: false, k: 0, in: 0, hq: 2, q: 2, x: 3, y: 23, w: 66, h: 30, pw: 130, ph: 106, key: '' };
+  const ui = [0, 1, 2].map(i => ({ v: [1, 1 - st[i].hunger, 1, st[i].fat], last: [1, 1 - st[i].hunger, 1, st[i].fat], fl: [0, 0, 0, 0], low: 0, size: 1, a: 1, far: false, ang: 0 }));
+  const hud = { open: false, k: 0, in: 0, hq: 2, q: 2, x: 3, y: 23, w: 66, h: DOWN ? 33 : 30, pw: 130, ph: 106, key: '' };
 
   const N = G.needs = {
     TH, state: st,
@@ -85,7 +93,8 @@ export function install(G) {
     bars(who) { const i = ix(who), s = st[i]; return s ? { health: s.health, food: 1 - s.hunger, comfort: comfortOf(s) } : null; },
     // food for one bear, or shared: the cubs take what they need first and the mother has what is left
     feed(who, amt) {
-      if (who !== 'family') { const s = st[ix(who)]; if (!s) return amt; const e = Math.min(s.hunger, amt); s.hunger -= e; return amt - e; }
+      if (who !== 'family') { const s = st[ix(who)]; if (!s) return amt; fatten(ix(who), amt * 0.3); const e = Math.min(s.hunger, amt); s.hunger -= e; return amt - e; }
+      for (let i = 0; i < 3; i++) fatten(i, amt * 0.18);
       for (let pass = 0; pass < 2 && amt > 0.001; pass++) {
         const share = amt / 2;
         for (const i of [1, 2]) { const e = Math.min(Math.max(0, st[i].hunger - 0.05), pass ? amt : share); st[i].hunger -= e; amt -= e; }
@@ -93,6 +102,10 @@ export function install(G) {
       const e = Math.min(st[0].hunger, amt); st[0].hunger -= e;
       return amt - e;
     },
+    // winter fat, 0..1: with no argument, the least of the three
+    fat(who) { if (who === undefined) return Math.min(st[0].fat, st[1].fat, st[2].fat); const s = st[ix(who)]; return s ? s.fat : 0; },
+    addFat(who, amt) { const i = ix(who); if (i >= 0) fatten(i, amt); },
+    down: DOWN,
     worst(who) { const s = st[ix(who)]; if (!s) return null; let k = null, m = TH; for (const q of KEYS) if (s[q] >= m) { m = s[q]; k = q; } return k && NAME[k]; },
     mood(cub) {
       const i = ix(cub), s = st[i], m = moods[i]; if (!s) return moods[0];
@@ -125,7 +138,7 @@ export function install(G) {
   };
   const icon = (ctx, k, x, y, col, hi) => { const rows = ICON[k]; for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = ch === '+' ? '#7fae36' : (i + j < 3 && ch === '#' ? hi : col); ctx.fillRect(x + i, y + j, 1, 1); } };
   const bar = (ctx, u, k, x, y, w, h, t, alpha) => {
-    const v = clamp(u.v[k]), fw = Math.max(v > 0.02 ? 1 : 0, Math.round(w * v)), low = v < 0.3;
+    const v = clamp(u.v[k]), fw = Math.max(v > 0.02 ? 1 : 0, Math.round(w * v)), low = v < 0.3 && k < 3;
     ctx.globalAlpha = alpha; ctx.fillStyle = '#120c0a'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = low && Math.sin(t * 6) > 0 ? '#5a1c22' : '#3a2a24'; ctx.fillRect(x, y, w, h);
     ctx.globalAlpha = alpha * (low ? 0.7 + 0.3 * Math.sin(t * 6) : 1);
@@ -149,10 +162,11 @@ export function install(G) {
     update(dt) {
       // hunger climbs all day: an unfed cub is plainly hungry about three minutes in
       // they wake hungry; after that hunger creeps, so one proper meal carries the family through an area
-      st[0].hunger += dt * 0.0003; st[1].hunger += dt * 0.0004; st[2].hunger += dt * 0.00042;
+      const hk = DOWN ? 2 : 1; st[0].hunger += dt * 0.0003 * hk; st[1].hunger += dt * 0.0004 * hk; st[2].hunger += dt * 0.00042 * hk;
       const rest = !b.moving && b.idle > 3;
       for (let i = 0; i < 3; i++) {
         const s = st[i], e = i ? cubs[i - 1] : b, k = i ? 1 : 0.5, u = ui[i];
+        if (DOWN && i) e.plump = s.fat;
         s.tired += dt * k * (rest ? -0.006 : b.moving ? (b.run ? 0.0034 : 0.0011) : 0);
         const wet = world.kindAt(e.x, e.y) === 2;
         // a swim chills a bear a little, never much: it tops out low, and a minute of dry walking clears it
@@ -164,7 +178,7 @@ export function install(G) {
         if (food < 0.12 || comf < 0.12) u.low += dt; else u.low = Math.max(0, u.low - dt * 2);
         if (u.low > 20) s.health -= dt * 0.0007; else if (food > 0.4 && comf > 0.4) s.health += dt * 0.0025;
         s.health = s.health < 0 ? 0 : s.health > 1 ? 1 : s.health;
-        for (let j = 0; j < 3; j++) {
+        for (let j = 0; j < NB; j++) {
           const tg = target(i, j);
           if (Math.abs(tg - u.last[j]) > 0.045) u.fl[j] = 0.55;
           u.last[j] = tg; u.v[j] += (tg - u.v[j]) * Math.min(1, dt * 3.5); if (u.fl[j] > 0) u.fl[j] -= dt;
@@ -192,11 +206,11 @@ export function install(G) {
           const u = ui[i], c = faceOf(i, fr), sx = x0 + 2 + i * 21, s = i ? u.size : 1, w = Math.round(c.width * s), h = Math.round(c.height * s), al = A * col * u.a;
           ctx.globalAlpha = al; ctx.drawImage(c, sx + ((19 - w) >> 1), y0 + 1 + (18 - h), w, h);
           if (i && u.far) { ctx.fillStyle = '#f3ea78'; ctx.globalAlpha = A * col * (0.6 + 0.4 * Math.sin(t * 5)); ctx.fillRect(Math.round(sx + 9 + Math.cos(u.ang) * 9), Math.round(y0 + 10 + Math.sin(u.ang) * 8), 2, 2); }
-          for (let k = 0; k < 3; k++) bar(ctx, u, k, sx + 2, y0 + 20 + k * 3, 15, 2, t, A * col * (i && u.far ? 0.55 : 1));
+          for (let k = 0; k < NB; k++) bar(ctx, u, k, sx + 2, y0 + 20 + k * 3, 15, 2, t, A * col * (i && u.far ? 0.55 : 1));
         }
       }
       if (hud.k > 0.03) { // open: a row each, with names and labels
-        const pw = hud.pw, rh = 33, ph = hud.ph = rh * 3 + 5, a = A * hud.k, px = x0, py = y0 - Math.round((1 - hud.k) * 4);
+        const pw = hud.pw, rh = DOWN ? 40 : 33, ph = hud.ph = rh * 3 + 5, a = A * hud.k, px = x0, py = y0 - Math.round((1 - hud.k) * 4);
         card(ctx, px, py, pw, ph, 0.9 * a);
         ctx.globalAlpha = a; ctx.fillStyle = '#f3ea78'; ctx.fillRect(px + 1, py, pw - 2, 1);
         ctx.textBaseline = 'top'; ctx.textAlign = 'left';
@@ -207,11 +221,11 @@ export function install(G) {
           ctx.globalAlpha = a; ctx.font = `600 8px ${FONT}`; ctx.fillStyle = '#f3ea78'; ctx.fillText(WHO[i], px + 25, ry);
           const w0 = N.worst(i === 0 ? 'mother' : i - 1), say = i && u.far ? 'far away' : w0 ? SAY[w0] : s.health < 0.5 ? 'weak' : '';
           if (say) { ctx.font = `7px ${FONT}`; ctx.fillStyle = say === 'far away' ? '#9cc08a' : '#ffb0a0'; ctx.textAlign = 'right'; ctx.fillText(say, px + pw - 5, ry + 1); ctx.textAlign = 'left'; }
-          for (let k = 0; k < 3; k++) {
+          for (let k = 0; k < NB; k++) {
             const ly = ry + 10 + k * 7, key = BAR[k][0];
             ctx.globalAlpha = a; icon(ctx, key, px + 25, ly + 1, BAR[k][1], BAR[k][2]);
             ctx.font = `7px ${FONT}`; ctx.fillStyle = '#e8f0d0'; ctx.fillText(LABEL[key], px + 33, ly);
-            bar(ctx, u, k, px + 68, ly + 2, pw - 74, 3, t, a);
+            bar(ctx, u, k, px + (DOWN ? 78 : 68), ly + 2, pw - (DOWN ? 84 : 74), 3, t, a);
           }
         }
       }

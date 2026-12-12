@@ -442,5 +442,5 @@ export function install(G) {
   const layers = [under, over], layersS = sap ? [under, over, sap] : layers;
 
   world.ext.push(ext);
-  G.food = { logs, digs, berries, fish, rubTree, get act() { return act; }, get nursing() { return !!nurse; }, get scent() { return scentT && { a: scentA, d: scentD, x: scentT.x, y: scentT.y }; }, cancel, hint };
+  G.food = { pick: pickBerries, logs, digs, berries, fish, rubTree, get act() { return act; }, get nursing() { return !!nurse; }, get scent() { return scentT && { a: scentA, d: scentD, x: scentT.x, y: scentT.y }; }, cancel, hint };
 }

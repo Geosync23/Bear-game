@@ -588,6 +588,11 @@ MODELS.badgerkit = Object.assign({}, MODELS.badger, { look: Object.assign({}, MO
   MODELS.moose = mk(1.6, ['#241812', '#3a2618', '#523622', '#6e4a30', '#8a6444'], ['#5a4634', '#7a644c', '#9c866a']);
   MODELS.moosecalf = mk(0.8, ['#4a2e1c', '#6e4428', '#946038', '#b47e4c', '#d0a068'], ['#a88a62', '#d4bc90', '#f0e0bc']);
 }
+// the way down: an old grey wolf (the fox's frame, bigger and grey), a hare caught between coats, the yellow songbird of the first morning
+MODELS.wolf = Object.assign({}, MODELS.fox, { look: Object.assign({}, MODELS.fox.look, { scale: ((MODELS.fox.look || {}).scale || 1) * 1.55 }), ramps: Object.assign({}, MODELS.fox.ramps, { fur: ['#3a3a40', '#56565e', '#787880', '#9c9ca4', '#c0c0c6'], white: ['#a8a8ac', '#d0d0d2', '#ececec'] }) });
+MODELS.hare = Object.assign({}, MODELS.rabbit, { look: Object.assign({}, MODELS.rabbit.look, { scale: ((MODELS.rabbit.look || {}).scale || 1) * 1.25 }), ramps: Object.assign({}, MODELS.rabbit.ramps, { fur: ['#7a6650', '#a89474', '#e6dfd0', '#ffffff'] }) });
+MODELS.snowhare = Object.assign({}, MODELS.rabbit, { ramps: Object.assign({}, MODELS.rabbit.ramps, { fur: ['#a8a8b4', '#d0d0d8', '#eeeef2', '#ffffff'] }) });
+MODELS.songbird = Object.assign(birdM(['#8a6a10', '#c89a1c', '#f0c838', '#ffe880'], ['#c8b890', '#f0e4c0', '#fffbe8']), { look: { scale: 1.25 } });
 export const DIRS = 16;
 export const modelOf = kind => MODELS[kind];
 

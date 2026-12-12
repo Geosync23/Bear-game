@@ -19,7 +19,7 @@ function wrap(ctx, text, maxW) {
 export function install(G, opts) {
   const w = G.world, b = w.bear, camps = (G.spots && G.spots.camps) || [];
   const m = /[?&]day=(\d+)/.exec(location.search);
-  const D = G.day = { t: 0, len: m ? +m[1] : 600, phase: 'day', going: null, camp: null, nt: 0 };
+  const D = G.day = { t: 0, len: m ? +m[1] : (w.S.dayLen || 600), phase: 'day', going: null, camp: null, nt: 0 };
   const ysc = w.ysc;
   // how far the cubs range: at her heels in the first minutes, bolder as the day goes, close again when the light fails
   G.cubs = { indep: 0.04, strays: 0, base: (w.S.cubs && w.S.cubs.indep) || [0.04, 0.5] };

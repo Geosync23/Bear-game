@@ -471,6 +471,7 @@ export function drawPosed(W, ctx, e, C, Cw, sx, sy, shR, dotted) {
     }
   } else {
     if (!dotted && shR) W.shadow(ctx, Math.round(sx), Math.round(sy), z > 2 ? Math.max(2, shR - 2) : shR);
+    if (e.plump > 0.02 && !dotted) { const pw = Math.round(C.w * (1 + e.plump * 0.16)); ctx.drawImage(spr, X - ((pw - C.w) >> 1), Y, pw, C.h || spr.height); } else
     ctx.drawImage(spr, X, Y);
     if (!dotted && e.damp > 0.05) { const a = ctx.globalAlpha; ctx.globalAlpha = a * e.damp * 0.36; ctx.drawImage(darkOf(base), X, Y); ctx.globalAlpha = a; }
   }

@@ -54,4 +54,6 @@ export const LAKE = Object.assign(base('lake'), {
 });
 LAKE.world.open = [at(84, -6).concat([50]), at(98, 24).concat([60]), [768, 962, 60], at(186, 14).concat([60])];
 
+APPROACH.dayLen = 900; LAKE.dayLen = 1500;
+
 export const AREAS = LOWER.concat([APPROACH, LAKE]);

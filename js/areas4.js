@@ -69,4 +69,6 @@ export const HOME = Object.assign(base('snow'), {
 HOME.world.clear = (HOME.world.clear || []).concat([[330, 650, 110]]);
 HOME.world.shape = HOME.world.shape.concat([[330, 600, 150, 90]]);
 
+FAR_STREAM.dayLen = 1500; HOME.dayLen = 720;
+
 export const AREAS = UPPER.concat([FAR_STREAM, HOME]);
