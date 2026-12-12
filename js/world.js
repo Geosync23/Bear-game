@@ -142,6 +142,8 @@ export class World {
           if (flat && hash2(x >> 1, y >> 2, seed + 11) < 0.03) v += 0.2;
           c = tone(G, v, x, y, dth);
           if (wd > -5) { c = wd > -2.5 ? P.dirt[0] : tone(P.dirt, 0.25 + lt * 0.4, x, y, dth); if (wd > -2.5) kd = 1; }
+          else if (M.snow && fbm(x * 0.016, y * 0.022 / ysc, seed + 40, 3) + lt * 0.35 - sd * 0.5 > 1.02 - M.snow) c = tone(P.snow, 0.35 + lt * 0.7 + (hash2(x, y, seed + 41) - 0.5) * 0.2, x, y, dth); // the first snow lies in the open, not yet under the trees
+          else if (M.litter && hash2(x >> 1, y, seed + 13) < M.litter * (0.05 + sd * 0.09)) c = P.leafFall[(hash2(x >> 1, y, 6) * P.leafFall.length) | 0]; // fallen leaves, thickest under the crowns
           else if (lt > 0.5 && hash2(x, y, seed + 12) < M.flowers * 0.02) c = P.flowers[(hash2(x, y, 5) * P.flowers.length) | 0];
         }
       }
