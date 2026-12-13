@@ -85,6 +85,8 @@ export function install(G) {
   tip('listen1', 'Gold speech bubbles mark a story. Stay a while and it unfolds.', () => { const id = storyId(); if (id && !story1) { story1 = id; try { localStorage.setItem('bear-story1', id); } catch (e) { /* fine */ } } return !!id; }, () => false, 6, 0.3);
   tip('listen2', 'Stories are always optional. The journey goes on without them.', () => tipOver('listen1') && !!storyId(), () => false, 6, 0);
   tip('listen3', 'Gold speech bubbles: an optional side story.', () => { const id = storyId(); return tipOver('listen2') && !!id && id !== story1; }, () => false, 6, 0.3);
+  // the faces, explained once and well away from every other tip: a good way into the second area, after a long quiet spell
+  tip('faces', "A cub's face shrinks as it wanders off, and fades when it is out of sight.", () => G.area === 'old-forest' && T.age > 80 && (T.none || 0) > 22 && !(G.events && G.events.busy) && !G.intro, () => false, 9, 0);
   T.done = id => { const t = T.tips.find(x => x.id === id); return !!t && t.over; };
 
   // ----- cub curiosity
@@ -157,6 +159,7 @@ export function install(G) {
       // retire whatever has been done, whether or not it was ever shown
       for (const t of T.tips) { if (!t.over && (t.done() || t.shown > t.max)) { t.over = true; keep(); } if (!t.over && t.when()) t.elig += dt; }
       const busy = G.events && G.events.busy; // an encounter is talking: tips wait
+      T.none = T.cur ? (T.cur.id === 'faces' ? T.none : 0) : (T.none || 0) + dt; // how long the screen has been free of tips
       if (G.noTips) { T.cur = null; T.a = 0; return; } // a scene that wants the screen to itself
       if (T.cur && (T.cur.over || night || !T.cur.when() || (busy && T.cur.id !== 'walk' && !T.cur.id.startsWith('listen')))) T.cur = null;
       // something more to the point has come up (she has reached a log while being told to stand)

@@ -70,7 +70,7 @@ export function install(G) {
     { hunger: 0.53, tired: 0.08, cold: 0, fear: 0, health: 1 },
   ];
   // on the way down the family is laying on fat for the winter: a fourth value that only ever grows
-  const DOWN = !!(world.S && world.S.down), NB = DOWN ? 4 : 3;
+  const DOWN = !!(world.S && world.S.down), NB = DOWN ? 4 : 3, SHOW = DOWN ? [0, 1, 3] : [0, 1]; // comfort is still felt (cold, fear, tiredness change how they behave) but is no longer a bar
   let stash = null; try { stash = JSON.parse(localStorage.getItem('bear-fat') || 'null'); } catch (e) { stash = null; }
   const f0 = DOWN && stash && Array.isArray(stash.f) && (G.area === 'home' || stash.area === G.area) ? stash.f : G.area === 'home' ? [0.62, 0.6, 0.58] : [0.1, 0.1, 0.08];
   st.forEach((q, i) => { q.fat = DOWN ? clamp(+f0[i] || 0) : 0; });
@@ -83,7 +83,7 @@ export function install(G) {
   const target = (i, k) => k === 0 ? st[i].health : k === 1 ? 1 - st[i].hunger : k === 2 ? comfortOf(st[i]) : st[i].fat;
   // what is drawn: eased bar values, a flash when one jumps, how long things have been bad
   const ui = [0, 1, 2].map(i => ({ v: [1, 1 - st[i].hunger, 1, st[i].fat], last: [1, 1 - st[i].hunger, 1, st[i].fat], fl: [0, 0, 0, 0], low: 0, size: 1, a: 1, far: false, ang: 0 }));
-  const hud = { open: false, k: 0, in: 0, hq: 2, q: 2, x: 3, y: 23, w: 66, h: DOWN ? 33 : 30, pw: 130, ph: 106, key: '' };
+  const hud = { open: false, k: 0, in: 0, hq: 2, q: 2, x: 3, y: 23, w: 66, h: DOWN ? 36 : 33, pw: 130, ph: 106, key: '' };
 
   const N = G.needs = {
     TH, state: st,
@@ -175,8 +175,8 @@ export function install(G) {
         for (const q of KEYS) s[q] = s[q] < 0 ? 0 : s[q] > 1 ? 1 : s[q];
         // health moves slowly: it only falls after food or comfort has been very low for a while
         const food = 1 - s.hunger, comf = comfortOf(s);
-        if (food < 0.12 || comf < 0.12) u.low += dt; else u.low = Math.max(0, u.low - dt * 2);
-        if (u.low > 20) s.health -= dt * 0.0007; else if (food > 0.4 && comf > 0.4) s.health += dt * 0.0025;
+        if (food < 0.12) u.low += dt; else u.low = Math.max(0, u.low - dt * 2); // health follows food alone now
+        if (u.low > 20) s.health -= dt * 0.0007; else if (food > 0.4) s.health += dt * 0.0025;
         s.health = s.health < 0 ? 0 : s.health > 1 ? 1 : s.health;
         for (let j = 0; j < NB; j++) {
           const tg = target(i, j);
@@ -206,11 +206,12 @@ export function install(G) {
           const u = ui[i], c = faceOf(i, fr), sx = x0 + 2 + i * 21, s = i ? u.size : 1, w = Math.round(c.width * s), h = Math.round(c.height * s), al = A * col * u.a;
           ctx.globalAlpha = al; ctx.drawImage(c, sx + ((19 - w) >> 1), y0 + 1 + (18 - h), w, h);
           if (i && u.far) { ctx.fillStyle = '#f3ea78'; ctx.globalAlpha = A * col * (0.6 + 0.4 * Math.sin(t * 5)); ctx.fillRect(Math.round(sx + 9 + Math.cos(u.ang) * 9), Math.round(y0 + 10 + Math.sin(u.ang) * 8), 2, 2); }
-          for (let k = 0; k < NB; k++) bar(ctx, u, k, sx + 2, y0 + 20 + k * 3, 15, 2, t, A * col * (i && u.far ? 0.55 : 1));
+          SHOW.forEach((k, n) => bar(ctx, u, k, sx + 2, y0 + 20 + n * 3, 15, 2, t, A * col * (i && u.far ? 0.55 : 1)));
+          ctx.globalAlpha = A * col * (i && u.far ? 0.55 : 0.9); ctx.font = `5px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#e8f0d0'; ctx.fillText(WHO[i], sx + 9.5, y0 + 20 + SHOW.length * 3); ctx.textAlign = 'left';
         }
       }
       if (hud.k > 0.03) { // open: a row each, with names and labels
-        const pw = hud.pw, rh = DOWN ? 40 : 33, ph = hud.ph = rh * 3 + 5, a = A * hud.k, px = x0, py = y0 - Math.round((1 - hud.k) * 4);
+        const pw = hud.pw, rh = DOWN ? 33 : 26, ph = hud.ph = rh * 3 + 5, a = A * hud.k, px = x0, py = y0 - Math.round((1 - hud.k) * 4);
         card(ctx, px, py, pw, ph, 0.9 * a);
         ctx.globalAlpha = a; ctx.fillStyle = '#f3ea78'; ctx.fillRect(px + 1, py, pw - 2, 1);
         ctx.textBaseline = 'top'; ctx.textAlign = 'left';
@@ -221,8 +222,8 @@ export function install(G) {
           ctx.globalAlpha = a; ctx.font = `600 8px ${FONT}`; ctx.fillStyle = '#f3ea78'; ctx.fillText(WHO[i], px + 25, ry);
           const w0 = N.worst(i === 0 ? 'mother' : i - 1), say = i && u.far ? 'far away' : w0 ? SAY[w0] : s.health < 0.5 ? 'weak' : '';
           if (say) { ctx.font = `7px ${FONT}`; ctx.fillStyle = say === 'far away' ? '#9cc08a' : '#ffb0a0'; ctx.textAlign = 'right'; ctx.fillText(say, px + pw - 5, ry + 1); ctx.textAlign = 'left'; }
-          for (let k = 0; k < NB; k++) {
-            const ly = ry + 10 + k * 7, key = BAR[k][0];
+          for (let n = 0; n < SHOW.length; n++) {
+            const k = SHOW[n], ly = ry + 10 + n * 7, key = BAR[k][0];
             ctx.globalAlpha = a; icon(ctx, key, px + 25, ly + 1, BAR[k][1], BAR[k][2]);
             ctx.font = `7px ${FONT}`; ctx.fillStyle = '#e8f0d0'; ctx.fillText(LABEL[key], px + 33, ly);
             bar(ctx, u, k, px + (DOWN ? 78 : 68), ly + 2, pw - (DOWN ? 84 : 74), 3, t, a);

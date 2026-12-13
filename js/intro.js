@@ -197,7 +197,8 @@ const LINES = [
   [18.6, 21.8, 'All but one.'],
   [23, 28, 'Then, late, the stream found its voice again.'],
 ];
-const DUR = [31, 11.5, 8.5, 12.5];
+const DUR = [31, 11.5, 8.5, 14.5];
+const NAMES = [[7, 10.6, 'The bold one she called Bramble.'], [11, 14, 'The small one, Moss.']]; // said over the door of the den, as each of them comes out
 const ease = u => { u = clamp(u); return u * u * (3 - 2 * u); };
 const ramp = a => a.map(hex);
 const SKY = ramp(['#141c44', '#1c2858', '#2a3670', '#40488a', '#5e5a9c', '#8a6ea6', '#b884a4', '#e09a98', '#f4b88e', '#fcd69a', '#fff0c0']);
@@ -392,6 +393,7 @@ export function install(G, opts) {
         const z = 1.12 + ease(t / DUR[3]) * 0.2, ch = Math.round(Math.min(H, Math.max(W * dc.height / dc.width, H * 0.5))), oy = Math.round((H - ch) / 2);
         const sh = dc.height / z, sw = Math.min(dc.width, sh * W / ch);
         c.drawImage(dc, clamp(mx + 16 - sw / 2, 0, dc.width - sw), clamp(gy - 16 - sh / 2, 0, dc.height - sh), sw, sh, 0, oy, W, ch);
+        for (const [a, bb, s] of NAMES) text(c, s, Math.min(clamp((t - a) / 0.9), clamp((bb - t) / 0.8)), W, Math.min(H - 26, oy + ch + (H - oy - ch > 40 ? 16 : -22)));
         const fi = 1 - clamp(t / 1.2); if (fi > 0) { c.globalAlpha = fi; c.fillStyle = '#060405'; c.fillRect(0, 0, W + 1, H + 1); }
         const fl = clamp((t - DUR[3] + 0.2) / 0.2); if (fl > 0) { c.globalAlpha = fl; c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W + 1, H + 1); } // the flash
         c.globalAlpha = 1;
