@@ -254,8 +254,8 @@ export function install(G) {
   G.events.add({
     id: 'elk', first: 'wait', leave: 2000, back: 1500, home: E => show,
     setup(E) {
-      E.elk = E.actor('elk', elkAt.x, elkAt.y, { sh: 12, bh: 56, yaw: 2.6 }); // she stands in her shallow all day, where the way down begins; nobody passes without seeing her
-      E.herd = [[66, 24, 2.6], [100, -10, 3.3], [58, -44, 2.2]].map(([dx, dy, yaw], i) => E.actor('elk', elkAt.x + dx, elkAt.y + dy, { sh: 12, bh: 56, yaw, pose: i === 1 ? null : 'graze', gz: i * 2.3 }));
+      E.elk = E.actor('elkold', elkAt.x, elkAt.y, { sh: 15, bh: 58, yaw: 2.6, voice: 'elk' }); // she stands in her shallow all day, where the way down begins; nobody passes without seeing her
+      E.herd = [[66, 24, 2.6], [100, -10, 3.3], [58, -44, 2.2]].map(([dx, dy, yaw], i) => E.actor('elk', elkAt.x + dx, elkAt.y + dy, { sh: 14, bh: 54, yaw, pose: i === 1 ? null : 'graze', gz: i * 2.3 }));
       E.who = [];
       for (const f of FAM) { const sx = show.x + f.slot * 17, big = E.actor(f.big, show.x + f.from[0], show.y + f.from[1], { hidden: true, slot: [sx, show.y + 2], sh: f.big === 'moose' ? 13 : 6, bh: f.big === 'moose' ? 60 : f.big === 'doe' ? 41 : 16 }); E.who.push(big); for (let i = 0; i < f.n; i++) E.who.push(E.actor(f.small, big.x + 8 + i * 6, big.y + 6, { hidden: true, slot: [sx + 7 + i * 6, show.y - 2 + (i & 1) * 2], young: true, sh: 3, bh: f.small === 'moosecalf' ? 30 : f.small === 'fawn' ? 27 : 10 })); }
       E.li = -1; E.lt = 0; E.bars = 0; E.stars = 0; E.sleepAt = [elkAt.x + 78, elkAt.y + 56]; // the grass behind, where the cubs go to sleep

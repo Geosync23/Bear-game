@@ -72,6 +72,7 @@ function noise(when, len, type, f0, f1, vol, q = 1, send = 0.3) {
   g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vol, when + Math.min(0.02, len * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
   s.connect(fl); fl.connect(g); out(g, send); s.start(when, Math.random() * 1.5); s.stop(when + len + 0.05);
 }
+function croak(t, v, n) { const f = 440 * Math.pow(2, (n - 69 - 12) / 12); tone(t, 0.07, f * 0.96, f, 0.2 * v, 'triangle'); tone(t + 0.08, 0.5, f, f * 0.99, 0.2 * v, 'triangle', 0.5); tone(t + 0.08, 0.4, f * 2, f * 2, 0.04 * v, 'sine', 0.5); }
 function tone(when, len, f0, f1, vol, type = 'sine', send = 0.3) {
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), when + len);
@@ -92,6 +93,7 @@ const SFX = {
   chirp: (t, v) => { const f = 2300 + Math.random() * 1700, n = 2 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) tone(t + i * 0.085, 0.06, f * (0.9 + Math.random() * 0.3), f * (1.15 + Math.random() * 0.4), 0.055 * v, 'sine', 0.6); },
   quack: (t, v) => { for (let i = 0; i < 2; i++) { const o = t + i * 0.17; tone(o, 0.12, 470, 320, 0.12 * v, 'sawtooth'); noise(o, 0.11, 'bandpass', 1300, 900, 0.14 * v, 4); } },
   peep: (t, v) => tone(t, 0.07, 2700, 3400, 0.08 * v),
+  croak0: (t, v) => croak(t, v, 66), croak1: (t, v) => croak(t, v, 69), croak2: (t, v) => croak(t, v, 64), croak3: (t, v) => croak(t, v, 62), // the frogs at the lake: the family's four notes
   frog: (t, v) => { for (let i = 0; i < 3; i++) tone(t + i * 0.07, 0.06, 170, 135, 0.18 * v, 'square'); },
   dig: (t, v) => { noise(t, 0.22, 'lowpass', 900, 260, 0.42 * v, 0.7); noise(t + 0.12, 0.2, 'bandpass', 1500, 600, 0.14 * v, 0.8); },
   munch: (t, v) => { for (let i = 0; i < 2; i++) noise(t + i * 0.15, 0.08, 'bandpass', 1100, 650, 0.26 * v, 2.5); },

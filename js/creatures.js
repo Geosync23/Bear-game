@@ -581,12 +581,62 @@ MODELS.keeper = Object.assign({}, MODELS.hedgehog, { look: Object.assign({}, MOD
 // the old badger's grand-kits: the same animal at half the size
 MODELS.badgerkit = Object.assign({}, MODELS.badger, { look: Object.assign({}, MODELS.badger.look, { scale: ((MODELS.badger.look || {}).scale || 1) * 0.72 }) });
 
-// the lake's large animals, drawn from the deer: an old cow elk (big, grey-brown, pale about the muzzle), a cow moose (bigger, dark), her calf
+// the lake's large animals. The moose and her calf are still drawn from the deer; the elk has her own frame, below.
 {
   const D0 = MODELS.deer, sc = (D0.look && D0.look.scale) || 1, mk = (scale, fur, belly) => Object.assign({}, MODELS.doe, { look: Object.assign({}, D0.look, { scale: sc * scale }), ramps: Object.assign({}, D0.ramps, { fur, belly }) });
-  MODELS.elk = mk(1.42, ['#4a3a30', '#6e5a48', '#927a62', '#b49c80', '#d4c2a6'], ['#c8bca8', '#e6dccc', '#fffaf0']);
   MODELS.moose = mk(1.6, ['#241812', '#3a2618', '#523622', '#6e4a30', '#8a6444'], ['#5a4634', '#7a644c', '#9c866a']);
   MODELS.moosecalf = mk(0.8, ['#4a2e1c', '#6e4428', '#946038', '#b47e4c', '#d0a068'], ['#a88a62', '#d4bc90', '#f0e0bc']);
+}
+// The cow elk: her own frame. Tall on dark legs, deep in the chest, the long neck carried high under a dark shaggy mane;
+// a tawny body, a dark head with a pale muzzle and eye ring, big pale-lined ears, and the cream rump patch that marks her kind.
+// Poses: idle (breathing, an ear flicking), walk, graze (the neck swung right down, the muzzle at the ground).
+// MODELS.elkold is the matriarch: a little bigger, paler in the coat, grey about the face.
+// Her 'graze' is only half a bow: it is the pose she holds while the bear leans on her, and a head at the grass would be hidden behind the bear.
+{
+  const elk = old => (pose, ph) => {
+    const p = [], B = (...v) => p.push(v), a = ph * TAU, walk = pose === 'walk', graze = pose === 'graze';
+    const br = walk ? 0 : Math.sin(a) * 0.22, bob = walk ? Math.sin(a * 2) * 0.45 : 0, z = 16.4 + bob;
+    // legs: a dark forearm or thigh, a thin cannon bone, a hoof; the hind pair crooked at the hock
+    [[6.3, 2.3, 0, 0], [-7, -2.4, 0, 1], [6.3, -2.3, 0.5, 0], [-7, 2.4, 0.5, 1]].forEach(([fx, sy, off, hind]) => {
+      const th = a + off * TAU, sw = walk ? -Math.cos(th) * 3.4 : 0, lf = walk ? Math.max(0, Math.sin(th)) * 2.6 : 0, k = hind ? -1.1 : 0.2;
+      B(fx + sw * 0.25 + (hind ? 0.5 : 0), sy, 10.6 + lf * 0.4 + bob, hind ? 2.3 : 1.7, 1.6, 3.9, 'leg');
+      B(fx + sw * 0.55 + k, sy, 6.6 + lf * 0.7, 1.15, 1.1, 1.5, 'leg'); // knee, hock
+      B(fx + sw * 0.8 + k * 0.5, sy, 3.5 + lf, 0.85, 0.85, 3.3, 'leg');
+      B(fx + sw + 0.35, sy, 0.75 + lf, 1.15, 1, 0.8, 'dark');
+    });
+    // the body: haunch, barrel, a deep chest, the withers standing above the back
+    B(-6, 0, z + 0.5, 5.3, 4.3, 5, 'fur'); B(-0.6, 0, z, 8, 4.1, 4.5 + br * 0.5, 'fur'); B(4.8, 0, z - 0.4, 5.2, 4.4, 5.6 + br, 'fur');
+    B(4.2, 0, z + 3.8 + br, 3.6, 2.7, 2.3, 'fur');
+    B(0.4, 0, z - 3.4, 6.6, 3.2, 1.7, 'under'); // the belly, darker
+    B(-0.8, 0, z + 3.9, 6.4, 2.2, 1, 'light'); // light along the back
+    B(-9.5, 0, z + 1.5, 2.4, 3.5, 3.6, 'cream'); B(-11.7, 0, z + 1.4, 0.9, 1, 1.9, 'cream'); // rump patch, and the short tail on it
+    for (const s of [-1, 1]) B(-8.2, s * 2.9, z - 1.6, 2.2, 1.5, 2.6, 'cream');
+    // neck and head: g swings the whole neck down to the grass
+    const g = graze ? (old ? 0.5 + Math.sin(a) * 0.02 : 1 + Math.sin(a) * 0.035) : 0, nod = walk ? Math.sin(a * 2 + 0.9) * 0.5 : br * 0.8;
+    const sx = 7.4, sz = z + 2.2, hx = 12.6 + g * 3.6 + (walk ? 0.8 : 0), hz = 30.2 - g * 25.6 + nod + bob - (walk ? 1.6 : 0);
+    const N = (t, r, off = 0) => [sx + (hx - 1.2 - sx) * t + off * (1 - g * 0.6), sz + (hz - 0.6 - sz) * t - Math.sin(t * Math.PI) * g * 1.2];
+    for (const [t, r] of [[0.04, 3.9], [0.2, 3.65], [0.36, 3.35], [0.52, 3.05], [0.68, 2.75], [0.84, 2.5]]) { const [x, zz] = N(t, r); B(x, 0, zz, r * 0.92, r * 0.8, r, 'mane'); }
+    for (const [t, r] of [[0.16, 2.5], [0.3, 2.5], [0.44, 2.35], [0.58, 2.1], [0.72, 1.8]]) { const [x, zz] = N(t, r); B(x + 1.9 - g * 0.6, 0, zz - 1.7 - g * 0.8, r * 0.8, r * 0.72, r, 'shag'); } // the mane hanging under her throat
+    B(8.6, 0, z - 1.6, 2.6, 3, 3.2, 'mane'); // and running down onto the chest
+    const pt = g * 0.95, cp = Math.cos(pt), sp = Math.sin(pt);
+    const H = (dx, dy, dz, rx, ry, rz, r, tag) => B(hx + dx * cp + dz * sp, dy, hz + dz * cp - dx * sp, rx * cp + rz * sp, ry, rz * cp + rx * sp, r, tag);
+    H(0, 0, 0, 3, 2.25, 2.35, 'head'); H(3.1, 0, -0.9, 2.9, 1.55, 1.5, 'head');
+    H(5, 0, -1.3, 1.7, 1.45, 1.3, 'muzzle'); H(3.6, 0, -2.1, 2, 1.1, 0.7, 'cream'); // pale muzzle and chin
+    H(6.4, 0, -0.9, 0.75, 0.9, 0.7, 'dark');
+    const fl = !walk && !graze && Math.sin(a * 2) > 0.8 ? 1 : 0; // one ear flicks now and then
+    for (const s of [-1, 1]) {
+      H(0.95, s * 1.75, 0.75, 1.15, 0.75, 1.1, 'cream'); H(1.1, s * 2.15, 0.8, 0.6, 0.55, 0.6, 'dark', 'eye');
+      const e = s > 0 ? fl : 0, ex = -2.3 - e * 0.9, ey = s * (3 + e * 0.5), ez = 2.3 - e * 0.7;
+      H(ex, ey, ez, 1, 1.8, 1.5, 'head'); H(ex + 0.55, ey + s * 0.25, ez + 0.1, 0.6, 1.25, 1.05, 'cream');
+    }
+    return p;
+  };
+  const R = { fur: ['#5a3a20', '#80572e', '#a47640', '#c09458', '#d6b274'], light: ['#a47640', '#c69c5e', '#dcba7c'], under: ['#3a2416', '#553622', '#74502f'],
+    mane: ['#20130c', '#352014', '#4c2f1d', '#66432a'], shag: ['#170d08', '#2a180f', '#3f2617'], head: ['#2a190f', '#44291a', '#603d26', '#7c5436'], muzzle: ['#8a7458', '#c4b08c', '#ece0c0'],
+    leg: ['#1c110b', '#301d13', '#47301f'], cream: ['#b9a67e', '#e4d6b0', '#fff6dc'], dark: ['#110b08', '#1a110d', '#281a14'] };
+  MODELS.elk = { box: [96, 92, 48, 70], out: '#22140d', frames: 8, look: { fur: 'noise', furAmt: 0.14, scale: 1.5 }, ramps: R, build: elk(false) };
+  MODELS.elkold = Object.assign({}, MODELS.elk, { look: { fur: 'noise', furAmt: 0.16, scale: 1.62 }, build: elk(true),
+    ramps: Object.assign({}, R, { fur: ['#644c36', '#886a48', '#a8895e', '#c4a67c', '#dabf98'], light: ['#a8895e', '#caae84', '#e0c8a2'], head: ['#34241a', '#503a2a', '#6e5440', '#8c7058'], muzzle: ['#a09684', '#d6cebc', '#f6f0e2'], cream: ['#c2b494', '#ece2c6', '#fffaec'], mane: ['#281a12', '#3e2a1c', '#563c2a', '#705440'] }) });
 }
 // the way down: an old grey wolf (the fox's frame, bigger and grey), a hare caught between coats, the yellow songbird of the first morning
 // The old wolf: his own frame. Long legs, long muzzle, pale chest and muzzle, a darker saddle; head and tail carried low.

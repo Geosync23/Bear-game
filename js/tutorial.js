@@ -77,9 +77,9 @@ export function install(G) {
   tip('stand', 'Hold on her to stand up and look around.', () => T.age > 40, () => noted('stand'), 10);
   tip('sleep', 'Find a place to sleep.', () => G.day && G.day.t > 0.66, () => G.day && G.day.phase === 'night', 12, 14);
   // the first time an animal with a story speaks: a gold ring round the bubble means it is worth staying
-  const story = () => G.events && (G.events.list || []).some(E => !E.done && (E.actors || []).some(a => !a.hidden && dist(a.x, a.y, b.x, b.y) < 80));
+  const story = () => G.events && (G.events.list || []).some(E => !E.done && !E.def.quiet && (E.actors || []).some(a => !a.hidden && dist(a.x, a.y, b.x, b.y) < 80));
   // gold bubbles, explained twice and never again: two pages at the first story, one line at the second
-  const storyId = () => { const E = G.events && (G.events.list || []).find(E => !E.done && (E.actors || []).some(a => !a.hidden && dist(a.x, a.y, b.x, b.y) < 80)); return E ? G.area + ':' + E.def.id : null; };
+  const storyId = () => { const E = G.events && (G.events.list || []).find(E => !E.done && !E.def.quiet && (E.actors || []).some(a => !a.hidden && dist(a.x, a.y, b.x, b.y) < 80)); return E ? G.area + ':' + E.def.id : null; };
   let story1 = null; try { story1 = localStorage.getItem('bear-story1'); } catch (e) { /* fine */ }
   const tipOver = id => { const t = T.tips.find(x => x.id === id); return !!t && t.over; };
   tip('listen1', 'Gold speech bubbles mark a story. Stay a while and it unfolds.', () => { const id = storyId(); if (id && !story1) { story1 = id; try { localStorage.setItem('bear-story1', id); } catch (e) { /* fine */ } } return !!id; }, () => false, 6, 0.3);
