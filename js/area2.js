@@ -8,6 +8,7 @@
 import { clamp, hash2 } from './util.js';
 import { OLD_FOREST } from './areas2.js';
 
+const HLOG = [654, 2086]; // the hollow log, hard by the trail a little way into the forest
 // The places these stories happen have to be seen: keep the tall trees off them (a tree hides what is
 // north of it), and the undergrowth off the things you are asked to touch. Done here, before any world is built.
 {
@@ -19,7 +20,8 @@ import { OLD_FOREST } from './areas2.js';
  [sp.foxDen[0], sp.foxDen[1] + 62, 62], [sp.fernDell[0] + 26, sp.fernDell[1] + 62, 58],
     [W.exits[0].x, W.exits[0].y + 150, 70], [W.exits[0].x - 30, W.exits[0].y + 96, 50],
     [sp.giants[0] - 34, sp.giants[1] + 62, 64], [sp.giants[0] - 34, sp.giants[1] + 96, 70], [sp.giants[0] - 100, sp.giants[1] + 80, 56], [sp.giants[0] + 30, sp.giants[1] + 110, 60], [sx(1240) - 30, 1300, 60], [300, 2410, 64], [sx(430) - 44, 468, 60], [sx(430) - 44, 500, 60]);
-  (W.open = W.open || []).push([dx - 54, dy + 54, 34], [dx - 20, dy + 78, 16], [dx - 34, dy + 10, 26], [P[0] - pd[2] - 24, P[1] - 10, 46], [P[0] - pd[2] - 20, P[1] + 34, 30], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26], [sx(1240) - 26, 1242, 14], [300, 2336, 18], [sx(430) - 44, 432, 16]);
+  W.clear.push([HLOG[0] - 4, HLOG[1] + 50, 74], [HLOG[0] - 40, HLOG[1] + 84, 44]); // the hollow log by the trail
+  (W.open = W.open || []).push([HLOG[0], HLOG[1], 30], [dx - 54, dy + 54, 34], [dx - 20, dy + 78, 16], [dx - 34, dy + 10, 26], [P[0] - pd[2] - 24, P[1] - 10, 46], [P[0] - pd[2] - 20, P[1] + 34, 30], [P[0] + pd[2] + 14, P[1] + 6, 16], [sp.honeyTree[0], sp.honeyTree[1] + 14, 26], [sx(1240) - 26, 1242, 14], [300, 2336, 18], [sx(430) - 44, 432, 16]);
 }
 
 const TAU = Math.PI * 2;
@@ -565,6 +567,150 @@ const HONEY = {
 
 
 // ================================================================================================
+// A cub's own moment: Bramble and the hollow log. A squirrel scolds from her log beside the trail,
+// goes in one end and out the other; Bramble goes in after her and does not come out. His back end
+// does all the talking. The mother puts her shoulder to the log (touch it) and he comes loose.
+// Plain bubbles: this is not a story, it is a thing that happened to Bramble.
+function plain(E, e, lines, o = {}) { // E.say, without the gold ring
+  let at = o.delay || 0, said = 0;
+  for (const l of [].concat(lines)) { if (typeof l === 'number') { at += l; continue; } at = E.G.say(e, l, { delay: at + (said ? 0.3 : 0), ring: false, dur: clamp(1.2 + l.length * 0.07, 1.4, 5) }); said = 1; }
+  E.talk = Math.max(E.talk, at); if (E.G.hush) E.G.hush(at + 3); return at;
+}
+function drawHollow(ctx, sx, sy) {
+  const x = Math.round(sx + (this.of.jx || 0)), y = Math.round(sy - (this.y - this.of.y));
+  // drawn twice: whole, and then (in front of whoever is in it) everything but the near half of the mouth
+  if (this.cover) { ctx.save(); ctx.beginPath(); ctx.rect(x - 24, y - 16, 42, 20); ctx.clip(); }
+  px(ctx, x - 21, y - 12, 40, 12, '#2a1810');                                  // outline
+  px(ctx, x - 20, y - 11, 38, 10, '#6c4a2a'); px(ctx, x - 20, y - 11, 38, 2, '#a07a44'); px(ctx, x - 20, y - 9, 38, 1, '#8a6238'); px(ctx, x - 20, y - 3, 38, 2, '#4a3018');
+  for (const [bx, bl] of [[-16, 7], [-5, 10], [8, 6]]) px(ctx, x + bx, y - 7, bl, 1, '#4a3018');   // bark
+  for (const [bx, bl] of [[-12, 5], [2, 7]]) px(ctx, x + bx, y - 5, bl, 1, '#553a20');
+  px(ctx, x - 15, y - 12, 9, 2, '#5c8a34'); px(ctx, x - 13, y - 13, 5, 1, '#7aa844'); px(ctx, x + 1, y - 12, 6, 1, '#5c8a34'); // moss on top
+  px(ctx, x - 22, y - 10, 2, 8, '#2a1810'); px(ctx, x - 21, y - 9, 1, 6, '#4a3018');                // the far end, in shadow
+  // the near end: a ring of pale wood round the dark
+  for (let j = -6; j <= 6; j++) { const hw = Math.round(4.6 * Math.sqrt(1 - (j / 6.6) ** 2)); px(ctx, x + 18 - hw, y - 6 + j, hw * 2 + 1, 1, '#2a1810'); }
+  for (let j = -5; j <= 5; j++) { const hw = Math.round(3.6 * Math.sqrt(1 - (j / 5.6) ** 2)); px(ctx, x + 18 - hw, y - 6 + j, hw * 2 + 1, 1, j < -2 ? '#e0c080' : '#c9a36a'); }
+  for (let j = -4; j <= 4; j++) { const hw = Math.round(2.3 * Math.sqrt(1 - (j / 4.4) ** 2)); px(ctx, x + 18 - hw, y - 6 + j, hw * 2 + 1, 1, '#140c08'); }
+  if (this.cover) ctx.restore();
+}
+const HOLLOW = {
+  id: 'hollowlog', quiet: true, first: 'wait', leave: 250, back: 110,
+  home: E => E.L,
+  setup(E) {
+    const L = E.L = { x: HLOG[0], y: HLOG[1] };
+    E.log = { k: 3, x: L.x, y: L.y - 1, jx: 0, draw: drawHollow }; E.log.of = E.log; E.cover = { k: 3, x: L.x, y: L.y + 0.6, of: E.log, cover: true, draw: drawHollow };
+    E.mouth = { x: L.x + 22, y: L.y };                  // where a cub goes in (and stops)
+    E.shove = { x: L.x - 34, y: L.y + 1 };                  // where she stands to put her shoulder to it
+    E.sq = E.actor('squirrel', L.x - 9, L.y - 1, { sh: 0, bh: 22, voice: 'squirrel', z: 11, yaw: 0.5 });
+    E.heaves = 0; E.hv = 0; E.wob = 0; E.self = 0; E.cool = 0; E.nagT = 0; E.sqT = 0;
+  },
+  // the squirrel goes somewhere at a hop; z is her height off the ground (the top of the log is 11)
+  hop(E, x, y, z, dt, sp = 70) { const q = E.sq, there = E.walk(q, x, y, sp, dt); q.z += clamp(z - q.z, -dt * 60, dt * 60); q.pose = there ? null : 'walk'; return there && Math.abs(q.z - z) < 1; },
+  // he is in the log to the shoulders: only the back half of him shows, and it is busy
+  hold(E, out = 0) { const c = E.w.cubs[0], m = E.mouth; c.x = m.x + out; c.y = m.y; c.z = 0; c.yaw = Math.PI; c.lead = { x: c.x, y: c.y }; c.leadBy = 'log'; c.called = 0; c.stray = null; c.pose = 'dig'; c.poseBy = 'log'; },
+  // Moss, at the bottom of all this, with his head on one side
+  moss(E) { const c = E.w.cubs[1], m = E.mouth; if (c.called > 0) return; if (leadCub(c, m.x - 15, m.y + 15, 'log')) { if (d2(c.x, c.y, c.lead.x, c.lead.y, E.w.ysc) < 5) { c.pose = 'sit+peer'; c.poseBy = 'log'; c.yaw = Math.atan2((m.y - c.y) / E.w.ysc, m.x - c.x); } else if (c.poseBy === 'log') { c.pose = null; c.poseBy = null; } } },
+  cam(E, on = true) { const w = E.w, B = w.bear; if (on && E.dist(E.L) < 90) { w.camWant = { x: (E.L.x + 6 - B.x) * 0.85, y: (E.L.y - 4 - B.y) * 0.5, k: 1.6 }; E.camOn = true; } else if (E.camOn) { w.camWant = null; E.camOn = false; } },
+  pop(E) { const c = E.w.cubs[0], G = E.G; G.sfx('thump', { x: c.x, y: c.y, vol: 0.6 }); G.sfx('squeak', { x: c.x, y: c.y }); if (G.fx) { G.fx.dust(E.mouth.x, E.mouth.y, 5); G.fx.burst(E.mouth.x, E.mouth.y - 6, 'leaf', 8, 6); } E.wob = 1; },
+  away(E) { // she has walked on: he finds he can manage after all, and comes after her
+    release(E); E.want = false; HOLLOW.cam(E, false);
+    if (E.state === 'stuck') { E.self = 0.01; hush(E, E.sq); }
+    else if (E.state === 'scold') { freeCubs(E, 'log'); E.sq.hidden = false; E.sq.x = E.L.x - 9; E.sq.y = E.L.y - 1; E.sq.z = 11; E.cool = 25; E.go('wait'); }
+    else if (E.state === 'out') { freeCubs(E, 'log'); E.done = true; E.go('after'); }
+  },
+  idle(E, dt) {
+    if (E.cool > 0) E.cool -= dt;
+    // she is walking on without him: the log says so, at the top of its voice, before he gives up and gets himself out
+    if (E.ping > 0) E.ping -= dt * 0.8;
+    if (E.state === 'stuck' && !E.gone && !E.self && E.dist(E.L) > 120) { const c = E.w.cubs[0], B = E.w.bear; E.cryT = (E.cryT || 0) - dt;
+      if (E.cryT < 0) { E.cryT = 1.9; E.ping = 1; E.G.sfx('squeak', { x: B.x + clamp((c.x - B.x) * 0.5, -120, 120), y: B.y + clamp((c.y - B.y) * 0.5, -60, 60), vol: 1 }); if (E.once('left')) { hush(E, E.sq); plain(E, E.sq, ['Bear! BEAR!', 'You have left one in my log!']); } } } else E.cryT = 0.4;
+    if (E.wob > 0) { E.wob = Math.max(0, E.wob - dt * 2.2); E.log.jx = Math.round(Math.sin(E.w.t * 34) * E.wob * 1.6); } else E.log.jx = 0;
+    if (E.self > 0) { // getting himself out, since nobody is watching
+      E.self += dt; const c = E.w.cubs[0];
+      if (E.self < 1.5) { HOLLOW.hold(E, Math.sin(E.self * 22) * 0.8); E.wob = Math.max(E.wob, 0.5); }
+      else { HOLLOW.pop(E); c.x = E.mouth.x + 3; c.y = E.mouth.y + 9; E.self = 0; freeCubs(E, 'log'); c.rush = true; plain(E, E.sq, ['Oh, NOW he can do it.'], { delay: 0.4 }); E.done = true; E.go('after'); }
+    }
+  },
+  states: {
+    wait: { // on her log, with a cone, minding everybody's business
+      update(E, dt) {
+        const q = E.sq, B = E.w.bear, d = E.dist(E.L); q.pose = d < 200 ? 'alert' : null; if (d < 200) E.face(q, B.x, B.y, dt);
+        if (d < 124 && E.cool <= 0 && !B.lock && !E.G.intro && !E.sys.busy && E.onScreen(q)) E.go('scold');
+      },
+    },
+    scold: { // she says the wrong thing to the wrong cub
+      live: true,
+      enter(E) { plain(E, E.sq, ['Mine! My log!', 'Keep walking!'], { delay: 0.2 }); E.G.sfx('squeak', { x: E.w.cubs[0].x, y: E.w.cubs[0].y, vol: 0.7 }); E.in = 0; },
+      update(E, dt) {
+        const c = E.w.cubs[0], q = E.sq, m = E.mouth, dc = d2(c.x, c.y, m.x + 6, m.y + 1, E.w.ysc);
+        takeCub(c, m.x + 6, m.y + 1, 'log'); c.stray = null; HOLLOW.moss(E);
+        if (!E.in) { q.pose = 'alert'; E.face(q, c.x, c.y, dt); if (dc < 34 || E.t > 6) { E.in = E.t; plain(E, q, ['Eep!']); } }
+        else if (!q.hidden && HOLLOW.hop(E, m.x - 4, m.y + 1, 3, dt, 90)) { q.hidden = true; E.G.sfx('rustle', { x: m.x, y: m.y, vol: 0.5 }); } // in at this end
+        if (E.in && q.hidden && (dc < 5 || E.t > E.in + 4)) E.go('stuck');
+      },
+    },
+    stuck: {
+      live: true,
+      enter(E) { const G = E.G, m = E.mouth; HOLLOW.hold(E); G.sfx('thump', { x: m.x, y: m.y, vol: 0.7 }); if (G.fx) G.fx.dust(m.x + 4, m.y + 1, 4); E.wob = 1; E.heaves = 0; E.hv = 0; E.want = false; E.told = false; E.nagT = 0; E.nag = 0; E.sqT = 1.2; },
+      update(E, dt) {
+        const G = E.G, w = E.w, B = w.bear, q = E.sq, c = w.cubs[0], L = E.L, S = E.shove;
+        HOLLOW.cam(E); const called = c.called > 0; HOLLOW.hold(E, E.heaves * 2 + (E.hv > 0 && E.hv < 0.45 ? 1 : 0)); HOLLOW.moss(E);
+        if (called && E.once('call')) plain(E, q, ['He hears you. He cannot come.']);
+        // out at the other end, and up on top to see what she has caught
+        if (q.hidden && E.t > 0.8) { q.hidden = false; q.x = L.x - 24; q.y = L.y + 1; q.z = 2; }
+        if (!q.hidden && HOLLOW.hop(E, L.x - 9, L.y - 1, 11, dt, 60)) { q.pose = E.talking ? 'alert' : null; E.face(q, E.hv > 0 || !E.told ? c.x : B.x, E.hv > 0 || !E.told ? c.y : B.y, dt);
+          if (E.once('ha')) { hush(E, q); plain(E, q, ['Ha!', 0.5, '...Oh.', 'He is stuck in MY log.'], { delay: 0.2 }); }
+          else if (!E.talking && !E.told) { E.told = true; plain(E, q, ['Give it a shove, bear.', 'Put your shoulder to the log.']); } }
+        // the back half of a cub, objecting
+        E.sqT -= dt; if (E.sqT < 0) { E.sqT = 2.1 + (E.heaves ? 0 : 0.9); G.sfx('squeak', { x: c.x, y: c.y, vol: 0.45 }); if (G.fx) G.fx.dust(c.x + 5, c.y + 1, 2); E.wob = Math.max(E.wob, 0.45); }
+        // her shoulder to it: one touch, one heave
+        if (E.want && Math.hypot(B.tx - S.x, B.ty - S.y) > 4 && E.hv <= 0) E.want = false;      // she was sent somewhere else
+        if (E.want && E.hv <= 0 && !B.lock && at(w, S.x, S.y, 9)) { E.want = false; E.hv = 0.95; E.mine = true; B.lock = true; B.go = false; B.pose = 'heave'; B.yawT = 0; G.sfx('huff', { x: B.x, y: B.y, vol: 0.6 }); }
+        if (E.hv > 0) {
+          const h0 = E.hv; E.hv -= dt; B.go = false;
+          if (h0 >= 0.45 && E.hv < 0.45) { E.heaves++; E.wob = 1; E.nagT = 0; G.sfx('thump', { x: L.x, y: L.y, vol: 0.8 }); G.sfx('squeak', { x: c.x, y: c.y, vol: 0.8 }); if (G.fx) { G.fx.dust(L.x - 14, L.y + 1, 4); G.fx.burst(L.x, L.y - 10, 'leaf', 4, 8); }
+            if (E.heaves < 3) { hush(E, q); plain(E, q, [['Not THAT hard! I live in there.'], ['Again! He is coming loose!']][E.heaves - 1]); } }
+          if (E.hv <= 0) { release(E); if (E.heaves >= 3) { E.go('out'); return; } }
+        }
+        E.nagT += dt; if (E.told && E.nagT > 13 && !E.talking && E.hv <= 0 && E.nag < 3) { E.nagT = 0; E.nag++; plain(E, q, [E.heaves ? 'Again, bear! Shove it again!' : ['The log, bear! Touch the log!', 'He is not coming out by himself.', 'Your shoulder. The log. Now, please.'][E.nag - 1]]); }
+      },
+    },
+    out: { // backwards, at speed, with half the inside of the log on his head
+      live: true,
+      enter(E) { const q = E.sq; HOLLOW.pop(E); hush(E, q); plain(E, q, ['Out! Good.', 'And he stays out.', 1.1, '...He may look. From there.'], { delay: 0.7 }); },
+      update(E, dt) {
+        const G = E.G, w = E.w, c = w.cubs[0], ms = w.cubs[1], m = E.mouth, q = E.sq, u = clamp(E.t / 0.5, 0, 1);
+        HOLLOW.cam(E); c.x = m.x + 4 - u * 2; c.y = m.y + 1 + u * 10; c.z = Math.sin(u * Math.PI) * 8; c.lead = { x: c.x, y: c.y }; c.leadBy = 'log'; c.called = 0; c.yaw = u < 1 ? Math.PI : 2.6; c.pose = u < 1 ? 'lie' : E.t < 3.6 ? 'sit+dizzy' : 'sit'; c.poseBy = 'log';
+        if (u >= 1 && E.once('land')) { G.sfx('thump', { x: c.x, y: c.y, vol: 0.5 }); if (G.fx) { G.fx.dust(c.x, c.y, 4); G.fx.burst(c.x, c.y - 9, 'star', 3, 8); } }
+        // Moss comes and has a look at him, close up
+        if (ms.called <= 0 && leadCub(ms, m.x - 9, m.y + 14, 'log')) { if (d2(ms.x, ms.y, ms.lead.x, ms.lead.y, w.ysc) < 9) { ms.pose = E.t < 3.4 ? 'nuzzL' : 'sit'; ms.poseBy = 'log'; ms.yaw = Math.atan2((c.y - ms.y) / w.ysc, c.x - ms.x); } else if (ms.poseBy === 'log') { ms.pose = null; ms.poseBy = null; } }
+        HOLLOW.hop(E, E.L.x - 9, E.L.y - 1, 11, dt); q.pose = E.talking ? 'alert' : null; E.face(q, c.x, c.y, dt);
+        if (E.t > 2 && E.once('heart')) { if (G.fx) { G.fx.heart(c.x, c.y, 12); G.fx.heart(w.bear.x, w.bear.y, 24); } G.note('hollowlog', 'Bramble and the hollow log'); if (G.needs) for (const n of ['bramble', 'moss']) G.needs.add(n, 'fear', -0.3); if (G.music) G.music('nod'); }
+        if (E.t > 6.5 || (E.t > 5 && !E.talking)) { HOLLOW.cam(E, false); freeCubs(E, 'log'); E.done = true; E.sT = 12; E.go('after'); }
+      },
+    },
+    after: { // her log again. She keeps an eye on that one
+      update(E, dt) { const q = E.sq, c = E.w.cubs[0]; q.hidden = false; HOLLOW.hop(E, E.L.x - 9, E.L.y - 1, 11, dt); const near = d2(c.x, c.y, E.L.x, E.L.y, E.w.ysc) < 44; q.pose = near ? 'alert' : null; if (near) E.face(q, c.x, c.y, dt);
+        E.sT = (E.sT || 0) - dt; if (near && E.sT < 0 && E.flags.heart && E.onScreen(q) && !E.talking && E.once('no')) plain(E, q, ['No. NO.', 'From THERE.']); },
+    },
+  },
+  tap(E, wx, wy) {
+    const L = E.L, B = E.w.bear, S = E.shove;
+    if (E.state !== 'stuck' || E.gone || Math.abs(wx - (L.x + 4)) > 36 || wy < L.y - 30 || wy > L.y + 10) return false;
+    if (B.lock || E.hv > 0) return true;
+    E.want = true; goTo(B, S.x, S.y); return true;
+  },
+  things(E, out) { out.push(E.log, E.cover); },
+  overlay(E, ctx, view) {
+    if (E.ping > 0 && E.state === 'stuck') { // a squeak you can see, at the edge of the view on his side
+      const w = E.w, B = w.bear, c = w.cubs[0], a = Math.atan2((c.y - B.y) / w.ysc, c.x - B.x), [bx, by] = view.fine(B.x, B.y - 8), r0 = Math.min(view.W * 0.42, 60);
+      for (let k = 0; k < 3; k++) { const rr = r0 + k * 5 + (1 - E.ping) * 8; ctx.globalAlpha = E.ping * (0.9 - k * 0.25); for (let i = -4; i <= 4; i++) { const aa = a + i * 0.06; px(ctx, bx + Math.cos(aa) * rr, by + Math.sin(aa) * rr * 0.7, 1, 1, '#fff6c0'); } }
+      ctx.globalAlpha = 1;
+    }
+    if (E.state === 'stuck' && (E.told || E.t > 4) && !E.gone && E.hv <= 0 && !E.w.bear.lock) ring(ctx, view, E.L.x + 8, E.L.y - 6, 14);
+  },
+};
+
+// ================================================================================================
 // The ones who only talk. No task: stay near and they go on, a few bubbles at a time; sit down and
 // there is more. Each knows something particular about the lake, the mountain, who went up this year.
 function teller(o) {
@@ -709,6 +855,7 @@ export function install(G) {
   if (G.area !== 'old-forest' || !G.events || !G.events.add) return;
   const sp = G.spots || {}, ev = G.events;
   if (sp.wake) ev.add(JAY);
+  ev.add(HOLLOW);
   if (sp.dam) ev.add(BEAVER);
   if (sp.pool) ev.add(OTTERS);
   if (sp.honeyTree) ev.add(HONEY);

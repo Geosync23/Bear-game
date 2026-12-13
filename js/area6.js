@@ -441,31 +441,59 @@ export function install(G) {
   // Lost at dusk. Bramble is gone. Her nose loses the trail on the wet leaves; Moss picks it up, and leads.
   let lt = null;
   { let bd = 1e9; for (const tr of w.trees) { const d = Math.hypot(tr.x - (stp.x - 86), tr.y - (stp.y + 34)); if (d < bd && Math.hypot(tr.x - stp.x, tr.y - stp.y) > 44 && w.inside(tr.x - 15, tr.y + 9) > 8 && w.kindAt(tr.x - 15, tr.y + 9) !== 2) { bd = d; lt = tr; } } }
+  // the way Moss leads: short hops from where he is to the foot of the tree. Below the neck of the valley (the last stretch
+  // before the gap) the only way is back up the trail, so the first hops keep to it
+  const tr0 = (w.S.world.paths || [])[0] || [], ex0 = (w.S.world.exits || [])[0], neck = ex0 ? ex0.y - 200 : 1e9;
+  const trailX = y => { for (let i = 0; i < tr0.length - 1; i++) { const a = tr0[i], c = tr0[i + 1]; if ((y - a[1]) * (y - c[1]) <= 0) return a[0] + (c[0] - a[0]) * ((y - a[1]) / ((c[1] - a[1]) || 1)); } return tr0.length ? tr0[tr0.length - 1][0] : 700; };
+  const route = m0 => {
+    const end = { x: lt.x - 18, y: lt.y + 12 }, pts = [];
+    let from = m0; if (m0.y > neck) { for (let y = m0.y - 44; y > neck - 40; y -= 44) pts.push(ground(trailX(y), y)); if (pts.length) from = pts[pts.length - 1]; }
+    const n = Math.max(2, Math.ceil(Math.hypot(end.x - from.x, end.y - from.y) / 95));
+    for (let i = 1; i <= n; i++) pts.push(i === n ? end : ground(from.x + (end.x - from.x) * i / n, from.y + (end.y - from.y) * i / n));
+    return pts;
+  };
   if (lt) { w.trees = w.trees.filter(tr => tr === lt || !(Math.abs(tr.x - lt.x) < 40 && tr.y > lt.y && tr.y < lt.y + 80)); G.events.add({
     id: 'lost', first: 'wait',
     setup(E) { E.i = 0; E.wp = []; },
-    idle(E) {
+    idle(E, dt) {
       if (E.state === 'wait' || E.state === 'after' || E.state === 'down') return;
       const c = w.cubs[0];
+      // at the way out with one cub: she does not go, and somebody says why
+      const ex = (w.S.world.exits || [])[0]; if (ex && dist(b, ex) < ex.r + 12 && E.once('gap')) { hareSay(['Not without the loud one, bear.', 'The small one knows where. Follow him.'], { delay: 0.2 }); G.sfx('squeak', { x: w.cubs[1].x, y: w.cubs[1].y, vol: 0.8 }); }
+      // nobody is kept here for ever: if she will not look, he gets himself down in the end and comes after her
+      E.lostT = (E.lostT || 0) + (dt || 0); if (E.lostT > 240) { c.z = 0; free(c, 'lost'); free(w.cubs[1], 'lostM'); c.rush = true; F.lostOn = false; G.noTips = false; E.done = true; E.go('after'); return; }
       if (!E.up) { c.lead = { x: lt.x + 2, y: lt.y + 3 }; c.leadBy = 'lost'; if (!E.onScreen(c, -20) || dist(c, c.lead) < 10 || E.t > 14) E.up = true; }
       if (E.up) { c.x = lt.x + 3; c.y = lt.y + 2; c.z = 30; c.lead = { x: c.x, y: c.y }; c.leadBy = 'lost'; c.pose = 'sit'; c.poseBy = 'lost'; c.yaw = 1.6; }
     },
     states: {
-      wait: { update(E) { if (!G.intro && !G.events.busy && !b.lock && w.t > 20 && (b.y > 2160 || (D && D.t > 0.74 && b.y > 1500)) && dist(b, lt) > 150 && (geeseT < 0 || geeseT > 62)) { F.lostOn = true; E.go('gone'); } } },
+      // It used to begin at y 2160, twelve seconds' walk from the way out: a family that kept walking was through the gap before
+      // anyone had noticed he was missing. Now it begins as the trail comes out below the wolf's turning (y 1990), with a long
+      // stretch of trail still ahead; and the way out is not taken while a cub is missing (G.noLeave, below).
+      wait: { update(E) {
+        const th = G.events.by.thin, hungry = th && (th.state === 'give' || (th.state === 'lag' && dist(b, rt) < 200));
+        if (!G.intro && !G.events.busy && !b.lock && !hungry && w.t > 20 && (b.y > 1990 || (D && D.t > 0.74 && b.y > 1500)) && dist(b, lt) > 150 && (geeseT < 0 || geeseT > 62)) { F.lostOn = true; E.lostT = 0; E.go('gone'); }
+      } },
       gone: {
         update(E, dt) {
-          if (E.t > 7 && E.once('n1')) { hareSay(['Wait.', 'Where is the loud one?'], { delay: 0.1 }); G.noTips = true; }
-          if (E.t > 12 && !b.moving) { E.go('nose'); }
-          if (E.t > 26) E.go('nose');
+          if (E.t > 5 && E.once('n1')) { hareSay(['Wait.', 'Where is the loud one?'], { delay: 0.1 }); G.noTips = true; }
+          if (E.t > 9 && !b.moving) { E.go('nose'); }
+          if (E.t > 16) E.go('nose');
         },
       },
       nose: {
         enter(E) { b.fid = { base: 'idle', k: 'sniff', t: 0, dur: 1.8 }; if (G.fx) G.fx.puff(b.x + Math.cos(b.yaw) * 15, b.y, 13); hareSay(['She has it.', 0.9, 'No. It goes thin on the wet leaves.'], { delay: 0.8 }); },
-        update(E, dt) { if (E.t > 6.5) { const m = w.cubs[1]; G.sfx('squeak', { x: m.x, y: m.y, vol: 0.8 }); hareSay(['Look at the small one.', 'He has something. Follow him.'], { delay: 0.6 }); const m0 = { x: m.x, y: m.y }, end = { x: lt.x - 18, y: lt.y + 12 }, n = Math.max(2, Math.ceil(Math.hypot(end.x - m0.x, end.y - m0.y) / 95)); E.wp = []; for (let i = 1; i <= n; i++) { const g = i === n ? end : ground(m0.x + (end.x - m0.x) * i / n, m0.y + (end.y - m0.y) * i / n); E.wp.push(g); } E.i = 0; E.go('lead'); } },
+        update(E, dt) { if (E.t > 6.5) { const m = w.cubs[1]; G.sfx('squeak', { x: m.x, y: m.y, vol: 0.8 }); hareSay(['Look at the small one.', 'He has something. Follow him.'], { delay: 0.6 }); E.wp = route({ x: m.x, y: m.y }); E.i = 0; E.go('lead'); } },
       },
       lead: { // a cub leading his mother: he trots ahead, stops, looks back, waits for her
         update(E, dt) {
           const m = w.cubs[1], p = E.wp[E.i]; m.lead = { x: p.x, y: p.y }; m.leadBy = 'lostM'; m.called = 0;
+          // she has not followed (or has walked on out of sight of him): he runs back to fetch her, says so, and sets off again
+          const dm = dist(b, m); E.farT = dm > 150 || E.fetch ? (E.farT || 0) + dt : Math.min(0, E.farT || 0);
+          if (!E.fetch && E.farT > 2.5) E.fetch = true;
+          if (E.fetch) { const a = Math.atan2((p.y - b.y) / ysc, p.x - b.x); m.lead = { x: b.x + Math.cos(a) * 24, y: b.y + Math.sin(a) * 24 * ysc };
+            if ((m.y > neck - 60 || b.y > neck - 60) && Math.abs(b.y - m.y) > 50) { const y = m.y + Math.sign(b.y - m.y) * 36; m.lead = { x: trailX(y), y }; } // through the neck of the valley by the trail, as she came if (m.poseBy === 'lostM') { m.pose = null; m.poseBy = null; }
+            if (dm < 44) { E.fetch = false; E.farT = -7; E.wp = route({ x: m.x, y: m.y }); E.i = 0; G.sfx('squeak', { x: m.x, y: m.y, vol: 0.9 }); if (G.fx) G.fx.burst(m.x, m.y - 8, 'star', 3, 8); }
+            return; }
           const there = dist(m, p) < 9;
           if (there) { m.pose = 'sit'; m.poseBy = 'lostM'; m.yaw = Math.atan2((b.y - m.y) / ysc, b.x - m.x); if (dist(b, m) < 52) { if (E.i < E.wp.length - 1) { E.i++; m.pose = null; G.sfx('squeak', { x: m.x, y: m.y, vol: 0.4 }); if (G.fx && E.i % 2) G.fx.puff(m.x + 6, m.y, 8); } else E.go('found'); } }
           else if (m.poseBy === 'lostM') { m.pose = null; m.poseBy = null; }
@@ -487,7 +515,7 @@ export function install(G) {
           if (E.t > 6.5) { b.pose = null; free(c, 'lost'); free(m, 'lostM'); soothe(); F.lost = true; F.lostOn = false; G.noTips = false; G.nightOwl = 'The small one led today. Did you see?'; G.note('lost', 'Lost at dusk'); E.done = true; E.go('after'); }
         },
       },
-      after: {},
+      after: { update(E) { if (E.once('fr')) { free(w.cubs[0], 'lost'); free(w.cubs[1], 'lostM'); } } },
     },
     tap(E, wx, wy) {
       if (E.state !== 'found' || b.lock) return false;
@@ -502,6 +530,7 @@ export function install(G) {
   }); }
 
   Object.assign(F, { oaks, tree: lt, stump: stp, pile: mp, root: rt });
+  G.noLeave = () => !!F.lostOn;   // the family does not go through the gap one cub short
   // ============================================================================================
   // The way out. The last word on this side of the mountain.
   const wy0 = ground(sp.way[0] + 40, sp.way[1] - 30);

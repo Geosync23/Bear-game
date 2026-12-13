@@ -374,7 +374,7 @@ export function install(G) {
   const WB = { x: stones[0].x - 22, y: stones[0].y + 4 }, EB = { x: stones[5].x + 22, y: stones[5].y + 2 }, SIT = { x: TN.x - 62, y: TN.y + 28 };
   const call0 = G.call; let lastCall = -99; if (call0) G.call = () => { call0(); lastCall = w.t; };
   const CROSS = {
-    id: 'crossing', first: 'wait', leave: 260, back: 150,
+    id: 'crossing', first: 'wait', leave: 340, back: 150,
     home(E) { return E.state === 'seek' || E.state === 'pool' ? { x: (EB.x + SIT.x) / 2, y: (EB.y + SIT.y) / 2 } : PL; },
     setup(E) {
       E.fr = [E.actor('frog', stones[2].x + 3, stones[2].y - 9, { sh: 0, bh: 9, yaw: 1.2 }), E.actor('frog', WB.x + 14, WB.y + 12, { sh: 2, bh: 9, yaw: 0.3 }), E.actor('frog', EB.x - 4, EB.y + 14, { sh: 2, bh: 9, yaw: 2.6 })];
@@ -385,9 +385,19 @@ export function install(G) {
     bram(E, x, y, pose, lx, ly) { const c = w.cubs[0]; c.called = 0; c.stray = null; c.lead = { x, y }; c.leadBy = 'event'; if (dist(c, c.lead) < 6) { c.pose = pose; c.poseBy = 'event'; c.yaw = Math.atan2((ly - c.y) / ysc, lx - c.x); } else if (c.poseBy === 'event') { c.pose = null; c.poseBy = null; } },
     away(E) { cubs(false); if (E.state === 'cross' || E.state === 'bolt') E.i = -1; }, // she has gone on: the cubs are not left behind, they come after her
     back2(E) { if (E.state === 'cross') E.say(E.fr[1], ['Back, bear? The small one still will not cross.', 'Go over. Then call him.']); },
-    idle(E, dt) { for (const f of E.fr) if (!E.talking) E.face(f, b.x, b.y, dt * 0.4); },
+    idle(E, dt) {
+      for (const f of E.fr) if (!E.talking) E.face(f, b.x, b.y, dt * 0.4);
+      // she is walking on with one cub still on the bank: he says so, loudly, and so do the frogs, before the cubs give up and come after her
+      if (E.cryP > 0) E.cryP -= dt * 0.8;
+      if ((E.state === 'bolt' || E.state === 'cross') && !E.gone && E.i < 6 && !E.bearAt(PL.x, PL.y, 150)) {
+        const c1 = w.cubs[1]; E.cryT = (E.cryT || 0) - dt;
+        if (E.cryT < 0) { E.cryT = 2.2; E.cryP = 1; G.sfx('squeak', { x: b.x + clamp((c1.x - b.x) * 0.5, -120, 120), y: b.y + clamp((c1.y - b.y) * 0.5, -60, 60), vol: 1 }); if (fx()) fx().burst(c1.x, c1.y - 8, 'star', 3, 8);
+          if (E.once('left')) E.say(E.fr[1], ['Bear! The small one is still on the bank.', 'Come back. Call him over the stones.'], { cut: true }); }
+      } else E.cryT = 0.6;
+    },
     states: {
-      wait: { update(E) { if (E.bearAt(WB.x, WB.y, 110) && !sleeping() && !G.events.list.some(o => o !== E && o.def.states[o.state] && o.def.states[o.state].live && !o.gone && !o.done)) E.go('bolt'); } },
+      // it starts as she comes up the trail to the stones (the trail runs past their near end), early enough that she sees him go
+      wait: { update(E) { if ((E.bearAt(WB.x, WB.y, 135) || (Math.abs(b.x - WB.x) < 80 && b.y > WB.y && b.y < WB.y + 78)) && !b.lock && !sleeping() && !G.events.list.some(o => o !== E && o.def.states[o.state] && o.def.states[o.state].live && !o.gone && !o.done)) E.go('bolt'); } },
       bolt: { // Bramble sees a light on the far side and is gone over the stones
         live: true,
         enter(E) { G.sfx('squeak', { x: w.cubs[0].x, y: w.cubs[0].y }); E.say(E.fr[1], ['There goes the loud one.'], { delay: 0.8 }); E.say(E.fr[0], ['Over the stones. After a light.'], { delay: 2.6 }); E.say(E.fr[2], ['And the small one will not follow. Look at him.'], { delay: 4.8 }); E.say(E.fr[0], ['He cannot see the bottom. I would not either.'], { delay: 7.6 }); E.hop = 0; },
@@ -450,9 +460,9 @@ export function install(G) {
     overlay(E, ctx, v) {
       const t = v.t;
       { const [sx, sy] = v.fine(TN.x - 14, TN.y + 4); if (sx > -30 && sx < v.W + 30 && sy > -20 && sy < v.H + 20) { ctx.globalCompositeOperation = 'lighter'; for (let j = -4; j <= 4; j++) { const hw = Math.round(Math.sqrt(16 - j * j) * 1.6), wob = Math.round(Math.sin(t * 1.4 + j * 0.9) * 1.2); ctx.globalAlpha = 0.75; ctx.fillStyle = '#f4f8e0'; ctx.fillRect(sx - hw + wob, sy + Math.round(j * 0.6), hw * 2, 1); } ctx.globalAlpha = 0.25; ctx.fillRect(sx - 12, sy + 5, 24, 1); ctx.fillRect(sx - 8, sy + 7, 16, 1); ctx.globalCompositeOperation = 'source-over'; } } // the moon, in the tarn
-      if (E.state === 'seek' && E.ping > 0 && !E.gone) { // a squeak you can see: small arcs at the edge of the view, on his side
-        const c0 = w.cubs[0], a = Math.atan2((c0.y - b.y) / ysc, c0.x - b.x), [bx, by] = v.fine(b.x, b.y - 8), r0 = Math.min(v.W * 0.42, 60);
-        for (let k = 0; k < 3; k++) { const rr = r0 + k * 5 + (1 - E.ping) * 8; for (let i = -4; i <= 4; i++) { const aa = a + i * 0.06; dot(ctx, bx + Math.cos(aa) * rr, by + Math.sin(aa) * rr * 0.7, '#fff6c0', E.ping * (0.9 - k * 0.25)); } }
+      if ((E.state === 'seek' && E.ping > 0 && !E.gone) || E.cryP > 0) { // a squeak you can see: small arcs at the edge of the view, on his side
+        const cry = !(E.state === 'seek' && E.ping > 0), c0 = w.cubs[cry ? 1 : 0], PING = cry ? E.cryP : E.ping, a = Math.atan2((c0.y - b.y) / ysc, c0.x - b.x), [bx, by] = v.fine(b.x, b.y - 8), r0 = Math.min(v.W * 0.42, 60);
+        for (let k = 0; k < 3; k++) { const rr = r0 + k * 5 + (1 - PING) * 8; for (let i = -4; i <= 4; i++) { const aa = a + i * 0.06; dot(ctx, bx + Math.cos(aa) * rr, by + Math.sin(aa) * rr * 0.7, '#fff6c0', PING * (0.9 - k * 0.25)); } }
       }
       if (E.state === 'cross' && !E.gone && E.i < 6) { const s = E.i < 5 ? stones[E.i + 1] : EB, [sx, sy] = v.fine(s.x, s.y - 1); { const [mx, my] = v.fine(s.x + 20, s.y + 3); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU - t; dot(ctx, mx + Math.cos(a) * 9, my + Math.sin(a) * 5, '#9afff0', 0.35 + 0.35 * Math.sin(t * 4 + i)); } } /* and where she should stand to call */ for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + t; dot(ctx, sx + Math.cos(a) * 8, sy + Math.sin(a) * 4, '#fff6c0', 0.3 + 0.4 * Math.sin(t * 4 + i)); } } // the next stone
       ctx.globalAlpha = 1;

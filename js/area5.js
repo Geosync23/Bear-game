@@ -17,6 +17,8 @@ export function install(G) {
   G.noLeave = () => !L.morning;   // the way down is hers to give
   G.noSleep = () => !L.elk;       // and no one beds down at the lake before the showing
   const noted = id => G.notes.some(n => n.id === id);
+  // true before the elk's evening begins, and again the morning after: the times the cubs' own moments can happen
+  const elkQuiet = () => { const k = G.events.by.elk; return !k || k.state === 'wait' || (k.state === 'after' && L.morning); };
   // park the cubs somewhere with something to do, or let them go; `tag` says whose lead it is
   const cubs = (on, spots, poses, tag) => w.cubs.forEach((c, i) => {
     if (on && spots[i]) { if (c.called > 0 && tag !== 'elk') return; if (!c.lead || c.leadBy === tag) { c.lead = { x: spots[i][0], y: spots[i][1] }; c.leadBy = tag; if (dist(c, c.lead) < 6) { c.pose = poses[i]; c.poseBy = tag; } else if (c.poseBy === tag) { c.pose = null; c.poseBy = null; } } }
@@ -124,7 +126,7 @@ export function install(G) {
           if (t < 2.2) { b.yawT = Math.atan2((far.y - b.y) / ysc, far.x - b.x); b.pose = null; }
           else if (t < 14.5) { w.camWant = { x: far.x - b.x, y: (farBears.y - b.y) + w.H * 0.2, k: 1.1 }; }
           else if (t < 18.5) { w.camWant = null; if (E.once('sq')) { G.sfx('squeak', { vol: 0.8 }); b.yawT = Math.atan2((rs.y - b.y) / ysc, rs.x - b.x); } }
-          else { b.lock = false; L.rock = L.three = true; G.note('rock', 'The rock'); E.done = true; cubs(false, null, null, 'rock'); E.go('after'); }
+          else { b.lock = false; L.rock = L.three = true; L.rockAt = w.t; G.note('rock', 'The rock'); E.done = true; cubs(false, null, null, 'rock'); E.go('after'); }
         },
       },
       after: {},
@@ -200,12 +202,18 @@ export function install(G) {
 
   // ============================================================================================
   // 4. The shadow on the meadow
-  const mead = P(sp.meadow);
+  const mead = P(sp.meadow), eTrail = ((w.S.world.paths || [])[1] || []).slice(1, 4).map(P); // the east-shore trail, from its first bend (past the shallows) round toward the otters: open grass all the way
+  const onEast = () => { for (let i = 0; i + 1 < eTrail.length; i++) { const p = eTrail[i], q = eTrail[i + 1], dx = q.x - p.x, dy = (q.y - p.y) / ysc, u = clamp(((b.x - p.x) * dx + ((b.y - p.y) / ysc) * dy) / (dx * dx + dy * dy || 1), 0.12, 0.9); if (Math.hypot(b.x - (p.x + dx * u), (b.y - p.y) / ysc - dy * u) < 60) return true; } return false; };
   G.events.add({
-    id: 'eagle', first: 'wait', home: E => mead, leave: 400, back: 300,
+    id: 'eagle', first: 'wait', home: E => b, leave: 400, back: 300, // the shadow goes where she goes: it cannot be walked away from half-way through (which left the small one hanging in the air)
     setup(E) { E.a = 0; E.lift = 0; },
     states: {
-      wait: { update(E) { if (!G.intro && dist(b, mead) < 110 && !G.events.list.some(q => q !== E && q.talking)) E.go('circle'); } },
+      // on the meadow, as before; and now also on the open shore the trail crosses on its way round to the elk, where nobody can walk past it
+      wait: { update(E) {
+        if (G.intro || b.lock || !elkQuiet()) return;
+        const mf = G.events.by.mossfish, busy = mf && (mf.state === 'strike' || mf.state === 'carry' || mf.state === 'give' || mf.bt >= 0);
+        if ((dist(b, mead) < 110 || onEast()) && !busy && !G.events.list.some(q => q !== E && q.talking && q.actors.some(a => !a.hidden && dist(a, b) < 150))) E.go('circle');
+      } },
       circle: { // a shadow going round on the grass. Call them in, or stand over them
         live: true,
         enter(E) { G.gossip(b, ['Shadow!', 'Trees! Or get them under you, bear!', 'Call them in!'], { delay: 0.3, ring: true }); if (N) for (const n of ['bramble', 'moss']) N.add(n, 'fear', 0.35); },
@@ -269,7 +277,8 @@ export function install(G) {
         E.face(E.elk, b.x, b.y, 0.01);
         const free = !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done);
         if (dist(b, elkAt) < 120 && free) { D.hold = true; D.t = Math.max(D.t, 0.8); L.showing = true; E.go('come'); return; } // she walked round to the elk: the elk does not make her wait for dusk
-        if ((D.t > 0.78 || L.rock || noted('swim')) && dist(b, show) < 180 && !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done)) E.go('gather');
+        const sw = G.events.by.swim, swimHadItsTurn = !sw || sw.state !== 'wait' || w.t > (L.rockAt || 0) + 4; // the rock ends beside the showing place: let the first swim start before the gathering can
+        if ((D.t > 0.78 || (L.rock && swimHadItsTurn) || noted('swim')) && dist(b, show) < 180 && !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done)) E.go('gather');
       } },
       gather: { // the one hour when nothing hunts and everyone drinks: they come down to the water with this year's young
         live: true,
@@ -404,7 +413,7 @@ export function install(G) {
     id: 'swim', first: 'wait', leave: 320, back: 200, home: E => rs,
     setup(E) { E.sq = 0; },
     states: {
-      wait: { update(E) { if (L.three && !L.showing && !b.lock && dist(b, rock) < 20) E.go('cry'); } },
+      wait: { update(E) { if (L.three && elkQuiet() && !b.lock && dist(b, rock) < 20) E.go('cry'); } },
       cry: { // one in the water beside her, one on the bank making a noise about it
         live: true,
         enter(E) { G.gossip(w.cubs[1], ['The small one will not come.', 'He would ride, though. Go and fetch him.', 'He is waiting for you.'], { delay: 1.2, ring: true }); },
@@ -437,6 +446,166 @@ export function install(G) {
       return false;
     },
     overlay(E, ctx, view) { const m = w.cubs[1]; if (E.gone) return; if (E.state === 'cry') { ring(ctx, view, m.x, m.y - 5, 10); arrow(ctx, view, m.x, m.y - 18); } if (E.state === 'ride') { ring(ctx, view, rock.x, rock.y - 5, 15); arrow(ctx, view, rock.x, rock.y - 26); } },
+  });
+
+  // ============================================================================================
+  // A cub's own moment: Moss's first fish. He does not go in the water. He stands at the very edge of
+  // it, beside the heron, and looks, the way the heron looks; and if his mother can keep still for a
+  // few breaths (standing by, or busy in the shallows: anything but walking about) he strikes, once.
+  // Bramble has been in the shallows the whole time, catching water. Plain bubbles; nothing to touch.
+  {
+    const TAG = 'fish', c0 = w.cubs[0], ms = w.cubs[1];
+    const stand = (() => { let x = shal.x - 22, y = shal.y + 24; for (let i = 0; i < 44 && w.kindAt(x, y - 3) !== 2 && w.kindAt(x + 2, y - 3) !== 2; i++) y--; return { x, y }; })();   // the last dry ground
+    const pool = { x: stand.x + 8, y: stand.y - 7 };                                   // the water under his nose
+    const splashAt = [{ x: shal.x + 24, y: shal.y - 2 }, { x: shal.x + 32, y: shal.y + 3 }, { x: shal.x + 20, y: shal.y - 9 }];   // to one side of where she fishes
+    const bank = { x: stand.x + 16, y: stand.y + 8 };
+    const say = (E, e, lines, delay = 0) => { let at = delay, n = 0; for (const l of [].concat(lines)) { if (typeof l === 'number') { at += l; continue; } at = G.say(e, l, { delay: at + (n++ ? 0.3 : 0), ring: false, dur: clamp(1.2 + l.length * 0.07, 1.5, 5) }); } E.talk = Math.max(E.talk, at); return at; };
+    const freeC = c => { if (c.leadBy === TAG) { c.lead = null; c.leadBy = null; } if (c.poseBy === TAG) { c.pose = null; c.poseBy = null; } };
+    const hold = (c, x, y) => { c.lead = { x, y }; c.leadBy = TAG; c.stray = null; };
+    const fish = { k: 3, x: 0, y: 0, z: 0, on: false, s: 1, draw(ctx, sx, sy) { const x = Math.round(sx), y = Math.round(sy - this.z); if (this.s < 0.5) { ctx.fillStyle = '#9fb6c8'; ctx.fillRect(x - 1, y - 2, 3, 2); return; } ctx.fillStyle = '#1c2a3a'; ctx.fillRect(x - 4, y - 4, 8, 4); ctx.fillRect(x + 3, y - 5, 2, 6); ctx.fillStyle = '#9fb6c8'; ctx.fillRect(x - 3, y - 3, 6, 2); ctx.fillStyle = '#e8f4ff'; ctx.fillRect(x - 2, y - 3, 4, 1); ctx.fillStyle = '#7890a4'; ctx.fillRect(x + 3, y - 4, 1, 4); ctx.fillStyle = '#101820'; ctx.fillRect(x - 3, y - 3, 1, 1); } };
+    const dry = (p, q) => { for (let i = 1; i < 10; i++) { const x = p.x + (q.x - p.x) * i / 10, y = p.y + (q.y - p.y) * i / 10; if (w.kindAt(x, y) === 2 && w.waterAt(x, y) > 7) return false; } return true; };
+    G.events.add({
+      id: 'mossfish', quiet: true, first: 'wait',
+      setup(E) { E.h = E.actor('heron', stand.x - 15, stand.y + 2, { sh: 5, bh: 40, yaw: -0.5, voice: 'bird', t: 4 }); E.p = 0; E.cool = 0; E.farT = 0; E.moveT = 0; E.spl = 0; E.si = 0; E.bt = -1; },
+      look(E, on) { if (on) { w.camWant = { x: (stand.x + 4 - b.x) * 0.5, y: (stand.y - 12 - b.y) * 0.5, k: 1.2 }; E.cam = true; } else if (E.cam) { w.camWant = null; E.cam = false; } },   // when she stops to watch, the view takes him in
+      stop(E, cool = 4) { E.def.look(E, false); freeC(c0); freeC(ms); E.cool = cool; E.farT = 0; E.go('wait'); },
+      // Bramble, in the shallows, hard at it
+      thrash(E, dt) {
+        if (c0.called > 0) return; if (c0.lead && c0.leadBy !== TAG) return;
+        E.spl -= dt; if (E.spl < 0) { E.spl = 1.5 + hash2(E.si, 7, 3) * 1.2; E.si++; if (c0.wet && E.onScreen(c0)) { G.sfx('splash', { x: c0.x, y: c0.y, vol: 0.35 }); if (G.fx) { G.fx.splash(c0.x + 3, c0.y, 0.55); G.fx.burst(c0.x, c0.y, 'water', 5, 5); } } }
+        const q = splashAt[E.si % 3], west = dist(b, shal) > 34 ? -26 : 0; hold(c0, q.x + west, q.y + (west ? 2 : 0)); if (c0.poseBy === 'm') { c0.pose = null; c0.poseBy = null; } // nearer his brother, unless she is fishing there
+      },
+      idle(E, dt) {
+        const h = E.h; if (E.cool > 0) E.cool -= dt;
+        // the heron fishes the way herons do, whenever nobody small is copying him
+        if (E.state === 'wait' || E.state === 'after') { h.t -= dt; if (h.t < 0) { h.t = 6 + hash2(E.si++, 3, 5) * 5; h.strike = 0.9; } }
+        if (h.strike > 0) { const s0 = h.strike; h.strike -= dt; h.pose = 'strike'; h.ph = 0.05 + (0.9 - h.strike) * 0.5; if (s0 > 0.45 && h.strike <= 0.45 && E.onScreen(h)) { if (G.fx) G.fx.splash(h.x + 9, h.y - 5, 0.4); G.sfx('plop', { x: h.x, y: h.y, vol: 0.5 }); } if (h.strike <= 0) h.pose = null; }
+        if (fish.on && fish.by) { const c = fish.by; fish.x = c.x + Math.cos(c.yaw) * 7; fish.y = c.y + 0.4 + Math.sin(c.yaw) * 2; fish.z = 5 + (c.z || 0); }
+        // Bramble's opinion of all this (runs by itself once the fish is out of the water)
+        if (E.bt >= 0) {
+          const t0 = E.bt; E.bt += dt; const t = E.bt;
+          if (c0.lead && c0.leadBy !== TAG && t < 9) { /* somebody else has him: let it go */ }
+          else if (t < 1.3) { hold(c0, c0.x, c0.y); c0.called = 0; if (c0.poseBy === 'm') { c0.pose = null; c0.poseBy = null; } c0.yaw = Math.atan2((ms.y - c0.y) / ysc, ms.x - c0.x); }
+          else if (!E.bAt) { hold(c0, bank.x, bank.y); c0.called = 0; if (dist(c0, bank) < 6 || t > 6) { E.bAt = t; G.sfx('squeak', { x: c0.x, y: c0.y, vol: 1 }); if (G.fx) G.fx.burst(c0.x, c0.y - 10, 'star', 4, 8); } }
+          else if (t < E.bAt + 1.5) { hold(c0, c0.x, c0.y); c0.called = 0; c0.pose = 'stand'; c0.poseBy = TAG; c0.yaw = Math.atan2((ms.y - c0.y) / ysc, ms.x - c0.x); }       // up on his hind legs about it
+          else if (t < E.bAt + 6.5) { if (c0.poseBy === TAG) { c0.pose = null; c0.poseBy = null; } hold(c0, splashAt[0].x, splashAt[0].y); c0.called = 0; // and straight back in, to do it properly
+            if (c0.wet) { E.spl -= dt; if (E.spl < 0) { E.spl = 0.45; G.sfx('splash', { x: c0.x, y: c0.y, vol: 0.5 }); if (G.fx) { G.fx.splash(c0.x, c0.y, 0.8); G.fx.burst(c0.x, c0.y, 'water', 8, 7); } } }
+            if (t0 < E.bAt + 3.4 && t >= E.bAt + 3.4) say(E, h, ['The loud one has caught a great deal of water.']); }
+          else { freeC(c0); E.bt = -1; }
+        }
+      },
+      states: {
+        wait: { update(E) {
+          if (G.intro || b.lock || E.cool > 0 || !elkQuiet()) return;
+          const eg = G.events.by.eagle; if (eg && (eg.state === 'circle' || eg.state === 'stoop')) return;
+          if (dist(b, stand) < 130 && dist(ms, stand) < 220 && ms.called <= 0 && (!ms.lead || ms.leadBy === TAG)) E.go('watch');
+        } },
+        watch: { // he looks. The heron looks. Somebody else falls about in the shallows
+          enter(E) { E.farT = 0; E.moveT = 0; E.at = 0; },
+          update(E, dt) {
+            const h = E.h, d = dist(b, stand);
+            const eg = G.events.by.eagle; if (!elkQuiet() || (b.lock && d > 60) || (eg && (eg.state === 'circle' || eg.state === 'stoop'))) { E.def.stop(E, 6); return; } // something bigger is happening: he goes to her
+            E.farT = d > 170 ? E.farT + dt : 0; if (E.farT > 2) { E.p *= 0.5; E.def.stop(E, 3); return; }               // she has gone on: he comes after her
+            if (ms.called > 0 || (ms.lead && ms.leadBy !== TAG)) { E.p *= 0.6; E.def.stop(E, 7); return; }                // she called him away from it: he comes
+            hold(ms, stand.x, stand.y); E.def.thrash(E, dt); E.def.look(E, !b.moving && !b.lock && d < 125 && Math.abs(stand.x - b.x) > 34);
+            const shade = b.x > stand.x - 31 && b.x < stand.x + 17 && b.y > stand.y - 2 && b.y < stand.y + 27; // stood right over him: her shadow is on his water (and she is in front of the picture)
+            const there = dist(ms, stand) < 5, still = !b.moving && d < 125 && !shade;
+            if (!there) { if (ms.poseBy === TAG) { ms.pose = null; ms.poseBy = null; } return; }
+            E.at += dt; ms.yaw = Math.atan2((pool.y - ms.y) / ysc, pool.x - ms.x); ms.pose = E.p > 0.3 ? 'nose' : 'idle+peer'; ms.poseBy = TAG;
+            if (E.at > 0.8 && E.once('hm')) say(E, h, ['Hm.', 'This one watches.']);
+            if (still) { const p0 = E.p; E.p += dt / 8.5; E.moveT = Math.max(0, E.moveT - dt);
+              if (p0 < 0.4 && E.p >= 0.4) { say(E, h, ['Wait.']); if (G.fx) G.fx.ripple(pool.x + 6, pool.y - 2, 0.4); }
+              if (p0 < 0.78 && E.p >= 0.78) { say(E, h, ['Wait...']); if (G.fx) G.fx.ripple(pool.x + 2, pool.y - 1, 0.4); }
+            } else if (shade && !b.moving) { E.p = Math.max(0, E.p - dt * 0.1); E.shT = (E.shT || 0) + dt; if (E.shT > 1.2 && !E.talking && (E.once('sh1') || (E.shT > 9 && E.once('sh2')))) say(E, h, E.flags.sh2 ? ['Your shadow is on his water. A step back.'] : ['Out of his light, bear.']);
+            } else { E.p = Math.max(0, E.p - dt * 0.22); E.moveT += dt; if (E.moveT > 2.2 && !E.talking && E.at > 2 && (E.once('still1') || (E.moveT > 9 && E.once('still2')))) { say(E, h, [E.flags.still2 ? 'Still, bear. Still as a stone.' : 'Keep still, bear. He is fishing.']); E.moveT = 0; } }
+            if (E.p >= 1) E.go('strike');
+          },
+        },
+        strike: { // one paw, the way he has watched her do it all the way up the mountain
+          enter(E) { hold(ms, stand.x, stand.y); ms.called = 0; ms.pose = 'swipe'; ms.poseBy = TAG; },
+          update(E, dt) {
+            const h = E.h; hold(ms, stand.x, stand.y); ms.called = 0; E.def.thrash(E, dt * (E.t < 0.4 ? 1 : 0));
+            if (E.t > 0.25 && E.once('hit')) { G.sfx('splash', { x: pool.x, y: pool.y, vol: 0.8 }); if (G.fx) { G.fx.splash(pool.x, pool.y, 0.7); G.fx.burst(pool.x, pool.y, 'water', 9, 6); } fish.on = true; fish.by = ms; fish.s = 1; }
+            if (E.t > 0.5) { ms.pose = 'sit'; ms.poseBy = TAG; ms.yaw = 1.1; if (E.bt < 0 && E.once('bt')) { E.bt = 0; E.bAt = 0; } }                       // sat down with the shock of it
+            if (E.t > 0.7 && E.once('star')) { G.sfx('squeak', { x: ms.x, y: ms.y, vol: 0.8 }); if (G.fx) G.fx.burst(ms.x, ms.y - 10, 'star', 5, 8); say(E, h, ['Hm!', 'First strike. It took me a summer.'], 0.5); if (G.music) G.music('nod'); }
+            if (E.t > 2.6) E.go('carry');
+          },
+        },
+        carry: { // and takes it to her, wherever she has got to
+          enter(E) { E.def.look(E, false); E.dryT = 0; E.leg = 0; },
+          update(E, dt) {
+            // somewhere dry beside her; if she is out in the lake there is nowhere, and he does not go in: he holds it up
+            let T = null; for (const [ox, oy] of [[ms.x < b.x ? -15 : 15, 5], [ms.x < b.x ? 15 : -15, 5], [0, 13], [-13, 12], [13, 12], [0, 20]]) { const x = b.x + ox, y = b.y + oy; if (!(w.kindAt(x, y) === 2 && w.waterAt(x, y) > 2)) { T = { x, y }; break; } }
+            if (!T) { E.dryT += dt; hold(ms, ms.x, ms.y); ms.called = 0; ms.pose = 'sit'; ms.poseBy = TAG; ms.yaw = Math.atan2((b.y - ms.y) / ysc, b.x - ms.x); }
+            else { if (ms.poseBy === TAG) { ms.pose = null; ms.poseBy = null; }
+              // round by the ford, not through the bay: he will wade a stream behind his mother, but that is all
+              const via = [{ x: stand.x - 12, y: stand.y + 44 }, { x: stand.x - 76, y: stand.y + 46 }];
+              if (dry(ms, T)) E.leg = 2; else if (E.leg < 2 && dist(ms, via[E.leg]) < 10) E.leg++;
+              const q = E.leg < 2 ? via[E.leg] : T; hold(ms, q.x, q.y); ms.called = 0; }
+            if ((T && dist(ms, T) < 8) || dist(ms, b) < 17 || E.dryT > 5 || E.t > 22) E.go('give');
+          },
+        },
+        give: {
+          enter(E) { fish.by = null; fish.x = ms.x + (b.x - ms.x) * 0.45; fish.y = ms.y + (b.y - ms.y) * 0.45 + 1; fish.z = 0; E.gx = ms.x; E.gy = ms.y;
+            if (G.fx) { G.fx.heart(ms.x, ms.y, 12); G.fx.heart(b.x, b.y, 26); } G.note('mossfish', "Moss's first fish"); if (N) { N.add('moss', 'fear', -0.5); N.add('moss', 'tired', -0.2); } },
+          update(E, dt) {
+            hold(ms, E.gx, E.gy); ms.called = 0; ms.yaw = Math.atan2((b.y - ms.y) / ysc, b.x - ms.x); ms.pose = E.t < 2.2 ? 'sit' : 'eat'; ms.poseBy = TAG;
+            if (E.t > 2.2) { ms.yaw = Math.atan2((fish.y - ms.y) / ysc, fish.x - ms.x); if (E.once('munch')) G.sfx('munch', { x: ms.x, y: ms.y, vol: 0.6 }); }
+            if (E.t > 3.2) fish.s = 0.4;
+            if (E.t > 4.2 && E.once('fed')) { fish.on = false; if (N) N.feed('moss', 0.25); }
+            if (E.t > 4.8 || dist(b, { x: E.gx, y: E.gy }) > 90) { fish.on = false; freeC(ms); E.done = true; E.go('after'); }
+          },
+        },
+        after: {},
+      },
+      things(E, out) { if (fish.on) out.push(fish); },
+      overlay(E, ctx, view) {
+        if (E.state !== 'watch' || !(E.at > 0)) return; // a fish, coming in under his nose a little at a time; it backs off when the bank shakes
+        const k = 1 - clamp(E.p), t = view.t, [sx, sy] = view.fine(pool.x + 3 + k * 20 + Math.sin(t * 1.3) * 2, pool.y - 1 - k * 7 + Math.sin(t * 0.9) * 1.2);
+        ctx.fillStyle = '#0c2a52'; ctx.globalAlpha = 0.45 + 0.3 * (1 - k); ctx.fillRect(Math.round(sx) - 3, Math.round(sy), 6, 2); ctx.fillRect(Math.round(sx) + 3, Math.round(sy) - 1, 2, 4); ctx.globalAlpha = 1;
+      },
+    });
+    w.ext.push({ update() { if (G.day && G.day.phase === 'night') { freeC(c0); freeC(ms); } } }); // nobody is left at the water's edge overnight
+  }
+
+  // The way in to the rock and the first swim. Both are a little way west along the shore, and the elk (where everyone is
+  // sent) is east: so, once, Bramble breaks off along the shore to the rock and stands there making a noise until she
+  // comes to see, or has plainly gone the other way. Nothing is said in gold; it is only a cub being a cub.
+  G.events.add({
+    id: 'rockrun', quiet: true, first: 'wait',
+    setup(E) { E.near = 0; E.sq = 0; E.ping = 0; E.spot = { x: rs.x + 6, y: rs.y + 13 }; },
+    end(E) { const c = w.cubs[0]; if (c.leadBy === 'rockrun') { c.lead = null; c.leadBy = null; c.rush = true; } if (c.poseBy === 'rockrun') { c.pose = null; c.poseBy = null; } E.done = true; E.go('after'); },
+    states: {
+      wait: { update(E, dt) {
+        const rk = G.events.by.rock, mf = G.events.by.mossfish, c = w.cubs[0];
+        if (!rk || rk.state !== 'wait' || L.rock) { E.done = true; E.go('after'); return; }          // she found it by herself
+        if (G.intro || b.lock || !elkQuiet() || dist(b, show) > 240) return;
+        E.near += dt;
+        const fishing = mf && (mf.state === 'watch' || mf.state === 'strike' || mf.state === 'carry' || mf.state === 'give' || mf.bt >= 0);
+        if (fishing || c.called > 0 || (c.lead && c.leadBy !== 'rockrun') || G.events.list.some(q => q.talking && !q.def.quiet && q.state !== 'greet')) return;
+        if ((mf && mf.done && mf.t > 9 && E.near > 6) || E.near > 45) E.go('run');   // a breath after the fish; or, if nobody stood still for that, after a while at the shore
+      } },
+      run: {
+        enter(E) { const c = w.cubs[0]; G.sfx('squeak', { x: c.x, y: c.y, vol: 0.9 }); if (G.fx) G.fx.burst(c.x, c.y - 8, 'star', 3, 8); if (G.gossip) G.gossip(c, ['There goes the loud one. Along the shore.', 'He has seen the rock.'], { delay: 0.8 }); },
+        update(E, dt) {
+          const c = w.cubs[0], rk = G.events.by.rock, S = E.spot;
+          if (E.ping > 0) E.ping -= dt * 0.8;
+          if (c.called > 0 && E.t > 1) { E.def.end(E); return; }                                         // she called him back: he comes, and that is that
+          if ((rk && rk.state !== 'wait') || !elkQuiet()) { E.def.end(E); return; }                       // she came: the rock's own story takes over
+          if (E.t > 45 || (E.t > 6 && dist(b, c) > 330)) { E.def.end(E); return; }                        // she went the other way: he gives it up and gallops after her
+          c.lead = { x: S.x, y: S.y }; c.leadBy = 'rockrun'; c.stray = null;
+          if (dist(c, S) < 6) { c.pose = 'sit'; c.poseBy = 'rockrun'; c.yaw = Math.atan2((rock.y - c.y) / ysc, rock.x - c.x); } else if (c.poseBy === 'rockrun') { c.pose = null; c.poseBy = null; }
+          E.sq -= dt; if (E.sq < 0 && dist(b, c) > 50) { E.sq = 2.6; E.ping = 1; G.sfx('squeak', { x: b.x + clamp((c.x - b.x) * 0.5, -120, 120), y: b.y + clamp((c.y - b.y) * 0.5, -60, 60), vol: clamp(1.1 - dist(b, c) / 420, 0.35, 1) }); }
+        },
+      },
+      after: {},
+    },
+    overlay(E, ctx, v) { // a squeak you can see, at the edge of the view on his side (as at the crossing in the dark)
+      if (E.state !== 'run' || !(E.ping > 0)) return;
+      const c = w.cubs[0], a = Math.atan2((c.y - b.y) / ysc, c.x - b.x), [bx, by] = v.fine(b.x, b.y - 8), r0 = Math.min(v.W * 0.42, 60); ctx.fillStyle = '#fff6c0';
+      for (let k = 0; k < 3; k++) { const rr = r0 + k * 5 + (1 - E.ping) * 8; for (let i = -4; i <= 4; i++) { const aa = a + i * 0.06; ctx.globalAlpha = E.ping * (0.9 - k * 0.25); ctx.fillRect(Math.round(bx + Math.cos(aa) * rr), Math.round(by + Math.sin(aa) * rr * 0.7), 1, 1); } }
+      ctx.globalAlpha = 1;
+    },
   });
 
   // a muskrat who has heard of them from her cousin down the mountain
