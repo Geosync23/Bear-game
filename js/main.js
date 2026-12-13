@@ -198,11 +198,18 @@ function titleState() {
   reloadBtn.style.display = 'block';
 }
 splash.onclick = () => {
-  audio.unlock(); splash.style.display = 'none'; newGame.style.display = 'none'; reloadBtn.style.display = 'none';
+  audio.unlock(); audio.titleMusic(false); splash.style.display = 'none'; newGame.style.display = 'none'; reloadBtn.style.display = 'none';
   const s = saves.read();
   if (s && s.area < AREAS.length) { areaIdx = s.area; pendingLoad = s; fromSplash = false; } else { areaIdx = 0; fromSplash = true; try { localStorage.removeItem('bear-fat'); } catch (e) { /* nothing stored */ } }
   show('play');
 };
+// before the title: one quiet screen with a tree on it. The tap is what lets the title's music start
+const begin = $('begin');
+{ const g = $('tree').getContext('2d'), n = 36, cx = 18, D = '#163a28', M = '#2c683c', L = '#60a048', H = '#b0d068', T = '#5c3a22', TD = '#3c2416'; let y = 7;
+  for (const [h, w0, w1] of [[5, 1, 4], [5, 2, 6], [6, 3, 8], [6, 4, 10]]) { for (let j = 0; j < h; j++) { const hw = Math.round(w0 + (w1 - w0) * j / (h - 1)); for (let x = cx - hw; x <= cx + hw; x++) { let c = M; if (x < cx - hw + Math.max(1, (hw / 3) | 0)) c = L; if (x > cx + hw - Math.max(1, (hw / 2) | 0)) c = D; if (j === h - 1) c = x > cx - hw + 1 ? D : M; g.fillStyle = c; g.fillRect(x, y + j, 1, 1); } if (j === 0) { g.fillStyle = H; g.fillRect(cx - hw, y, 1, 1); } } y += h - 1; }
+  g.fillStyle = H; g.fillRect(cx, 6, 1, 1); g.fillRect(cx - 1, 8, 1, 1);
+  for (let yy = y; yy < y + 5; yy++) for (let x = cx - 1; x <= cx + 1; x++) { g.fillStyle = x < cx + 1 ? T : TD; g.fillRect(x, yy, 1, 1); } }
+begin.onclick = e => { e.stopPropagation(); begin.style.display = 'none'; audio.unlock(); audio.titleMusic(true); };
 const reloadBtn = $('reload');
 // Fetch every file again past the cache, then reload: for when a new build will not show up.
 reloadBtn.onclick = async e => {
@@ -226,6 +233,6 @@ muteLabel();
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
-else if (location.hash === '#ending') { splash.style.display = 'none'; watchEnding(); }
-else if (/^#play[1-7]?$/.test(location.hash)) { splash.style.display = 'none'; areaIdx = Math.max(0, (+location.hash.slice(5) || 1) - 1); show('play'); }
+else if (location.hash === '#ending') { splash.style.display = 'none'; $('begin').style.display = 'none'; watchEnding(); }
+else if (/^#play[1-7]?$/.test(location.hash)) { splash.style.display = 'none'; $('begin').style.display = 'none'; areaIdx = Math.max(0, (+location.hash.slice(5) || 1) - 1); show('play'); }
 window.__bear = { get scene() { return scene; } };

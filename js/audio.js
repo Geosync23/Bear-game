@@ -152,6 +152,19 @@ const CUES = {
 // Each area has its own song, in the manner of the opening: felt piano over a soft string pad,
 // built round the family's four notes. A song plays through once, then the forest has the air again.
 const SONGS = {
+  // ----- three candidates for the title screen: light, but not so bright that the opening's winter lands as a jolt
+  // A. "Morning Paws": a lilting six-eight in D, the family's notes at a skip
+  'title-a': { beat: 0.4, voice: 'piano', len: 58, twice: true,
+    chords: [[0, 6, [38, 45, 54, 57]], [6, 6, [35, 47, 54, 59]], [12, 6, [43, 50, 55, 59]], [18, 6, [45, 52, 57, 61]], [24, 6, [38, 45, 54, 57]], [30, 6, [42, 49, 54, 57]], [36, 6, [43, 50, 55, 59]], [42, 6, [45, 52, 55, 62]], [48, 10, [38, 45, 54, 57]]],
+    mel: [[0, 66], [2, 69], [3, 74], [5, 73], [6, 71], [8, 66], [9, 71], [11, 74], [12, 79], [14, 78], [15, 74], [17, 71], [18, 73], [20, 69], [21, 64], [23, 69], [24, 66], [26, 69], [27, 74], [29, 78], [30, 81], [32, 78], [33, 73], [35, 69], [36, 71], [38, 74], [39, 79], [41, 76], [42, 74], [44, 69], [45, 64], [47, 62], [48, 66], [50, 69], [51, 74]] },
+  // B. "Small Steps": a music box in G, slower, with open ninths: the thoughtful one
+  'title-b': { beat: 0.75, voice: 'bell', len: 66,
+    chords: [[0, 8, [43, 50, 57, 59]], [8, 8, [40, 47, 55, 62]], [16, 8, [36, 48, 55, 59]], [24, 8, [38, 45, 54, 57]], [32, 8, [43, 50, 57, 59]], [40, 8, [40, 47, 55, 62]], [48, 8, [36, 48, 55, 59]], [56, 10, [43, 50, 55, 62]]],
+    mel: [[0, 74], [2, 71], [4, 79], [6, 78], [8, 76], [10, 71], [12, 74], [14, 67], [16, 72], [18, 71], [20, 76], [22, 79], [24, 78], [26, 74], [28, 69], [32, 74], [34, 71], [36, 83], [38, 81], [40, 79], [42, 76], [44, 71], [46, 74], [48, 76], [50, 72], [52, 79], [54, 76], [56, 74], [58, 71], [60, 69], [62, 67]] },
+  // C. "Up the Stream": a walking tune in D with a flattened seventh, so it smiles and looks back at once
+  'title-c': { beat: 0.5, voice: 'piano', len: 70, twice: true,
+    chords: [[0, 4, [38, 45, 54, 57]], [4, 4, [36, 48, 52, 55]], [8, 4, [43, 50, 55, 59]], [12, 4, [38, 45, 54, 57]], [16, 4, [38, 45, 54, 57]], [20, 4, [36, 48, 52, 55]], [24, 4, [43, 50, 55, 59]], [28, 4, [45, 52, 57, 61]], [32, 4, [35, 47, 54, 59]], [36, 4, [43, 50, 55, 59]], [40, 4, [42, 50, 57, 62]], [44, 4, [45, 52, 57, 61]], [48, 4, [38, 45, 54, 57]], [52, 4, [36, 48, 52, 55]], [56, 4, [43, 50, 55, 59]], [60, 10, [38, 45, 54, 57]]],
+    mel: [[0, 62], [1, 66], [2, 69], [3, 66], [4, 67], [5, 64], [6, 72], [7, 67], [8, 71], [9, 67], [10, 74], [11, 71], [12, 69], [14, 66], [16, 74], [17, 69], [18, 78], [19, 74], [20, 76], [21, 72], [22, 79], [23, 76], [24, 74], [25, 71], [26, 79], [27, 74], [28, 73], [30, 69], [32, 71], [33, 74], [34, 78], [35, 74], [36, 79], [37, 74], [38, 71], [39, 67], [40, 69], [41, 74], [42, 78], [43, 81], [44, 76], [46, 73], [48, 74], [49, 69], [50, 66], [51, 69], [52, 67], [53, 64], [54, 60], [55, 64], [56, 67], [57, 71], [58, 74], [59, 71], [60, 66], [62, 69], [64, 74]] },
   // the meadow: a slow waltz in D, bright
   'den-meadow': { beat: 0.62, voice: 'piano', len: 58, twice: true,
     chords: [[0, 6, [38, 45, 54, 57]], [6, 6, [35, 47, 54, 59]], [12, 6, [43, 50, 55, 59]], [18, 6, [45, 52, 57, 61]], [24, 6, [38, 45, 54, 57]], [30, 6, [42, 49, 54, 57]], [36, 6, [43, 50, 55, 59]], [42, 6, [45, 52, 55, 61]], [48, 10, [38, 45, 54, 57]]],
@@ -222,7 +235,15 @@ function playSong(sg) {
   return sg.len * B * (sg.twice ? 2 : 1) + 4;
 }
 // for listening outside the game: the menu's music list
-export const TRACKS = [['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['The ending', 'cue:ending'], ['Night camp', 'cue:night']];
+export const TRACKS = [['Title A: Morning Paws', 'title-a'], ['Title B: Small Steps', 'title-b'], ['Title C: Up the Stream', 'title-c'], ['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['The ending', 'cue:ending'], ['Night camp', 'cue:night']];
+// the title screen's song, round and round until the journey starts
+let titleIv = 0;
+export function titleMusic(on, id = 'title-a') {
+  clearInterval(titleIv); titleIv = 0;
+  if (!on) { if (AC) hushMusic(1.4); return; }
+  if (!unlock()) return; const sg = SONGS[id], every = (sg.len * sg.beat * (sg.twice ? 2 : 1) + 5) * 1000;
+  hushMusic(0.3); setTimeout(() => { if (titleIv) playSong(sg); }, 400); titleIv = setInterval(() => playSong(sg), every);
+}
 export function playTrack(id) {
   if (!unlock()) return; hushMusic(0.4);
   setTimeout(() => { if (id.startsWith('cue:')) CUES[id.slice(4)](AC.currentTime + 0.1); else playSong(SONGS[id]); }, 500);
