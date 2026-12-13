@@ -4,7 +4,7 @@ export function install(G) {
   const w = G.world, b = w.bear, M = G.mother = { active: false, hold: 0, standing: false, mine: false, rings: [] };
   w.lift = 0; w.camOff = { x: 0, y: 0 };
   G.call = () => {
-    for (const c of w.cubs) { c.called = 3; if (c.leadBy !== 'camp') c.lead = null; } M.rings.push({ t: 0 }); G.note('call', 'Calling the cubs');
+    for (const c of w.cubs) { c.called = 3.5; c.strayCd = Math.max(c.strayCd || 0, 5); if (c.leadBy !== 'camp') c.lead = null; } // a little longer to come, and no wandering straight off again M.rings.push({ t: 0 }); G.note('call', 'Calling the cubs');
     // she lifts her head and opens her mouth: the call is a sound, and it should look like one
     const base = b.pose || 'idle'; if (!b.moving && (base === 'idle' || base === 'sit' || base === 'lie')) b.fid = { base, k: 'yawn', t: 0.3, dur: 1.2 };
     if (G.sfx) G.sfx('call', { vol: 1 });
@@ -13,7 +13,7 @@ export function install(G) {
   w.ext.push({
     tap(wx, wy) {
       // her body, not the air above her back: a tap just ahead of her nose is a step, not a call
-      if (b.lock || Math.abs(wx - b.x) > 11 || wy < b.y - 19 || wy > b.y + 3) return false;
+      if (b.lock || Math.abs(wx - b.x) > 14 || wy < b.y - 22 || wy > b.y + 5) return false;
       M.active = true; M.hold = 0; b.go = false; return true;
     },
     update(dt) {

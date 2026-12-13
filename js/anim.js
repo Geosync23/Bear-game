@@ -137,16 +137,19 @@ function go(W, c, tx, ty, sp, dt, P, fx) {
   if (ed < 1.5) return ed;
   if (c.wet) sp *= c.swim ? 0.55 : 0.7;
   const st = Math.min(ed, sp * dt), nx = c.x + ex / ed * st, ny = c.y + ey / ed * st * ysc;
-  if (W.inside(nx, ny) < -3) return 0;
+  let nx2 = nx, ny2 = ny;
+  if (W.inside(nx, ny) < -3) { // the straight line leaves the ground (a thicket, a corner of the meadow): go along it instead of standing there
+    if (W.inside(nx, c.y) >= -3 && Math.abs(ex) > 1) ny2 = c.y; else if (W.inside(c.x, ny) >= -3 && Math.abs(ey) > 1) nx2 = c.x; else return 0;
+  }
   if (!c.wet && W.kindAt(nx, ny) === 2 && !c.commit) { // the bank: look first, then jump
-    if (c.lead && c.leadBy !== 'curio') c.commit = true;
+    if ((c.lead && c.leadBy !== 'curio') || c.called > 0) c.commit = true; // called across water: no dithering on the bank (a call used to cancel the look, which started the look again, for as long as the call lasted)
     else {
       const jx = c.x + ex / ed * 13, jy = c.y + ey / ed * 13 * ysc;
       c.a = { k: 'edge', t: 0, dur: P.hes * (0.7 + W.R() * 0.6), jx: W.kindAt(jx, jy) === 2 ? jx : nx, jy: W.kindAt(jx, jy) === 2 ? jy : ny };
       return ed;
     }
   }
-  c.x = nx; c.y = ny; face(c, tx, ty, W, dt, 11);
+  c.x = nx2; c.y = ny2; face(c, tx, ty, W, dt, 11);
   c.ph = (c.ph + dt * sp / 13) % 1; c.moving = true; c.run = sp > 54; c.spd = sp;
   return ed;
 }
