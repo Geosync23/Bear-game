@@ -213,7 +213,7 @@ class Life {
     const R = this.R, sp = this.speakers();
     if (!sp.length) return false;
     if (R() < 0.36 || (this.G.tutorial && this.G.tutorial.far > 6)) { // keep to the water: said often, never the same way twice
-      const WT = this.night ? NIGHT_WATER : WATER, who = sp.filter(s => WT[s.voice] && WT[s.voice].some(l => !this.used.has(l)));
+      const GW = this.G.waterLines, WT = GW ? (typeof GW === 'function' ? GW() : GW) : this.night ? NIGHT_WATER : WATER, who = sp.filter(s => WT[s.voice] && WT[s.voice].some(l => !this.used.has(l)));
       if (who.length) { const s = who[(R() * who.length) | 0], free = WT[s.voice].filter(l => !this.used.has(l)), line = free[(R() * free.length) | 0]; this.used.add(line); this.say(s, line); return true; }
     }
     if (!this.night && R() < 0.6) {

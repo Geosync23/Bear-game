@@ -16,7 +16,7 @@ export function install(G, opts) {
         if (T.leaving > 1.7 && !T.left) { T.left = true; if (opts && opts.onLeave) opts.onLeave(); }
         return;
       }
-      if (G.intro || b.lock) return;
+      if (G.intro || b.lock || (G.noLeave && G.noLeave())) return;
       for (const e of exits) {
         const d = Math.hypot(b.x - e.x, (b.y - e.y) / ysc);
         if (d < e.r) { // through the brush: the cubs first, at a run

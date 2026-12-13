@@ -598,6 +598,7 @@ const STAG = teller({ id: 'stag', title: 'The old stag', kind: 'deer', actor: { 
   chapters: [
     ['Mm. Bears.', 'Stay, if you like. I am not going anywhere.'],
     ['The herd went up a good while back.', 'I was too slow this year. So they left me the big trees.', 'It is not a bad trade.'],
+    ['The old elk leads the line up. Every spring, since before my antlers.', 'She waited a day for me, this year. She does not usually wait.', 'When you reach the lake, go to her. Everyone does.'],
     ['You will know the lake before you see it.', 'The air changes. Colder. Sweeter.', 'Then the trees stop, all at once, and there it is.'],
     ['Everyone is there. Things that would eat each other, down here.', 'Up there they only drink, and look.', 'Nobody has ever explained it to me.'],
     ['Our matriarch leads the herd. She has done it longer than I have been alive.', 'She remembers every animal that ever walked up.', 'If you see her, tell her the old fool is still standing.'],

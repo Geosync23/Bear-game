@@ -50,6 +50,7 @@ export function install(G, opts) {
       // sleeping ends the day, so it takes two taps on the same spot: the first asks, the second means it
       for (const c of camps) if (Math.hypot(wx - c.x, (wy - c.y) / ysc) < 20) {
         if (D.ask && D.ask.c === c && w.t - D.ask.t < 5) { D.ask = null; D.going = c; b.tx = c.x; b.ty = c.y; b.go = true; return true; }
+        if (G.noSleep && G.noSleep()) return false; // somebody is waiting for her first
         D.ask = { c, t: w.t }; return false; // the first tap is still an ordinary step toward it
       }
       return false;

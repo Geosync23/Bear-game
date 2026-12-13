@@ -10,6 +10,12 @@ export function install(G) {
   const w = G.world, b = w.bear, sp = G.spots || {}, ysc = w.ysc, N = G.needs, WHO = ['mother', 'bramble', 'moss'];
   const P = a => ({ x: a[0], y: a[1] }), dist = (a, c) => Math.hypot(a.x - c.x, (a.y - c.y) / ysc);
   const L = G.lake = { fish: 0, rock: false, three: false, showing: false, elk: false, morning: false };
+  // nobody at the lake says "up the stream": the stream ends here. They send you to the elk, and afterwards to the way down.
+  const TO_ELK = { bird: ['The elk is on the east shore. Go right, round the water.', 'Right at the water, bears. She is waiting.'], rabbit: ['Everyone stands aside for the elk. Even the moose.', 'East shore. The old one. You will know her.'], frog: ['The stream ends here. The elk is to the right.', 'She has led the line up more springs than I have had legs.'], squirrel: ['Right, round the lake. The elk asked after you.'], hedgehog: ['Elk. East. Go.'], duck: ['Have you been to the elk? Go to the elk.'] };
+  const TO_GAP = { bird: ['The way down is past the elk. East, through the gap.'], rabbit: ['Down the far stream, they say. East.'], frog: ['A new stream to follow. East side.'], squirrel: ['East. The gap in the trees.'], hedgehog: ['East. Down. Go.'] };
+  G.waterLines = () => (L.elk ? TO_GAP : TO_ELK);
+  G.noLeave = () => !L.morning;   // the way down is hers to give
+  G.noSleep = () => !L.elk;       // and no one beds down at the lake before the showing
   const noted = id => G.notes.some(n => n.id === id);
   // park the cubs somewhere with something to do, or let them go; `tag` says whose lead it is
   const cubs = (on, spots, poses, tag) => w.cubs.forEach((c, i) => {
@@ -43,7 +49,7 @@ export function install(G) {
       wait: { update(E) { if (!G.intro && w.t > 3 && E.near(E.owl, 120) && E.onScreen(E.owl)) E.go('greet'); } },
       greet: {
         live: true,
-        enter(E) { E.say(E.owl, ['I said I would see you at the top.', 'Last ones up. But up.', 0.8, 'Eat. The shallows, straight ahead. Nobody can miss.', 'Then go and look at the rock. They have kept it empty.'], { delay: 0.4 }); },
+        enter(E) { E.say(E.owl, ['I said I would see you at the top.', 'Last ones up. But up.', 0.8, 'Eat. The shallows, straight ahead. Nobody can miss.', 'Then go and look at the rock. They have kept it empty.', 0.6, 'And before the light goes: right, round the east shore.', 'The elk is waiting for you there. She has been, for days.'], { delay: 0.4 }); },
         update(E, dt) { E.face(E.owl, b.x, b.y, dt); if (!E.talking) { E.done = true; E.go('after'); } },
       },
       after: {},
@@ -228,11 +234,13 @@ export function install(G) {
 
   // ============================================================================================
   // 5. The showing, and the elk
-  const show = P(sp.showing), elkAt = { x: sp.elkShallow[0] + 30, y: sp.elkShallow[1] - 10 }, LINES = [
+  const show = P(sp.showing), elkAt = { x: sp.elkShallow[0] - 30, y: sp.elkShallow[1] - 10 }, LINES = [
     'I knew you when you were the small one. You came up behind your mother, every spring.',
     'I saw you at the river. You looked behind you for one who was not there.',
     'I have done that. More springs than I will tell you.',
     'It does not get lighter. You get stronger at carrying it.',
+    'Summer is short up here. In the morning, take them down. The way is just past me.',
+    'Eat, all the way down. Winter only asks what you carried into it.',
     'Look at them. Fat. Loud. Asleep without fear.',
     'That is your doing. All of it. You are a good mother, bear. She would say so.'];
   const FAM = [ // who comes down to the water, where in the line, and from where
@@ -246,16 +254,22 @@ export function install(G) {
   G.events.add({
     id: 'elk', first: 'wait', leave: 2000, back: 1500, home: E => show,
     setup(E) {
-      E.elk = E.actor('elk', show.x - 150, show.y - 14, { sh: 12, bh: 56, hidden: true, yaw: -0.3 });
+      E.elk = E.actor('elk', elkAt.x, elkAt.y, { sh: 12, bh: 56, yaw: 2.6 }); // she stands in her shallow all day, where the way down begins; nobody passes without seeing her
+      E.herd = [[66, 24, 2.6], [100, -10, 3.3], [58, -44, 2.2]].map(([dx, dy, yaw], i) => E.actor('elk', elkAt.x + dx, elkAt.y + dy, { sh: 12, bh: 56, yaw, pose: i === 1 ? null : 'graze', gz: i * 2.3 }));
       E.who = [];
       for (const f of FAM) { const sx = show.x + f.slot * 17, big = E.actor(f.big, show.x + f.from[0], show.y + f.from[1], { hidden: true, slot: [sx, show.y + 2], sh: f.big === 'moose' ? 13 : 6, bh: f.big === 'moose' ? 60 : f.big === 'doe' ? 41 : 16 }); E.who.push(big); for (let i = 0; i < f.n; i++) E.who.push(E.actor(f.small, big.x + 8 + i * 6, big.y + 6, { hidden: true, slot: [sx + 7 + i * 6, show.y - 2 + (i & 1) * 2], young: true, sh: 3, bh: f.small === 'moosecalf' ? 30 : f.small === 'fawn' ? 27 : 10 })); }
-      E.li = -1; E.lt = 0; E.bars = 0; E.stars = 0; E.sleepAt = [elkAt.x - 78, elkAt.y + 56]; // the grass behind, where the cubs go to sleep
+      E.li = -1; E.lt = 0; E.bars = 0; E.stars = 0; E.sleepAt = [elkAt.x + 78, elkAt.y + 56]; // the grass behind, where the cubs go to sleep
     },
     idle(E, dt) { G.noTips = E.state !== 'wait' && E.state !== 'after'; const tgt = (E.state === 'speak' || E.state === 'lean' || E.state === 'held') ? 1 : 0; E.bars += (tgt - E.bars) * Math.min(1, dt * 1.2); E.stars += ((E.state === 'held' ? 1 : 0) - E.stars) * Math.min(1, dt * 0.4); if (E.lt > 0) E.lt -= dt; },
     states: {
       wait: { update(E) {
         const D = G.day; if (G.intro || !D || D.phase !== 'day' || b.lock) return;
-        if ((D.t > 0.78 || (L.three && noted('swim') && dist(b, show) < 180)) && !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done)) E.go('gather');
+        if (D.t > 0.78) D.hold = true; // dusk waits for her
+        for (const h of E.herd) { h.gz += 1 / 60; h.pose = (h.gz % 9) < 5.5 ? 'graze' : null; }
+        E.face(E.elk, b.x, b.y, 0.01);
+        const free = !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done);
+        if (dist(b, elkAt) < 120 && free) { D.hold = true; D.t = Math.max(D.t, 0.8); L.showing = true; E.go('come'); return; } // she walked round to the elk: the elk does not make her wait for dusk
+        if ((D.t > 0.78 || L.rock || noted('swim')) && dist(b, show) < 180 && !G.events.list.some(q => q !== E && q.def.states[q.state] && q.def.states[q.state].live && !q.gone && !q.done)) E.go('gather');
       } },
       gather: { // the one hour when nothing hunts and everyone drinks: they come down to the water with this year's young
         live: true,
@@ -317,12 +331,12 @@ export function install(G) {
         update(E, dt) {
           E.face(E.elk, b.x, b.y, dt * 0.5);
           if (E.want) E.wt = (E.wt || 0) + dt;
-          if (E.want && !b.moving && (dist(b, { x: E.elk.x - 16, y: E.elk.y + 3 }) < 7 || (E.wt > 1.2 && dist(b, E.elk) < 56))) { b.lock = true; b.go = false; b.yawT = Math.atan2((E.elk.y - b.y) / ysc, E.elk.x - b.x); E.go('held'); }
+          if (E.want && !b.moving && (dist(b, { x: E.elk.x + 16, y: E.elk.y + 3 }) < 7 || (E.wt > 1.2 && dist(b, E.elk) < 56))) { b.lock = true; b.go = false; b.yawT = Math.atan2((E.elk.y - b.y) / ysc, E.elk.x - b.x); E.go('held'); }
         },
       },
       held: { // the two of them, the water, the first stars. It ends when she walks back to her cubs
         live: true,
-        enter(E) { b.pose = 'nuzzR'; E.elk.pose = 'graze'; if (G.fx) G.fx.heart((b.x + E.elk.x) / 2, b.y - 6, 20); },
+        enter(E) { b.pose = 'nuzzL'; E.elk.pose = 'graze'; if (G.fx) G.fx.heart((b.x + E.elk.x) / 2, b.y - 6, 20); },
         update(E, dt) {
           if (E.t < 5) { b.go = false; b.pose = 'nuzzR'; return; }
           if (b.lock) { b.lock = false; }
@@ -340,7 +354,7 @@ export function install(G) {
     },
     tap(E, wx, wy) {
       if (E.state === 'speak') { if (E.lt <= 0) E.next = true; return true; } // anywhere: the next thing she has to say
-      if (E.state === 'lean') { E.want = true; b.tx = E.elk.x - 16; b.ty = E.elk.y + 3; b.go = true; return true; } // there is one thing to do, and any tap does it
+      if (E.state === 'lean') { E.want = true; b.tx = E.elk.x + 16; b.ty = E.elk.y + 3; b.go = true; return true; } // there is one thing to do, and any tap does it
       if (E.state === 'held' && E.t < 5) return true;
       if (E.state === 'gather' && Math.hypot(wx - show.x, (wy - show.y) / ysc) < 24 && !b.lock) { b.tx = show.x; b.ty = show.y + 5; b.go = true; return true; }
       return false;
@@ -348,7 +362,7 @@ export function install(G) {
     overlay(E, ctx, view) {
       const { W, H } = view;
       if (E.state === 'gather') { ring(ctx, view, show.x, show.y + 3, 12); arrow(ctx, view, show.x, show.y - 14); }
-      if (E.state === 'come') { ring(ctx, view, E.elk.x - 20, E.elk.y + 5, 11, '#ffe070', 0.8); arrow(ctx, view, E.elk.x - 20, E.elk.y - 10); }
+      if (E.state === 'come') { ring(ctx, view, E.elk.x + 20, E.elk.y + 5, 11, '#ffe070', 0.8); arrow(ctx, view, E.elk.x + 20, E.elk.y - 10); }
       if (E.state === 'lean') { ring(ctx, view, E.elk.x, E.elk.y - 18, 20); arrow(ctx, view, E.elk.x, E.elk.y - 60); }
       if (E.bars > 0.01) { // the one scene staged like theatre: the dark closes in above and below
         const h = Math.round(H * 0.13 * E.bars); ctx.globalAlpha = 1; ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W + 1, h); ctx.fillRect(0, H - h, W + 1, h + 1);

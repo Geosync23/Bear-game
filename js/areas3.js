@@ -30,7 +30,7 @@ export const LAKE = Object.assign(base('lake'), {
       [1740, 800, 150, 90]]),                           // the gap where the far stream leaves, east
     streams: [outflow], ponds: [[CX, CY, RX, RY], [470, 1000, 70, 26]],
     paths: [[[906, 1790], [900, 1640], [922, 1470], [910, 1290], [930, 1120], at(96, 40)], [at(96, 40), at(70, 46), at(45, 50), at(20, 54), at(2, 60), [1700, 800]], [at(96, 40), at(120, 46), at(145, 50), at(170, 54), at(190, 58)], [[930, 1200], [1100, 1210], [1400, 1260]], [[910, 1290], [720, 1200], [520, 1230]]],
-    clear: [[890, 1750, 150], [846, 1392, 48], at(88, 60).concat([90]), at(150, 70).concat([70]), at(185, 70).concat([70]), at(30, 70).concat([70]), at(55, 60).concat([60]), [1420, 1270, 150], [1740, 800, 60], [520, 1230, 60]],
+    clear: [[890, 1750, 150], at(6, 40).concat([100]), [846, 1392, 48], at(88, 60).concat([90]), at(150, 70).concat([70]), at(185, 70).concat([70]), at(30, 70).concat([70]), at(55, 60).concat([60]), [1420, 1270, 150], [1740, 800, 60], [520, 1230, 60]],
     exits: [{ x: 1806, y: 800, r: 44 }],
     props: [
       { id: 'flatRock', type: 'rock', x: 768, y: 962, r: 28, solid: false }, { id: 'heronStone', type: 'rock', x: at(55, -26)[0], y: at(55, -26)[1], r: 12, solid: false },
@@ -46,7 +46,7 @@ export const LAKE = Object.assign(base('lake'), {
     perches: [[900, 1500], [930, 1300], at(96, 60), at(60, 70), at(30, 80), at(130, 70), at(165, 80), [1400, 1250], [540, 1220]],
     // the named places round the shore
     club: [846, 1392],  // Square Bear and the Bear Club, just west of the trail on the way up to the shore
-    arrive: [900, 1500], shallows: at(84, -6), showing: at(98, 24), flatRock: [768, 962], rockShore: at(118, 22), bog: at(150, 40), elkShallow: at(186, 14),
+    arrive: [900, 1500], shallows: at(84, -6), showing: at(98, 24), flatRock: [768, 962], rockShore: at(118, 22), bog: at(150, 40), elkShallow: at(6, 14),
     otters: at(30, 34), heron: at(55, 30), meadow: [1420, 1270], farShore: [CX, CY - RY - 26], way: [1740, 800], lake: [CX, CY],
   },
   fx: { rays: 4, rayA: 0.5, motes: 44, leaves: 34, fireflies: 0, fog: 0.14, vig: 0.28, grade: ['soft-light', '#fff0b0', 0.13] },

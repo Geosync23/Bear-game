@@ -6,6 +6,7 @@ const TAU = Math.PI * 2;
 
 export function install(G) {
   if (G.area !== 'home' || !G.events) return;
+  G.waterLines = {}; // home: nobody needs telling the way
   const w = G.world, b = w.bear, sp = G.spots || {}, ysc = w.ysc, N = G.needs, WHO = ['mother', 'bramble', 'moss'];
   const P = a => ({ x: a[0], y: a[1] }), dist = (a, c) => Math.hypot(a.x - c.x, (a.y - c.y) / ysc);
   const cubs = (on, spots, poses, tag) => w.cubs.forEach((c, i) => {

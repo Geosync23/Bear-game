@@ -6,6 +6,11 @@ const TAU = Math.PI * 2;
 
 export function install(G) {
   if (G.area !== 'far-stream' || !G.events) return;
+  // on the way down nobody says "up the stream": they say down, and they say eat
+  G.waterLines = { bird: ['Down the water, bears. Before the snow.', 'Eat as you go. Everything is ripe at once.', 'A bear in autumn. Look at her eat.'],
+    squirrel: ['Bears eat for four, this time of year. Everyone knows.', 'Downstream. Not up. Down.', 'Leave some acorns. No? No.'],
+    rabbit: ['She is rounder than she was this morning.', 'The stream goes home. So do you.', 'Eat while it is here. It will not be here long.'],
+    frog: ['Follow the water down. That is all there is to it.', 'Fat is how a bear carries summer into winter.'], hedgehog: ['Down. Eat. Sleep. Good plan.', 'Rounder. Good. Rounder still.'] };
   const w = G.world, b = w.bear, sp = G.spots || {}, ysc = w.ysc, N = G.needs, D = G.day, WHO = ['mother', 'bramble', 'moss'];
   const P = a => ({ x: a[0], y: a[1] }), dist = (a, c) => Math.hypot(a.x - c.x, (a.y - c.y) / ysc);
   const noted = id => G.notes.some(n => n.id === id);

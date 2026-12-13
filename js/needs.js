@@ -166,7 +166,7 @@ export function install(G) {
       const rest = !b.moving && b.idle > 3;
       for (let i = 0; i < 3; i++) {
         const s = st[i], e = i ? cubs[i - 1] : b, k = i ? 1 : 0.5, u = ui[i];
-        if (DOWN && i) e.plump = s.fat;
+        if (DOWN) e.plump = i ? s.fat : s.fat * 0.9; // the mother too: a little rounder with every meal
         s.tired += dt * k * (rest ? -0.006 : b.moving ? (b.run ? 0.0034 : 0.0011) : 0);
         const wet = world.kindAt(e.x, e.y) === 2;
         // a swim chills a bear a little, never much: it tops out low, and a minute of dry walking clears it

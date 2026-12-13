@@ -4,10 +4,10 @@ export function install(G) {
   if (G.area !== 'approach' || !G.events) return;
   const w = G.world, b = w.bear, BW = w.BW;
   const GROUPS = [
-    { kind: 'otter', n: 2, x: 520, y: 58, sp: 27, line: ['Nearly there, bears!', 'Race you. No? Suit yourselves.'] },
+    { kind: 'otter', n: 2, x: 520, y: 58, sp: 27, line: ['Nearly there, bears!', 'The elk has been watching this path for days.', 'For you, I think.'] },
     { kind: 'duck', small: 'duckling', n: 5, x: 900, y: 66, sp: 11, line: ["You'll smell it before you see it.", 'Water. A great deal of water.'] },
     { kind: 'doe', small: 'fawn', n: 1, x: 1250, y: 44, sp: 13, line: ['You helped one of ours, down the mountain.', 'Word goes up the path faster than feet.'] },
-    { kind: 'deer', n: 1, x: 1600, y: 60, sp: 9, line: ['Last ones up.', 'But up.'] },
+    { kind: 'deer', n: 1, x: 1600, y: 60, sp: 9, line: ['Last ones up. But up.', 'Go and stand before the elk, when you are there.', 'Everyone does. She is the oldest of us.'] },
     { kind: 'hedgehog', n: 1, x: 1950, y: 70, sp: 6, line: ['I set off at the thaw.', 'Do not tell me how long you took.'] },
   ];
   G.events.add({
