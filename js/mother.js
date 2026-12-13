@@ -4,7 +4,12 @@ export function install(G) {
   const w = G.world, b = w.bear, M = G.mother = { active: false, hold: 0, standing: false, mine: false, rings: [] };
   w.lift = 0; w.camOff = { x: 0, y: 0 };
   G.call = () => {
-    for (const c of w.cubs) { c.called = 3.5; c.strayCd = Math.max(c.strayCd || 0, 5); if (c.leadBy !== 'camp') c.lead = null; } // a little longer to come, and no wandering straight off again M.rings.push({ t: 0 }); G.note('call', 'Calling the cubs');
+    for (const c of w.cubs) {
+      // now and then a cub that has gone off after something is too taken with it to hear her: about one such wander in four.
+      // It stays deaf for as long as that lasts, and she has to go and fetch it (walk up to it, or up behind it)
+      const s = c.stray; if (s && !c.lead) { if (s.deaf === undefined) s.deaf = Math.random() < 0.27; if (s.deaf) { s.t = Math.min(s.t, 6); s.cried = true; if (G.fx) G.fx.burst(c.x, c.y - 9, 'petal', 2, 9); continue; } }
+      c.called = 3.5; c.strayCd = Math.max(c.strayCd || 0, 5); if (c.leadBy !== 'camp') c.lead = null;
+    } // a little longer to come, and no wandering straight off again M.rings.push({ t: 0 }); G.note('call', 'Calling the cubs');
     // she lifts her head and opens her mouth: the call is a sound, and it should look like one
     const base = b.pose || 'idle'; if (!b.moving && (base === 'idle' || base === 'sit' || base === 'lie')) b.fid = { base, k: 'yawn', t: 0.3, dur: 1.2 };
     if (G.sfx) G.sfx('call', { vol: 1 });
