@@ -30,7 +30,10 @@ function measure() {
 { const box = document.createElement('div'); box.style.cssText = 'grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0 10px';
   box.innerHTML = '<b style="width:100%;color:#f3ea78;font-size:15px">Music</b>';
   for (const [name, id] of audio.TRACKS) { const b = document.createElement('button'); b.textContent = '\u25B6 ' + name; b.style.cssText = 'font:inherit;font-size:13px;color:#e8f0d0;background:rgba(8,18,14,.8);border:2px solid rgba(232,240,208,.35);padding:6px 9px;cursor:pointer'; b.onclick = () => audio.playTrack(id); box.appendChild(b); }
+  const e = document.createElement('button'); e.textContent = '\u25B6 Watch the ending'; e.style.cssText = 'font:inherit;font-size:13px;color:#1a1408;background:#f3ea78;border:2px solid #fff8c0;padding:6px 9px;cursor:pointer;width:100%;margin-top:4px'; e.onclick = () => { audio.unlock(); watchEnding(); }; box.appendChild(e);
   $('grid').appendChild(box); }
+// just the ending, on its own: the last area is loaded behind it and the cutscene starts at once
+function watchEnding() { areaIdx = AREAS.length - 1; fromSplash = false; show('play'); const sc0 = scene; const iv = setInterval(() => { if (scene && scene !== sc0 && scene.game && scene.game.ending) { clearInterval(iv); scene.game.arrived = true; scene.game.ending(); } }, 60); setTimeout(() => clearInterval(iv), 60000); }
 AREAS.forEach((a, i) => { // straight to a day, for a look
   const b = document.createElement('button'); b.className = 'card';
   b.innerHTML = `<div class="sw">${a.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${i + 1}. ${a.title || a.name}</b><span>Play from here</span><small>the game</small>`;
@@ -223,5 +226,6 @@ muteLabel();
 
 const h0 = STYLES.findIndex(s => '#' + s.id === location.hash);
 if (h0 >= 0) { splash.style.display = 'none'; show(h0); }
+else if (location.hash === '#ending') { splash.style.display = 'none'; watchEnding(); }
 else if (/^#play[1-7]?$/.test(location.hash)) { splash.style.display = 'none'; areaIdx = Math.max(0, (+location.hash.slice(5) || 1) - 1); show('play'); }
 window.__bear = { get scene() { return scene; } };
