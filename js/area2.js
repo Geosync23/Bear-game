@@ -104,6 +104,7 @@ const JAY = {
 // ================================================================================================
 // 1. The beaver's dam. He needs three good branches carried to the gap, then the mud stamped in.
 const DAM_LORE = [['My father built here. And his.', 'Since before the big trees were big.'], ['All this water comes down from the lake.', 'I only borrow it.'], ['Bears cross here every spring, going up.', 'Never one this late, mind.']];
+const helped = () => { try { return (localStorage.getItem('bear-deeds') || '').includes('muskrat'); } catch (e) { return false; } };
 const BEAVER = {
   id: 'beaver', first: 'work', leave: 210, back: 110,
   home: E => E.D,
@@ -114,7 +115,7 @@ const BEAVER = {
     E.bank = { x: sx - 50, y: y + 3 };                      // where he stands to shout
     E.spot = { x: sx - 31, y: y + 15 };                     // where she stands to set a branch, and to stamp: the dam in plain view beside her
     E.pile = { x: sx - 54, y: y + 52 };                     // good branches, close enough that pile and gap share a phone screen
-    E.larder = { x: sx - 20, y: y + 78 };
+    E.larder = { x: sx - 42, y: y + 34 };                   // on the open bank beside the dam, where nothing grows over it
     E.bv = E.actor('beaver', E.bank.x, E.bank.y, { sh: 7, bh: 17, voice: 'badger', yaw: 0.2 });
     E.sticks = [0, 1, 2].map(i => stick(E.pile.x + (i - 1) * 19, E.pile.y + (i % 2) * 11, 17 - i * 2, { i, state: 'pile' }));
     E.twig = stick(E.pile.x + 8, E.pile.y + 22, 7, { state: 'pile' });
@@ -141,7 +142,7 @@ const BEAVER = {
     },
     ask: {
       live: true,
-      enter(E) { E.bv.pose = 'talk'; E.say(E.bv, ['Stop! STOP! Not on the dam!', "It's not finished. You'd go straight through.", '...', "You're big, though.", 'You could carry. I need three good branches.', 'This way. Follow me.'], { delay: 0.2 }); },
+      enter(E) { E.bv.pose = 'talk'; E.say(E.bv, ['Stop! STOP! Not on the dam!', "It's not finished. You'd go straight through.", '...', "You're big, though.", ...(helped() ? ['Wait. The bear from the pond? The muskrat\'s bear?', 'Word came up the water. Thank you for that.'] : []), 'You could carry. I need three good branches.', 'This way. Follow me.'], { delay: 0.2 }); },
       update(E, dt) { const b = E.bv; b.pose = 'talk'; E.face(b, E.w.bear.x, E.w.bear.y, dt); if (!E.talking) { b.pose = null; E.go('lead'); } },
     },
     lead: { // down the bank to the branches, looking back
@@ -199,9 +200,9 @@ const BEAVER = {
         const b = E.bv, B = E.w.bear, G = E.G, w = E.w;
         if (E.step === 0) { b.pose = E.talking ? 'talk' : null; if (!E.talking) { E.step = 1; } }
         else if (E.step === 1) { if (E.walk(b, E.D.x - 30, E.D.y - 26, 34, dt)) { E.step = 2; E.t = 0; b.hidden = true; if (G.fx) G.fx.splash(b.x, b.y, 0.7); G.sfx('plop', { x: b.x, y: b.y }); } else b.pose = w.kindAt(b.x, b.y) === 2 ? 'swim' : null; }
-        else if (E.step === 2) { if (E.t > 2.4) { b.hidden = false; b.x = E.larder.x + 16; b.y = E.larder.y + 4; if (G.fx) G.fx.splash(b.x, b.y, 0.6); E.roots = lump(E.larder.x, E.larder.y, '#e8dcc0', '#fffaf0', '#b89868'); E.step = 3; E.say(b, ['Lily roots. From the bottom.', 'Sweet ones. I was keeping them.', "I'm not keeping them. Eat. Tap them."]); } }
+        else if (E.step === 2) { if (E.t > 2.4) { b.hidden = false; b.x = E.larder.x + 16; b.y = E.larder.y + 4; if (G.fx) G.fx.splash(b.x, b.y, 0.6); E.roots = lump(E.larder.x, E.larder.y, '#e8dcc0', '#fffaf0', '#b89868'); E.step = 3; E.say(b, ['Lily roots. From the bottom.', 'Sweet ones. I was keeping them.', "I'm not keeping them. Eat."]); } }
         else if (E.step === 3) { b.pose = E.talking ? 'talk' : null; E.face(b, B.x, B.y, dt); if (E.walk(b, E.larder.x + 18, E.larder.y + 5, 20, dt) && (E.want2 || d2(B.x, B.y, E.larder.x, E.larder.y, w.ysc) < 9) && at(w, E.larder.x - 2, E.larder.y + 6, 10) && !B.lock) { E.want2 = false; E.step = 4; E.t = 0; feast(E, E.larder.x, E.larder.y + 6, 0.5); if (G.needs) for (const c of w.cubs) G.needs.add(c, 'tired', -0.15); }
-          if (E.t > 22 && !E.talking && E.once('eatnag')) E.say(b, ['Go on. The white roots. Tap them.']); }
+          if (E.t > 22 && !E.talking && E.once('eatnag')) E.say(b, ['Go on. The white roots.']); }
         else if (E.step === 4) { if (E.t > 1.4) E.roots = null; if (E.t > 2.8) E.go('lore'); }
       },
     },
@@ -575,13 +576,13 @@ function teller(o) {
     states: {
       quiet: { update(E, dt) { const a = E.a; a.pose = o.rest || null; if (E.near(a, o.r || 58) && E.onScreen(a) && !E.w.bear.lock && !E.sys.list.some(q => { const st = q.def.states[q.state]; return q !== E && st && st.live && !q.gone && !q.done && q.state !== 'lore'; })) E.go('talk'); } },
       talk: {
-        enter(E) { const first = E.once('met'); E.say(E.a, first ? o.chapters[E.ch] : [o.again || 'Where was I.', ...o.chapters[E.ch]], { delay: 0.3 }); E.ch++; },
+        enter(E) { const first = E.once('met'); const c = o.chapters[E.ch], ch = typeof c === 'function' ? c(E) : c; E.say(E.a, first || !E.back ? ch : [o.again || 'Where was I.', ...ch], { delay: 0.3 }); E.back = false; E.ch++; },
         update(E, dt) { E.a.pose = o.talk || null; if (!E.talking) { E.gapT = 0; E.go('pause'); } },
       },
       pause: { // listening for whether you are still there
         update(E, dt) {
           const a = E.a, B = E.w.bear, d = E.dist(a), def = E.def; a.pose = o.rest || null; E.gapT += dt;
-          if (d > 130) { def.settle(E, false); E.sat = 0; if (E.once('bye' + E.ch)) E.say(a, [o.bye]); E.go('quiet'); return; }
+          if (d > 130) { def.settle(E, false); E.sat = 0; if (E.once('bye' + E.ch)) E.say(a, [o.bye]); E.back = true; E.go('quiet'); return; }
           const sitting = d < 64 && !B.moving && B.idle > 3.2 && !B.lock; E.sat = sitting ? (E.sat || 0) + dt : 0; def.settle(E, sitting);
           if (sitting && E.sitN < o.sit.length && E.gapT > 2.2) { E.say(a, o.sit[E.sitN++], { delay: 0.2 }); E.go('saying'); return; }
           if (E.gapT > (o.gap || 3.4) && d < 90) { if (E.ch < o.chapters.length) E.go('talk'); else if (E.once('end')) { E.say(a, o.end, { delay: 0.2 }); E.G.note(o.id, o.title); E.done = true; E.go('saying'); } }
@@ -633,14 +634,17 @@ const HARE = teller({ id: 'hare', title: 'The hare who went up once', kind: 'rab
   at: E => [streamX(E.w, 430) - 44, 432],
   chapters: [
     ['Up? Now? Hm.', 'I went up once. When I had the legs for it.'],
+    E => (helped() || (E.sys.by.beaver && E.sys.by.beaver.done))
+      ? ['Wait. You are the bear. The one who helps beavers.', 'The whole wood has heard. Word travels on water.', 'I am glad of it. Truly.']
+      : ['A bear. Good. Bears can carry.', 'If a beaver asks you for anything, say yes.', 'I would, if I had the shoulders.'],
+    ['Nobody thanks a beaver. They should.', 'One dam, and the stream goes somewhere new.', 'A pond is born. A path that was, is not.', 'The whole mountain walks where the beavers let it.'],
     ['After the big trees the ground tips up.', 'The stream gets loud. If you are late, you walk it at night.', 'You are late.'],
     ['Things glow up there in the dark. Mushrooms. The water itself.', 'It is not as bad as it sounds.'],
-    ['And then, the lake.', 'Nobody tells you how quiet it is.', 'A hundred animals, and you can hear a fish turn.'],
-    ['I sat by it one whole evening and nothing tried to eat me.', 'Best evening of my life.'],
+    ['And then, the lake. Nobody tells you how quiet it is.', 'A hundred animals, and you can hear a fish turn.', 'I sat by it one whole evening and nothing tried to eat me.', 'Best evening of my life.'],
   ],
   sit: [["You've the look of someone who gets there."], ['Slow is fine. Slow still arrives.', 'Ask the snails. Well. Do not ask the snails.']],
   bye: 'Keep to the water. Even in the dark.', again: 'Still here? Good. Where was I.',
-  end: ['That is my one story.', 'Go on. Straight up the stream, and through.'] });
+  end: ['That is all I have.', 'Go on. Straight up the stream, and through.'] });
 
 // ================================================================================================
 // The small things. Each is a one-off that happens when the family comes near and is then left alone.

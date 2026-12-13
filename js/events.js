@@ -737,7 +737,7 @@ const FLOOD = {
           if (E.t > 2.3) { // up they come: fat white roots, and everyone eats
             E.roots = 1; E.spark = false; E.step = 4; E.t = 0; b.pose = 'eat'; G.sfx('munch', { x: S.x, y: S.y });
             if (G.needs) { G.needs.feed('bramble', 0.6); G.needs.feed('moss', 0.6); G.needs.feed('mother', 0.6); }
-            E.G.note('muskrat', 'The flood at the pond'); E.go('lore');
+            E.G.note('muskrat', 'The flood at the pond'); try { localStorage.setItem('bear-deeds', 'muskrat'); } catch (e) { /* fine */ } E.go('lore');
           }
         }
       },

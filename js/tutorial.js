@@ -70,7 +70,7 @@ export function install(G) {
   tip('rub', 'Tap the tree for a scratch.', () => { const r = F().rubTree; return !!r && dist(b.x, b.y, r.x, r.y) < 54; }, () => noted('rub'), 12, 6);
   tip('nurse', 'Sit still. Hungry cubs will feed.', () => !b.moving && b.idle > 1.2 && !F().act && G.needs && w.cubs.some(c => G.needs.get(c).hunger > 0.55), () => noted('nurse'), 12);
   // said once, early: the water is the way on, and everything off it is worth a look
-  tip('paths', 'The stream leads on. Side paths lead to stories.', () => walked() && T.walked > 110 && !(G.life && G.life.opening) && !(G.events && G.events.busy), () => false, 8, 2);
+  tip('paths', 'The stream leads on. Side paths lead to stories.', () => walked() && T.walked > 45 && !(G.life && G.life.opening) && !(G.events && G.events.busy), () => false, 7, 0.4);
   // the first time one has gone off on its own and is waiting somewhere
   tip('wander', 'Cubs wander. Tap her to call them, or go and fetch them.', () => w.cubs.some(c => (c.stray && c.stray.t > 2) || (C.cub === c && C.state === 'wait')), () => false, 9, 0.6);
   tip('call', 'Tap her to call the cubs.', () => walked() && w.cubs.some(c => (!c.lead || c.leadBy === 'curio') && dist(c.x, c.y, b.x, b.y) > 90), () => noted('call'), 10);
@@ -78,7 +78,13 @@ export function install(G) {
   tip('sleep', 'Find a place to sleep.', () => G.day && G.day.t > 0.66, () => G.day && G.day.phase === 'night', 12, 14);
   // the first time an animal with a story speaks: a gold ring round the bubble means it is worth staying
   const story = () => G.events && (G.events.list || []).some(E => !E.done && (E.actors || []).some(a => !a.hidden && dist(a.x, a.y, b.x, b.y) < 80));
-  tip('listen', 'A gold bubble has more to say. Stay and listen.', story, () => false, 9, 1.5);
+  // gold bubbles, explained twice and never again: two pages at the first story, one line at the second
+  const storyId = () => { const E = G.events && (G.events.list || []).find(E => !E.done && (E.actors || []).some(a => !a.hidden && dist(a.x, a.y, b.x, b.y) < 80)); return E ? G.area + ':' + E.def.id : null; };
+  let story1 = null; try { story1 = localStorage.getItem('bear-story1'); } catch (e) { /* fine */ }
+  const tipOver = id => { const t = T.tips.find(x => x.id === id); return !!t && t.over; };
+  tip('listen1', 'Gold speech bubbles mark a story. Stay a while and it unfolds.', () => { const id = storyId(); if (id && !story1) { story1 = id; try { localStorage.setItem('bear-story1', id); } catch (e) { /* fine */ } } return !!id; }, () => false, 6, 0.3);
+  tip('listen2', 'Stories are always optional. The journey goes on without them.', () => tipOver('listen1') && !!storyId(), () => false, 6, 0);
+  tip('listen3', 'Gold speech bubbles: an optional side story.', () => { const id = storyId(); return tipOver('listen2') && !!id && id !== story1; }, () => false, 6, 0.3);
   T.done = id => { const t = T.tips.find(x => x.id === id); return !!t && t.over; };
 
   // ----- cub curiosity
@@ -152,13 +158,13 @@ export function install(G) {
       for (const t of T.tips) { if (!t.over && (t.done() || t.shown > t.max)) { t.over = true; keep(); } if (!t.over && t.when()) t.elig += dt; }
       const busy = G.events && G.events.busy; // an encounter is talking: tips wait
       if (G.noTips) { T.cur = null; T.a = 0; return; } // a scene that wants the screen to itself
-      if (T.cur && (T.cur.over || night || !T.cur.when() || (busy && T.cur.id !== 'walk' && T.cur.id !== 'listen'))) T.cur = null;
+      if (T.cur && (T.cur.over || night || !T.cur.when() || (busy && T.cur.id !== 'walk' && !T.cur.id.startsWith('listen')))) T.cur = null;
       // something more to the point has come up (she has reached a log while being told to stand)
-      if (T.cur && T.cur.shown > 2.5) { const first = T.tips.find(t => !t.over && t.elig >= t.wait && t.when()); if (first && T.tips.indexOf(first) < T.tips.indexOf(T.cur)) T.cur = null; }
+      if (T.cur && T.cur.shown > 2.5) { const first = T.tips.find(t => !t.over && t.elig >= t.wait && t.when() && (!busy || t.id.startsWith('listen'))); if (first && T.tips.indexOf(first) < T.tips.indexOf(T.cur)) T.cur = null; }
       if (T.cur) { T.a = Math.min(1, T.a + dt * 4); T.cur.shown += dt; T.txt = T.cur.text; T.gap = 1.4; }
       else {
         T.a = Math.max(0, T.a - dt * 5);
-        if (T.a <= 0) { T.gap -= dt; if (T.gap <= 0 && !night) T.cur = T.tips.find(t => !t.over && t.elig >= t.wait && t.when() && (!busy || t.id === 'listen')) || null; }
+        if (T.a <= 0) { T.gap -= dt; if (T.gap <= 0 && !night) T.cur = T.tips.find(t => !t.over && t.elig >= t.wait && t.when() && (!busy || t.id.startsWith('listen'))) || null; }
       }
       // strayed from the water for a while: a glint on the stream's side of the screen
       const ns = nearestOn(streams, b.x, b.y);

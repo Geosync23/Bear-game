@@ -45,7 +45,6 @@ export function install(G, opts) {
         if (a > 0) {
           ctx.globalAlpha = a * 0.75; ctx.fillStyle = '#0a1020'; ctx.font = `600 13px ${FONT}`; ctx.fillText(S.title || S.name, Math.round(W / 2) + 1, Math.round(H * 0.24) + 1);
           ctx.globalAlpha = a; ctx.fillStyle = '#f3ea78'; ctx.fillText(S.title || S.name, Math.round(W / 2), Math.round(H * 0.24));
-          if (S.day) { ctx.font = `8px ${FONT}`; ctx.fillStyle = '#e8f0d0'; ctx.fillText('day ' + ['', 'one', 'two', 'three', 'four', 'five', 'six'][S.day], Math.round(W / 2), Math.round(H * 0.24) - 12); }
         }
       }
       if (T.leaving) { ctx.globalAlpha = Math.min(1, T.leaving / 1.5); ctx.fillStyle = '#060405'; ctx.fillRect(0, 0, W + 1, H + 1); }

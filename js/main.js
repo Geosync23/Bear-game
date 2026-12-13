@@ -33,7 +33,7 @@ function measure() {
   $('grid').appendChild(box); }
 AREAS.forEach((a, i) => { // straight to a day, for a look
   const b = document.createElement('button'); b.className = 'card';
-  b.innerHTML = `<div class="sw">${a.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>Day ${i + 1}. ${a.title || a.name}</b><span>Play from here</span><small>the game</small>`;
+  b.innerHTML = `<div class="sw">${a.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${i + 1}. ${a.title || a.name}</b><span>Play from here</span><small>the game</small>`;
   b.onclick = () => { audio.unlock(); areaIdx = i; fromSplash = false; show('play'); };
   $('grid').appendChild(b);
 });
@@ -190,7 +190,7 @@ function drawSplash(now) {
 const newGame = $('newgame');
 function titleState() {
   const s = saves.read(), go = splash.querySelector('.go');
-  go.textContent = s ? `Tap to continue · day ${s.area + 1}, ${s.name}` : 'Tap to start';
+  go.textContent = s ? `Tap to continue · ${s.name}` : 'Tap to start';
   newGame.style.display = s ? 'block' : 'none';
   reloadBtn.style.display = 'block';
 }
@@ -209,7 +209,7 @@ reloadBtn.onclick = async e => {
   try { await Promise.race([Promise.all([...urls].map(u => fetch(u, { cache: 'reload' }).catch(() => 0))), new Promise(r => setTimeout(r, 6000))]); } catch (err) { /* fine */ }
   location.reload();
 };
-newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); localStorage.removeItem('bear-fat'); } catch (err) { /* fine */ } titleState(); };
+newGame.onclick = e => { e.stopPropagation(); saves.clear(); try { localStorage.removeItem('bear-tips'); localStorage.removeItem('bear-fat'); localStorage.removeItem('bear-story1'); localStorage.removeItem('bear-deeds'); } catch (err) { /* fine */ } titleState(); };
 titleState();
 const pauseBtn = $('pause'), pausedEl = $('paused');
 function setPaused(p) { paused = p; pausedEl.style.display = p ? 'block' : 'none'; audio.pause(p); if (!p) last = performance.now(); }
