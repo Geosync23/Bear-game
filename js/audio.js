@@ -235,10 +235,10 @@ function playSong(sg) {
   return sg.len * B * (sg.twice ? 2 : 1) + 4;
 }
 // for listening outside the game: the menu's music list
-export const TRACKS = [['Title A: Morning Paws', 'title-a'], ['Title B: Small Steps', 'title-b'], ['Title C: Up the Stream', 'title-c'], ['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['The ending', 'cue:ending'], ['Night camp', 'cue:night']];
+export const TRACKS = [['The title: Up the Stream', 'title-c'], ['The opening', 'cue:winter'], ['The Den Meadow', 'den-meadow'], ['The Old Forest', 'old-forest'], ['The Night Climb', 'night-climb'], ['The Way to the Lake', 'approach'], ['The Lake', 'lake'], ['The elk', 'cue:elk'], ['The Far Stream', 'far-stream'], ['Home, first snow', 'home'], ['The ending', 'cue:ending'], ['Night camp', 'cue:night']];
 // the title screen's song, round and round until the journey starts
 let titleIv = 0;
-export function titleMusic(on, id = 'title-a') {
+export function titleMusic(on, id = 'title-c') {
   clearInterval(titleIv); titleIv = 0;
   if (!on) { if (AC) hushMusic(1.4); return; }
   if (!unlock()) return; const sg = SONGS[id], every = (sg.len * sg.beat * (sg.twice ? 2 : 1) + 5) * 1000;
