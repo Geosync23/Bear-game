@@ -25,6 +25,7 @@ import * as area2 from './area2.js';
 import * as area3 from './area3.js';
 import * as area4 from './area4.js';
 import * as area5 from './area5.js';
+import * as squarebear from './squarebear.js';
 import * as area6 from './area6.js';
 import * as area7 from './area7.js';
 
@@ -34,6 +35,6 @@ export function attach(world, opts) {
   G.say = () => {}; // replaced by life.js
   G.sfx = () => {}; // replaced by audio.js: G.sfx(name, { x, y, vol }) plays a short synthesized sound
   G.intro = false;  // true while the opening cutscene has control
-  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, events, travel, area2, area3, area4, area5, area6, area7, save, ending, intro]) m.install(G, opts);
+  for (const m of [audio, day, needs, food, life, mother, fx, tutorial, events, travel, area2, area3, area4, area5, squarebear, area6, area7, save, ending, intro]) m.install(G, opts);
   return G;
 }

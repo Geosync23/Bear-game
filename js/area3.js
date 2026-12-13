@@ -298,7 +298,7 @@ export function install(G) {
           k.pose = null; E.face(k, b.x, b.y, dt);
           if (lit.some(p => E.bearAt(p.x, p.y, 13))) { if (NS.glow < 4) { G.sfx('chime', { x: b.x, y: b.y, vol: 0.6 }); if (fx()) fx().burst(b.x, b.y - 8, 'star', 8, 10); if (E.once('g1')) { E.say(k, ['There. You are carrying it.', 'Now a dark patch. Quick!']); E.after(3.4, () => { if (fx()) for (const c of w.cubs) fx().heart(c.x, c.y, 10); E.say(k, ['The small ones glow too. Do not let them lick it.'], { delay: 0.2 }); }); } } NS.glow = 22; E.faded = false; }
           const d = dark.find(q => E.bearAt(q.x, q.y, 15));
-          if (d && NS.glow > 0) { E.stood = b.moving ? 0 : E.stood + dt; if (E.stood > 0.25 && E.once('sh' + E.dark.indexOf(d)) && !E.talking) E.say(k, ['Shake! Tap yourself and shake!']); if (E.stood > 1.6) MUSH.shakeOn(E, d); }
+          if (d && NS.glow > 0) { E.stood = b.moving ? 0 : E.stood + dt; if (E.stood > 0.25 && E.once('sh' + E.dark.indexOf(d)) && !E.talking) E.say(k, ['Shake! Shake yourself, bear!']); if (E.stood > 1.6) MUSH.shakeOn(E, d); }
           else { E.stood = 0; if (d && NS.glow <= 0 && !E.talking && E.once('nol' + dark.length)) E.say(k, ['No light on you. The bright ones first.']); }
           if (NS.glow <= 0 && NS.glow > -1 && dark.length && !E.faded) { E.faded = true; NS.glow = -2; if (!E.talking) E.say(k, [E.once('f1') ? 'Faded. No harm done. Back to the bright ones.' : 'Gone again. More light.']); }
           E.nagT -= dt; if (E.nagT < 0 && !E.talking) { E.nagT = 16; if (E.once('by')) G.gossip(k, ['He counts them every night.', 'Every single night.'], { delay: 0.2 }); else E.say(k, [NS.glow > 0 ? 'A dark patch. Stand in it. Shake.' : 'Stand in the bright ones first.']); }
@@ -336,7 +336,7 @@ export function install(G) {
           if (E.eat > 0) { E.eat -= dt; cubs(true, [[W0.x - 10, W0.y + 7, W0.x, W0.y], [W0.x + 11, W0.y + 6, W0.x, W0.y]], ['eat', 'eat']); if (E.eat <= 0) { cubs(false); if (E.mine) { E.mine = false; b.lock = false; if (b.pose === 'eat') b.pose = null; } } }
           else if (E.want && !W0.eaten && E.bearAt(W0.x, W0.y + 7, 12) && !b.lock) { W0.eaten = true; W0.white = false; E.mine = true; b.lock = true; b.go = false; b.pose = 'eat'; E.eat = 3; G.sfx('munch', { x: W0.x, y: W0.y }); if (N) for (const n of WHO) N.feed(n, 0.45); }
           if (E.t > 9 && E.eat <= 0 && !E.near(MC, 150)) { cubs(false); E.go('after'); return; } // she has heard enough
-          if (!E.talking && E.eat <= 0) { if (!W0.eaten && E.once('eatnag')) { E.say(k, ['The white ones. Tap them. Go on.']); return; } if (W0.eaten || E.t > 70) E.go('after'); }
+          if (!E.talking && E.eat <= 0) { if (!W0.eaten && E.once('eatnag')) { E.say(k, ['The white ones. Eat them. Go on.']); return; } if (W0.eaten || E.t > 70) E.go('after'); }
         },
       },
       after: {},
@@ -396,7 +396,7 @@ export function install(G) {
           if (E.hop < 6) { CROSS.bram(E, stones[E.hop].x, stones[E.hop].y - 1, null, EB.x, EB.y); if (dist(c0, stones[E.hop]) < 7 || E.t > 2 + E.hop * 1.6) { E.hop++; if (fx()) fx().ripple(c0.x, c0.y, 0.5); } }
           else CROSS.bram(E, SIT.x, SIT.y, 'sit', TN.x - 14, TN.y + 4);
           CROSS.moss(E, WB.x, WB.y, 'sit');
-          if (!E.talking && E.hop >= 6) { E.say(E.fr[0], ['Go a little ahead of him, bear, and call.', 'Tap yourself. He comes to your voice.', 'One stone a call. Stand still, or he will not trust it.'], { delay: 0.3 }); E.go('cross'); }
+          if (!E.talking && E.hop >= 6) { E.say(E.fr[0], ['Go a little ahead of him, bear, and call.', 'Call him. He comes to your voice.', 'One stone a call. Stand still, or he will not trust it.'], { delay: 0.3 }); E.go('cross'); }
         },
       },
       cross: { // she goes over; then one stone for every call, as long as she is standing still on the far side
@@ -415,7 +415,7 @@ export function install(G) {
           }
           // if she walks off while he is out on the stones, he goes back the way he came
           if (E.i >= 0 && E.i <= 5 && !E.bearAt(stones[E.i].x, stones[E.i].y, 130)) { E.back += dt; if (E.back > 2.2) { E.back = 0; E.i--; if (!E.talking) E.say(E.fr[1], [E.once('bk') ? 'He has gone back. He thought you were leaving.' : 'Back again. Stay where he can see you.']); } } else E.back = 0;
-          E.nagT -= dt; if (E.nagT < 0 && !E.talking && E.i < 6) { E.nagT = 13; E.say(E.fr[over ? 2 : 1], [over ? (E.once('tapn') ? 'Tap yourself, bear. Call him.' : 'Again. One call, one stone.') : (E.once('goon') ? 'Into the water, bear, one stone ahead of him. Then call.' : 'A little ahead of him. Then tap yourself.')]); }
+          E.nagT -= dt; if (E.nagT < 0 && !E.talking && E.i < 6) { E.nagT = 13; E.say(E.fr[over ? 2 : 1], [over ? (E.once('tapn') ? 'Call him, bear.' : 'Again. One call, one stone.') : (E.once('goon') ? 'Into the water, bear, one stone ahead of him. Then call.' : 'A little ahead of him. Then call.')]); }
         },
       },
       seek: { // and the loud one? East, squeaking at something

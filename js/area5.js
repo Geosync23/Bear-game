@@ -162,7 +162,7 @@ export function install(G) {
       wait: { update(E) { if (!G.intro && dist(b, bog) < 84 && E.onScreen(E.m)) E.go('block'); } },
       block: {
         live: true,
-        enter(E) { E.say(E.m, ['No.'], { delay: 0.5 }); E.say(E.h, ['She will not move.', 'I have asked. I ask every morning.', 'She wants the lily. The white one, out on the little pool.', 'She cannot go for it. You will see why.', 'Tap the lily, bear. Fetch it for her.'], { delay: 2.4 }); },
+        enter(E) { E.say(E.m, ['No.'], { delay: 0.5 }); E.say(E.h, ['She will not move.', 'I have asked. I ask every morning.', 'She wants the lily. The white one, out on the little pool.', 'She cannot go for it. You will see why.', 'The lily, bear. Fetch it for her.'], { delay: 2.4 }); },
         update(E, dt) {
           E.face(E.h, b.x, b.y, dt);
           if (E.has && E.lilyD) { E.lilyD.x = b.x + Math.cos(b.yaw) * 13; E.lilyD.y = b.y + 0.6; E.lilyD.z = 12; } // in her mouth
@@ -202,7 +202,7 @@ export function install(G) {
       wait: { update(E) { if (!G.intro && dist(b, mead) < 110 && !G.events.list.some(q => q !== E && q.talking)) E.go('circle'); } },
       circle: { // a shadow going round on the grass. Call them in, or stand over them
         live: true,
-        enter(E) { G.gossip(b, ['Shadow!', 'Trees! Or get them under you, bear!', 'Tap her. Call them in.'], { delay: 0.3, ring: true }); if (N) for (const n of ['bramble', 'moss']) N.add(n, 'fear', 0.35); },
+        enter(E) { G.gossip(b, ['Shadow!', 'Trees! Or get them under you, bear!', 'Call them in!'], { delay: 0.3, ring: true }); if (N) for (const n of ['bramble', 'moss']) N.add(n, 'fear', 0.35); },
         update(E, dt) {
           E.a += dt * 1.5; const safe = w.cubs.every(c => dist(c, b) < 30);
           if (E.t > 9 || (safe && E.t > 4)) { if (safe) { E.go('gone'); G.gossip(b, ['Gone. She will not come down on a bear.'], { delay: 0.6 }); soothe(); } else E.go('stoop'); }
@@ -393,7 +393,7 @@ export function install(G) {
       wait: { update(E) { if (L.three && !L.showing && !b.lock && dist(b, rock) < 20) E.go('cry'); } },
       cry: { // one in the water beside her, one on the bank making a noise about it
         live: true,
-        enter(E) { G.gossip(w.cubs[1], ['The small one will not come.', 'He would ride, though. Go and fetch him.', 'Tap him.'], { delay: 1.2, ring: true }); },
+        enter(E) { G.gossip(w.cubs[1], ['The small one will not come.', 'He would ride, though. Go and fetch him.', 'He is waiting for you.'], { delay: 1.2, ring: true }); },
         update(E, dt) {
           const [c0, m] = w.cubs;
           if (!c0.lead || c0.leadBy === 'swim') { c0.lead = { x: b.x + 15, y: b.y + 5 }; c0.leadBy = 'swim'; }

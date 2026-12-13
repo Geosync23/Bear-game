@@ -226,7 +226,7 @@ const BADGER = {
       update(E, dt) {
         const G = E.G, w = E.w, b = E.bd, B = w.bear, P = E.P, cubs = w.cubs, t = (E.playT += dt);
         b.pose = E.talking ? 'talk' : null; E.face(b, P.x, P.y, dt);
-        const L = [[9, ['Nobody to play with since the thaw.', "Everyone's young have gone up the stream."]], [20, ['Up at the lake it is all young ones.', 'Cubs, kits, calves. One great heap.', 'You will see.']], [32, ['They like a stick.', 'Tap it. Go on. Join in.']]];
+        const L = [[9, ['Nobody to play with since the thaw.', "Everyone's young have gone up the stream."]], [20, ['Up at the lake it is all young ones.', 'Cubs, kits, calves. One great heap.', 'You will see.']], [32, ['They like a stick.', 'Pick it up. Go on. Join in.']]];
         if (E.chap < L.length && t > L[E.chap][0] && !E.talking) { if (E.chap < 2 || !E.round) E.say(b, L[E.chap][1]); E.chap++; }
         for (let i = 0; i < 2; i++) if (E.tumble[i] > 0) E.tumble[i] -= dt;
         if (t < 10) { // round and round: kits in front, cubs after them
@@ -670,7 +670,7 @@ const FLOOD = {
     },
     jam: { // three branches and the log they are holding: loosest first
       live: true,
-      enter(E) { E.say(E.M, E.flags.seen ? ['The loose one first.'] : ['There. See it? All that, in my way out.', 'Tap a branch. She takes hold of it.', 'Then tap again to pull. You pull, I shout.'], { delay: 0.2 }); E.flags.seen = 1; },
+      enter(E) { E.say(E.M, E.flags.seen ? ['The loose one first.'] : ['There. See it? All that, in my way out.', 'Take hold of a branch.', 'Then pull. You pull, I shout.'], { delay: 0.2 }); E.flags.seen = 1; },
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, M = E.M, J = E.J, c = E.cur, next = E.pc.find(p => !p.gone);
         FLOOD.move(E, M, J.x + 16, J.y - 11, 30, dt); if (!M.mv) { M.pose = E.talking ? 'talk' : 'swim'; E.face(M, c && E.mine ? J.x : b.x, c && E.mine ? J.y : b.y, dt); }
@@ -680,10 +680,10 @@ const FLOOD = {
         const sx = J.x + c.hx * 1.12, sy = J.y + c.hy * 1.12 + 2, dd = Math.hypot(b.x - sx, (b.y - sy) / w.ysc), at = dd < 7 || (!b.moving && dd < 16), need = c.big ? 5 : 3;
         if (E.tugCd > 0) E.tugCd -= dt; if (E.tugT > 0) E.tugT -= dt; E.idleT = (E.idleT || 0) + dt;
         if (at) { // she has hold of it: every tap from here is a pull (the same as the brambles)
-          if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(M, ['She has it! Tap it! Pull!']); }
+          if (!E.mine) { E.mine = true; b.lock = true; E.idleT = 0; if (E.once('hold') && !E.talking) E.say(M, ['She has it! Pull!']); }
           b.go = false; b.pose = 'heave'; b.yawT = Math.atan2((J.y - b.y) / w.ysc, J.x - b.x);
           c.s += ((c.tug || 0) / need * 0.95 + (E.tugT > 0.3 ? 0.1 : 0) - c.s) * Math.min(1, dt * 9);
-          if (E.idleT > 7 && !E.talking) { E.idleT = 0; E.say(M, [c.big ? 'Tap! Tap! All of you, pull!' : 'Tap the branch! Pull!']); }
+          if (E.idleT > 7 && !E.talking) { E.idleT = 0; E.say(M, [c.big ? 'Pull! Pull! All of you, pull!' : 'The branch! Pull!']); }
           if (c !== next && (c.tug || 0) >= 1 && E.tugT <= 0.25) { // the wrong one: the whole pile groans and sits down harder
             c.s = 0; c.tug = 0; E.shake = 0.9; E.wrongs++; G.sfx('groan', { x: J.x, y: J.y }); if (G.fx) G.fx.splash(J.x, J.y - 4, 0.8); FLOOD.let(E); E.cur = null;
             E.say(M, E.wrongs === 1 ? ['Not that one!', 'The bright one! The one that wobbles!'] : E.wrongs === 2 ? ['No! It is pinned!', 'The bright ring. That one first.'] : ['The WOBBLY one!']);
@@ -699,7 +699,7 @@ const FLOOD = {
     },
     kits: { // the ferry: all three on her back at once, and back to the bank together
       live: true,
-      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet.", 'Tap the log. She will swim out, and they will all climb on.'], { delay: 0.2 }); E.landed = 0; },
+      enter(E) { E.say(E.M, ['My little ones!', 'The old log. Out there.', "They can't swim it. Not yet.", 'Swim out to the log. They will all climb on.'], { delay: 0.2 }); E.landed = 0; },
       update(E, dt) {
         const G = E.G, w = E.w, b = w.bear, M = E.M, L = E.log, K = E.kits, c0 = w.cubs[0];
         // she keeps alongside whoever is carrying

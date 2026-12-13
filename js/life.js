@@ -289,7 +289,7 @@ class Life {
       if (e.state === 'staged' && g.perch) { e.z += (B0.r * 1.25 - e.z) * Math.min(1, dt * 10); e.x = B0.x + 1; e.y = B0.y - 1; } // up on top of it
       g.hintT -= dt; if (g.hintT < 0 && e.state === 'staged') { g.hintT = 5.5; G.food.hint('berries'); }
       if (B0.bites >= 4) { g.state = 'ate'; g.t = 0; return; }
-      if (g.t > 8 && !g.nudge && e.state === 'staged') { g.nudge = 1; this.say(e, 'Go on. Tap them.'); }
+      if (g.t > 8 && !g.nudge && e.state === 'staged') { g.nudge = 1; this.say(e, 'Go on. Eat.'); }
       if (prog()[0] > g.s0 + 90) { // she has gone without eating: say the rest on the wing
         e.z = 0; g.perch = false; this.say(e, 'Not hungry? Well. There is food all up the stream.'); const at = goal(3.2);
         g.state = 'talk'; g.t = 0; g.end = at; g.s0 = prog()[0];
