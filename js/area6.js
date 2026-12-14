@@ -242,7 +242,7 @@ export function install(G) {
           const s = E.sq, m = w.cubs[1]; s.x = m.x - Math.cos(m.yaw) * 1; s.y = m.y + 0.6; s.z = 9 + (m.z || 0); s.yaw = m.yaw; s.sh = 0;
           if (dist(b, stp) < 110 && !G.events.busy) { E.go('show'); return; }
           if (E.talking || G.events.busy) return;
-          E.nag -= dt; if (E.nag < 0 && E.ni < RIDE.length) { E.say(s, [RIDE[E.ni++]]); E.nag = 16; }
+          E.nag -= dt; if (E.nag < 0 && E.ni < RIDE.length && !G.floorBusy(s)) { E.say(s, [RIDE[E.ni++]]); E.nag = 20; } // she waits her turn: the hare may be talking
         },
       },
       show: {
@@ -301,7 +301,7 @@ export function install(G) {
           if (shy && E.once('shy')) E.say(h, ['I will wait over here.', 'No reason.']);
           if (E.talking || G.events.busy || shy) return;
           if (b.y > 2520 && !F.lostOn) { E.say(h, ['This is me. I stop where the pines stop.', 'Go well, bear. Both of yours, too.']); E.with = false; E.done = true; G.note('hare', 'The hare who is half white'); E.go('after'); return; }
-          if (b.y > E.next && E.ch < HARE.length && d < 70) { E.say(h, HARE[E.ch++], { delay: 0.3 }); E.next = b.y + 170; }
+          if (b.y > E.next && E.ch < HARE.length && d < 70 && !G.floorBusy(h)) { E.say(h, HARE[E.ch++], { delay: 0.3 }); E.next = b.y + 170; }
         },
       },
       after: { update(E, dt) { E.h.z = 0; if (E.near(E.h, 100)) E.face(E.h, b.x, b.y, dt); } },

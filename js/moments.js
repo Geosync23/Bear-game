@@ -70,6 +70,27 @@ export function install(G) {
       });
     }
 
+    // ----- The Lake, where the trail meets the shore: the yellow songbird of the first morning. The stream has ended,
+    // so she says which way is on, as she always has: right for the elk, and left first if you like.
+    if (paths[0]) {
+      const J = paths[0][paths[0].length - 1], P = { x: J[0] + 16, y: J[1] + 26 };
+      G.events.add({
+        id: 'waybird', quiet: true, first: 'perch', leave: 400, back: 300, home: () => P,
+        setup(E) { E.bd = E.actor('songbird', P.x, P.y, { sh: 2, bh: 14, yaw: 2.4, voice: 'bird' }); E.cd = 0; E.n = 0; },
+        idle(E, dt) {
+          const bd = E.bd, L = G.lake || {}, near = dist(b, P) < 74 && E.onScreen(bd);
+          bd.z = Math.abs(Math.sin(w.t * 5)) < 0.15 ? 1 : 0; E.cd -= dt;
+          if (near) E.face(bd, b.x, b.y, dt * 3);
+          if (!near || E.cd > 0 || G.events.busy || G.floorBusy() || L.morning) return;
+          if (L.elk) { if (E.once('done')) { say(bd, 'You have seen her. Good.', 0.2); say(bd, 'In the morning: right again, past her, and down.', 2.8); } return; }
+          E.n++; E.cd = 45; G.sfx('chirp', { x: bd.x, y: bd.y, vol: 0.5 });
+          if (E.n === 1) { say(bd, 'You made it! The stream ends here.', 0.2); say(bd, 'The elk is waiting for you. To the right, round the shore.', 3.2); say(bd, 'But look about first. Left, there is a moose worth seeing.', 7.2); }
+          else say(bd, E.n % 2 ? 'Left for a look. Right for the elk.' : 'Right, when you are ready. She is waiting.', 0.2);
+        },
+        states: { perch: {} },
+      });
+    }
+
     // ----- The Lake, the quiet side: the butterfly log.
     const lg = (w.S.world.props || []).find(p => p.id === 'log1');
     if (lg) {

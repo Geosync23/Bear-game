@@ -11,7 +11,7 @@ export function install(G) {
   const P = a => ({ x: a[0], y: a[1] }), dist = (a, c) => Math.hypot(a.x - c.x, (a.y - c.y) / ysc);
   const L = G.lake = { fish: 0, rock: false, three: false, showing: false, elk: false, morning: false };
   // nobody at the lake says "up the stream": the stream ends here. They send you to the elk, and afterwards to the way down.
-  const TO_ELK = { bird: ['The elk is on the east shore. Go right, round the water.', 'Right at the water, bears. She is waiting.'], rabbit: ['Everyone stands aside for the elk. Even the moose.', 'East shore. The old one. You will know her.'], frog: ['The stream ends here. The elk is to the right.', 'She has led the line up more springs than I have had legs.'], squirrel: ['Right, round the lake. The elk asked after you.'], hedgehog: ['Elk. East. Go.'], duck: ['Have you been to the elk? Go to the elk.'] };
+  const TO_ELK = { bird: ['The elk is waiting to the right, round the east shore.', 'Right is the way on. Left is worth a look first.'], rabbit: ['Everyone stands aside for the elk. Even the moose.', 'The old elk is to the right. No hurry. She waits.'], frog: ['The stream ends here. The elk is to the right.', 'Left, there is a moose. Right, the elk. See both.'], squirrel: ['Right, round the lake. The elk asked after you.'], hedgehog: ['Elk. Right. Go.'], duck: ['Have you been to the elk? To the right. Go to the elk.'] };
   const TO_GAP = { bird: ['The way down is past the elk. East, through the gap.'], rabbit: ['Down the far stream, they say. East.'], frog: ['A new stream to follow. East side.'], squirrel: ['East. The gap in the trees.'], hedgehog: ['East. Down. Go.'] };
   G.waterLines = () => (L.elk ? TO_GAP : TO_ELK);
   G.noLeave = () => !L.morning;   // the way down is hers to give

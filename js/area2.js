@@ -755,15 +755,24 @@ const STAG = teller({ id: 'stag', title: 'The old stag', kind: 'deer', actor: { 
 const TOAD = teller({ id: 'toad', title: 'The toad on the stone', kind: 'frog', actor: { sh: 3, bh: 9, voice: 'frog', z: 4 }, yaw: 0.4, r: 52, gap: 3.2, cubDx: -8,
   at: E => [streamX(E.w, 1240) - 26, 1242],
   chapters: [
-    ['Hrrp.', 'Lake water, this. Every drop of it.', 'A long time getting down here. I have watched it come.'],
-    ['It leaves the lake cold as a stone.', 'Goes through the gorge in the dark, shouting.', 'By the time it reaches me it has calmed down.'],
-    ['I have never been up. Why would I?', 'It all comes down to me in the end.'],
-    ['The otters say there is a flat rock at the lake. In the shallows.', 'Best fishing there is.', 'Always a bear on it, they say. Always has been.'],
-    ['They say the lake is so still you can see the mountain twice.', 'Once the right way up.', 'I should like to see a mountain upside down.'],
+    ['Hrrp.', 'Lake water, this. Every drop of it.'],
+    ['It leaves the lake cold as a stone.', 'By the time it reaches me it has calmed down.', 'Watch.'],
+    ['Hrrp. Still cold.', 'They say there is a flat rock up there, in the shallows.', 'Always a bear on it. Always has been.'],
   ],
-  sit: [['You are good at sitting. Most are not.'], ['Sit long enough and the water tells you things.', 'Mostly it says: down. But still.']],
+  sit: [['You are good at sitting. Most are not.']],
   bye: 'Hrrp. Mind you keep beside it.', again: 'Hrrp. Still here.',
-  end: ['Go on, then. Up. Against it.', 'It will not mind. It likes the company.'],
+  end: ['Go on, then. Up. Against it.'],
+  // after "Watch.": off the stone, into the stream, and back. He does this instead of talking
+  idle(E, dt) {
+    const a = E.a, G = E.G;
+    if (E.ch === 2 && !E.talking && E.dive === undefined && E.state === 'pause') { E.dive = 0; E.x0 = a.x; E.y0 = a.y; }
+    if (E.dive === undefined || E.dive < 0) return;
+    E.dive += dt; E.gapT = 0; const t = E.dive, wx = E.x0 + 24, u = t < 0.55 ? t / 0.55 : t > 1.7 ? 1 - Math.min(1, (t - 1.7) / 0.6) : 1;
+    a.x = E.x0 + (wx - E.x0) * u; a.y = E.y0; a.z = 4 * (1 - u) + Math.sin(Math.min(1, u) * Math.PI) * 11; a.yaw = t < 1.2 ? 0 : Math.PI; a.mv = t < 0.55 || t > 1.7;
+    if (t >= 0.55 && E.once('in')) { a.hidden = true; if (G.fx) G.fx.splash(wx, E.y0, 0.5); }
+    if (t >= 1.7 && E.once('out')) { a.hidden = false; if (G.fx) G.fx.splash(wx, E.y0, 0.35); }
+    if (t >= 2.3) { a.x = E.x0; a.y = E.y0; a.z = 4; a.yaw = 0.4; E.dive = -1; if (G.fx) G.fx.burst(a.x, a.y - 6, 'water', 5, 6); G.sfx('plop', { x: a.x, y: a.y, vol: 0.4 }); }
+  },
   things(E, out) { out.push(E.stone || (E.stone = { k: 3, x: E.a.x, y: E.a.y - 0.5, draw(ctx, sx, sy) { px(ctx, sx - 7, sy - 4, 14, 5, '#6a6e72'); px(ctx, sx - 6, sy - 5, 11, 1, '#9aa0a4'); px(ctx, sx - 5, sy - 6, 7, 1, '#b4babc'); px(ctx, sx - 7, sy, 14, 1, '#3e4246'); px(ctx, sx + 2, sy - 5, 3, 1, '#5e8030'); } })); } });
 const GRAN = teller({ id: 'gran', title: 'The hedgehog who counts bears', kind: 'hedgehog', actor: { sh: 4, bh: 10, voice: 'hedgehog' }, yaw: 0.6, r: 54, gap: 3.2,
   at: () => [300, 2336],
@@ -785,13 +794,11 @@ const HARE = teller({ id: 'hare', title: 'The hare who went up once', kind: 'rab
       ? ['Wait. You are the bear. The one who helps beavers.', 'The whole wood has heard. Word travels on water.', 'I am glad of it. Truly.']
       : ['A bear. Good. Bears can carry.', 'If a beaver asks you for anything, say yes.', 'I would, if I had the shoulders.'],
     ['Nobody thanks a beaver. They should.', 'One dam, and the stream goes somewhere new.', 'A pond is born. A path that was, is not.', 'The whole mountain walks where the beavers let it.'],
-    ['After the big trees the ground tips up.', 'The stream gets loud. If you are late, you walk it at night.', 'You are late.'],
-    ['Things glow up there in the dark. Mushrooms. The water itself.', 'It is not as bad as it sounds.'],
-    ['And then, the lake. Nobody tells you how quiet it is.', 'A hundred animals, and you can hear a fish turn.', 'I sat by it one whole evening and nothing tried to eat me.', 'Best evening of my life.'],
+    ['After the big trees the ground tips up, and you will walk it at night. You are late.', 'It is not as bad as it sounds. Things glow.', 'And then the lake. A hundred animals, and you can hear a fish turn.'],
   ],
-  sit: [["You've the look of someone who gets there."], ['Slow is fine. Slow still arrives.', 'Ask the snails. Well. Do not ask the snails.']],
+  sit: [['Slow is fine. Slow still arrives.', 'Ask the snails. Well. Do not ask the snails.']],
   bye: 'Keep to the water. Even in the dark.', again: 'Still here? Good. Where was I.',
-  end: ['That is all I have.', 'Go on. Straight up the stream, and through.'] });
+  end: ['I sat by it one whole evening and nothing tried to eat me.', 'Go on. Straight up the stream, and through.'] });
 
 // ================================================================================================
 // The small things. Each is a one-off that happens when the family comes near and is then left alone.

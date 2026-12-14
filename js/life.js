@@ -192,6 +192,11 @@ class Life {
     const now = this.w.t; let start = now + (o.delay || 0);
     if (o.cut) { this.bub = this.bub.filter(b => b.e !== e || b.start <= now); for (const b of this.bub) if (b.e === e) b.end = Math.min(b.end, now + 0.15); } // a reaction: drop what she had queued
     for (const b of this.bub) if (b.e === e && b.end > start - 0.2) start = b.end + 0.25;
+    // story voices take turns: one gold bubble at a time, whoever asked first. (A held line, like the elk's, does not hold the floor.)
+    const gold = o.ring !== undefined ? o.ring : !!(e && e.E);
+    const dur0 = o.dur || clamp(1.5 + text.length * 0.075, 2, 5.5);
+    if (gold && !o.over) { let moved = true; while (moved) { moved = false; for (const b of this.bub) if (b.ring && b.e !== e && b.end - b.start < 20 && b.start < start + dur0 + 0.3 && b.end > start - 0.4) { start = b.end + 0.5; moved = true; } }
+      for (const b of this.bub) if (b.e === e && b.end > start - 0.2) start = Math.max(start, b.end + 0.25); }
     const dur = o.dur || clamp(1.5 + text.length * 0.075, 2, 5.5);
     // an animal with a story to tell (anyone in an encounter) speaks in a gold-ringed bubble
     this.bub.push({ e, text, start, end: start + dur, h: o.h, ring: o.ring !== undefined ? o.ring : !!(e && e.E) });
@@ -628,6 +633,8 @@ export function install(G) {
   const L = new Life(G);
   G.life = L;
   G.say = (e, text, opts) => L.say(e, text, opts);
+  // is a story voice speaking, or about to? Companions who chatter as they walk wait for the floor
+  G.floorBusy = (but) => L.bub.some(b => b.ring && b.e !== but && b.end - b.start < 20 && b.end > G.world.t - 0.6);
   G.hush = s => { L.quiet = Math.max(L.quiet, s); };
   G.gossip = (about, lines, opts) => L.gossip(about, lines, opts);
   G.world.ext.push(L);
