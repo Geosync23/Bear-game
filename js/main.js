@@ -31,7 +31,10 @@ function measure() {
   box.innerHTML = '<b style="width:100%;color:#f3ea78;font-size:15px">Music</b>';
   for (const [name, id] of audio.TRACKS) { const b = document.createElement('button'); b.textContent = '\u25B6 ' + name; b.style.cssText = 'font:inherit;font-size:13px;color:#e8f0d0;background:rgba(8,18,14,.8);border:2px solid rgba(232,240,208,.35);padding:6px 9px;cursor:pointer'; b.onclick = () => audio.playTrack(id); box.appendChild(b); }
   const e = document.createElement('button'); e.textContent = '\u25B6 Watch the ending'; e.style.cssText = 'font:inherit;font-size:13px;color:#1a1408;background:#f3ea78;border:2px solid #fff8c0;padding:6px 9px;cursor:pointer;width:100%;margin-top:4px'; e.onclick = () => { audio.unlock(); watchEnding(); }; box.appendChild(e);
+  const o = document.createElement('button'); o.textContent = '\u25B6 Watch the opening (test: asleep in their beds)'; o.style.cssText = e.style.cssText; o.onclick = () => { audio.unlock(); watchOpening(); }; box.appendChild(o);
   $('grid').appendChild(box); }
+// the opening with the test beds shot, on its own: it plays and returns to this menu without starting or saving a game
+function watchOpening() { previewOpening = true; areaIdx = 0; fromSplash = true; pendingLoad = null; show('play'); }
 // just the ending, on its own: the last area is loaded behind it and the cutscene starts at once
 function watchEnding() { areaIdx = AREAS.length - 1; fromSplash = false; show('play'); const sc0 = scene; const iv = setInterval(() => { if (scene && scene !== sc0 && scene.game && scene.game.ending) { clearInterval(iv); scene.game.arrived = true; scene.game.ending(); } }, 60); setTimeout(() => clearInterval(iv), 60000); }
 AREAS.forEach((a, i) => { // straight to a day, for a look
@@ -48,7 +51,7 @@ STYLES.forEach((s, i) => {
   $('grid').appendChild(b);
 });
 
-let fromSplash = false, areaIdx = 0, pendingLoad = null;
+let fromSplash = false, areaIdx = 0, pendingLoad = null, previewOpening = false;
 // through the brush at the top of one area, or a night's sleep, and the next one begins
 // after the ending: the save is spent, and the title is waiting
 function theEnd() {
@@ -89,7 +92,7 @@ async function show(i) {
   try {
     let sc;
     if (S.mode === '3d') { const m = await import('./scene3d.js'); sc = new m.Scene3D(cv3, W, H); }
-    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea, onEnd: theEnd, load: pendingLoad }); pendingLoad = null; }
+    else { sc = new World(S, W, H, q); if (play) attach(sc, { intro: fromSplash && areaIdx === 0, index: areaIdx, onLeave: nextArea, onEnd: theEnd, load: pendingLoad, altBeds: previewOpening, preview: previewOpening ? () => { previewOpening = false; setTimeout(home, 0); } : null }); pendingLoad = null; }
     if (my !== token) { if (sc.dispose) sc.dispose(); return; }
     scene = sc;
   } catch (e) {

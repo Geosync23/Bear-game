@@ -269,6 +269,21 @@ export function install(G, opts) {
   const w = G.world, b = w.bear, I = { t: 0, shot: 0, st: 0, done: false, W: 0, H: 0, cue: {}, tap: 0 };
   const hud = document.getElementById('hud'), hint = document.getElementById('hint');
   let comp, cx2, M, beds, face, door, dc, dctx, cast;
+  // a test version of the beds shot: the three of them asleep in their beds first, then in toward the empty one
+  const ALT = !!opts.altBeds, D1 = ALT ? DUR[1] + 3.5 : DUR[1], Z1 = ALT ? 5.4 : 2.2;
+  let sleepers, bedsLive, blx;
+  const SLEEP = [['mom', 86, 90, 1, 'sleep', 28, 0], ['c0', 159, 93, 6, 'curl', 10, 0.37], ['c1', 138, 108, 2, 'curl', 9, 0.71]];
+  const bedsWith = t => {
+    if (!sleepers) { sleepers = { mom: big('bear', 2.0, w.S), c0: big('cub0', 1.7, w.S), c1: big('cub1', 1.6, w.S) }; bedsLive = makeCanvas(beds.width, beds.height); blx = bedsLive.getContext('2d'); blx.imageSmoothingEnabled = false; }
+    const x = blx; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(beds, 0, 0);
+    for (const [who, ax, ay, dir, pose, r, off] of SLEEP) {
+      const C = sleepers[who], spr = C.sprite(dir, pose, Math.floor(((t * 0.16 + off) % 1) * C.frames), true);
+      x.globalAlpha = 0.28; x.fillStyle = '#000'; for (let j = -2; j <= 2; j++) { const hw = Math.round(r * Math.sqrt(1 - (j / 2.6) ** 2)); x.fillRect(ax - hw, ay + j, hw * 2, 1); }
+      x.globalAlpha = 1; x.drawImage(spr, Math.round(ax - C.ax), Math.round(ay - C.ay));
+    }
+    x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.22; x.fillStyle = '#6a4a3a'; x.fillRect(0, 0, beds.width, beds.height); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; // the den's own low light over them
+    return bedsLive;
+  };
   b.lock = true; G.intro = true; if (G.audio) G.audio.quiet = 1;
   if (hud) hud.style.visibility = 'hidden'; if (hint) hint.style.visibility = 'hidden';
   const build = (W, H) => {
@@ -281,6 +296,7 @@ export function install(G, opts) {
   const next = () => { I.shot++; I.st = 0; if (I.shot >= DUR.length) finish(); };
   const finish = () => {
     if (I.done) return; I.done = true; I.fade = 1.6; I.pull = 0; if (G.audio) G.audio.quiet = 0;
+    if (opts.preview) { if (hud) hud.style.visibility = ''; if (hint) hint.style.visibility = ''; view.style.transform = ''; if (G.audio && G.audio.hushMusic) G.audio.hushMusic(1); opts.preview(); return; } // watched on its own: back to the menu, nothing started
     pile(); w.cam.x = w.camTX(); w.cam.y = w.camTY();
   };
   // the first thing you see: the three of them in a heap on the doorstep, close, and then the meadow around them
@@ -322,7 +338,7 @@ export function install(G, opts) {
         return;
       }
       I.t += dt; I.st += dt;
-      if (I.st > DUR[I.shot]) next();
+      if (I.st > (I.shot === 1 ? D1 : DUR[I.shot])) next();
     },
     overlay(ctx, v) {
       if (I.done) { if (I.fade > 0) { ctx.globalAlpha = clamp(I.fade / 1.6); ctx.fillStyle = '#fffaf0'; ctx.fillRect(0, 0, v.W + 1, v.H + 1); ctx.globalAlpha = 1; } return; }
@@ -345,12 +361,12 @@ export function install(G, opts) {
         if (G.audio) G.audio.quiet = 1; cue('beds', () => G.music('beds'));
         ctx.fillStyle = '#060405'; ctx.fillRect(0, 0, W + 1, H + 1);
         // all four beds first; then, slowly, in toward the one nobody slept in
-        const e = ease((t - 2.2) / 7.4), ch0 = Math.min(H, W * beds.height / beds.width), ch = Math.round(ch0 + (Math.min(H, Math.max(ch0, H * 0.56)) - ch0) * e), cw = W, ox = 0, oy = Math.round((H - ch) / 2);
+        const e = ease((t - Z1) / 7.4), ch0 = Math.min(H, W * beds.height / beds.width), ch = Math.round(ch0 + (Math.min(H, Math.max(ch0, H * 0.56)) - ch0) * e), cw = W, ox = 0, oy = Math.round((H - ch) / 2);
         const sh = beds.height / (1 + e * 1.25), sw = Math.min(beds.width, sh * W / ch), fx = 92 - e * 33, fy = 66 - e * 13;
-        ctx.drawImage(beds, clamp(fx - sw / 2, 0, beds.width - sw), clamp(fy - sh / 2, 0, beds.height - sh), sw, sh, ox, oy, cw, ch);
+        ctx.drawImage(ALT ? bedsWith(t) : beds, clamp(fx - sw / 2, 0, beds.width - sw), clamp(fy - sh / 2, 0, beds.height - sh), sw, sh, ox, oy, cw, ch);
         ctx.fillStyle = '#fff2c0'; for (let i = 0; i < 14; i++) { const px = ox + ((hash2(i, 1, 3) * cw * 0.6 + t * (2 + i % 3)) % (cw * 0.6)), py = oy + ch * (0.25 + hash2(i, 2, 3) * 0.5) + Math.sin(t + i) * 2; ctx.globalAlpha = 0.45; ctx.fillRect(Math.round(px), Math.round(py), 1, 1); }
         const fl = 1 - clamp(t / 1.6); if (fl > 0) { ctx.globalAlpha = fl; ctx.fillStyle = '#fff4d8'; ctx.fillRect(0, 0, W + 1, H + 1); }
-        const fo = clamp((t - DUR[1] + 0.9) / 0.9); if (fo > 0) { ctx.globalAlpha = fo; ctx.fillStyle = '#060405'; ctx.fillRect(0, 0, W + 1, H + 1); }
+        const fo = clamp((t - D1 + 0.9) / 0.9); if (fo > 0) { ctx.globalAlpha = fo; ctx.fillStyle = '#060405'; ctx.fillRect(0, 0, W + 1, H + 1); }
         ctx.globalAlpha = 1;
       } else if (I.shot === 2) {
         // close on her, looking back into the dark. Nothing is said.
