@@ -31,7 +31,7 @@ function measure() {
   box.innerHTML = '<b style="width:100%;color:#f3ea78;font-size:15px">Music</b>';
   for (const [name, id] of audio.TRACKS) { const b = document.createElement('button'); b.textContent = '\u25B6 ' + name; b.style.cssText = 'font:inherit;font-size:13px;color:#e8f0d0;background:rgba(8,18,14,.8);border:2px solid rgba(232,240,208,.35);padding:6px 9px;cursor:pointer'; b.onclick = () => audio.playTrack(id); box.appendChild(b); }
   const e = document.createElement('button'); e.textContent = '\u25B6 Watch the ending'; e.style.cssText = 'font:inherit;font-size:13px;color:#1a1408;background:#f3ea78;border:2px solid #fff8c0;padding:6px 9px;cursor:pointer;width:100%;margin-top:4px'; e.onclick = () => { audio.unlock(); watchEnding(); }; box.appendChild(e);
-  const o = document.createElement('button'); o.textContent = '\u25B6 Watch the opening (test: asleep in their beds)'; o.style.cssText = e.style.cssText; o.onclick = () => { audio.unlock(); watchOpening(); }; box.appendChild(o);
+  const o = document.createElement('button'); o.textContent = '\u25B6 Watch the opening'; o.style.cssText = e.style.cssText; o.onclick = () => { audio.unlock(); watchOpening(); }; box.appendChild(o);
   $('grid').appendChild(box); }
 // the opening with the test beds shot, on its own: it plays and returns to this menu without starting or saving a game
 function watchOpening() { previewOpening = true; areaIdx = 0; fromSplash = true; pendingLoad = null; show('play'); }

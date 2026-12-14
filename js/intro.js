@@ -269,8 +269,8 @@ export function install(G, opts) {
   const w = G.world, b = w.bear, I = { t: 0, shot: 0, st: 0, done: false, W: 0, H: 0, cue: {}, tap: 0 };
   const hud = document.getElementById('hud'), hint = document.getElementById('hint');
   let comp, cx2, M, beds, face, door, dc, dctx, cast;
-  // a test version of the beds shot: the three of them asleep in their beds first, then in toward the empty one
-  const ALT = !!opts.altBeds, D1 = ALT ? DUR[1] + 3.5 : DUR[1], Z1 = ALT ? 5.4 : 2.2;
+  // the beds shot: the three of them asleep in their beds first, then in toward the empty one
+  const ALT = true, D1 = ALT ? DUR[1] + 3.5 : DUR[1], Z1 = ALT ? 5.4 : 2.2;
   let sleepers, bedsLive, blx;
   const SLEEP = [['mom', 86, 90, 1, 'sleep', 28, 0], ['c0', 159, 93, 6, 'curl', 10, 0.37], ['c1', 138, 108, 2, 'curl', 9, 0.71]];
   const bedsWith = t => {
