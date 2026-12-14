@@ -19,7 +19,7 @@ export function install(G) {
 
   // ----- Old Forest, the end of the west path: the woodpecker. You hear him from the trail long before you see him.
   // He stops when anyone comes close, shuffles round to the far side of the trunk, and starts again.
-  if (G.area === 'old-forest' && sp.honeyTree) {
+  if (false && G.area === 'old-forest' && sp.honeyTree) { // retired: the woodpecker has a story of his own there now (honey.js)
     let tr = null, bd = 60; for (const t of w.trees) { const d = Math.hypot(t.x - sp.honeyTree[0], (t.y - sp.honeyTree[1]) / ysc); if (d < bd && t.s && t.s.rad > 5) { bd = d; tr = t; } }
     const T = tr ? { x: tr.x, y: tr.y } : { x: sp.honeyTree[0], y: sp.honeyTree[1] };
     G.events.add({

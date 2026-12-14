@@ -1,7 +1,7 @@
 // The bees' bargain. A hive in an old stump, hard by the trail in the Old Forest. She rears up to crack it; the hive
 // comes out and talks her down; a favor (a toad who eats them at their own door will move for a bear, not for bees);
 // three combs; and the three of them sit in the grass and eat honey. Hard to miss, nothing to fail.
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const WHERE = { 'old-forest': 640 }; // how far along the trail (world y) the hive stands, by area
 
 export function install(G) {
@@ -156,5 +156,85 @@ export function install(G) {
         },
       });
     }
+  }
+
+  // ============================================================================================
+  // The woodpecker's relations (Old Forest, the end of the west path). He is drumming himself to pieces because
+  // his whole family arrives today and there is one tree of grubs. A bear can turn logs. She turns two; then they
+  // come, all of them, and every one starts hammering at once. Then you see why he was like that.
+  const sp = G.spots || {};
+  if (G.area === 'old-forest' && sp.honeyTree) {
+    let tr = null, bd = 60; for (const t of w.trees) { const d = Math.hypot(t.x - sp.honeyTree[0], (t.y - sp.honeyTree[1]) / ysc); if (d < bd && t.s && t.s.rad > 5) { bd = d; tr = t; } }
+    const T = tr ? { x: tr.x, y: tr.y } : { x: sp.honeyTree[0], y: sp.honeyTree[1] };
+    const near = w.trees.filter(t => t !== tr && t.s && t.s.rad > 4 && Math.abs(t.x - T.x) < 70 && Math.abs(t.y - T.y) < 50).sort((a, c) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(c.x - T.x, c.y - T.y)).slice(0, 2); // close enough to share a phone screen with his tree
+    const perches = []; // on the trunks round about, at different heights and on both sides
+    for (const [sd, z] of [[1, 26], [-1, 22], [1, 38], [-1, 34], [1, 50], [-1, 46], [1, 14], [-1, 58]]) for (const t of [T, ...near]) perches.push({ x: t.x + sd * 5, y: t.y + 1, z, sd });
+    for (const l of [0, 1]) for (const dx of [-7, 0, 7]) perches.push({ x: 0, y: 0, z: 7, sd: 1, log: l, dx }); // and the rest on the logs themselves
+    const lg = [ground(T.x + 30, T.y + 26), ground(T.x - 28, T.y + 30)].map((p, i) => ({ k: 3, x: p.x, y: p.y, i, turned: 0, draw(ctx, sx, sy) {
+      sx = Math.round(sx + this.turned * 6); sy = Math.round(sy); ctx.fillStyle = '#20140c'; ctx.fillRect(sx - 12, sy - 7, 24, 8); ctx.fillStyle = '#6a4628'; ctx.fillRect(sx - 11, sy - 6, 22, 6); ctx.fillStyle = '#8a6238'; ctx.fillRect(sx - 11, sy - 6, 22, 2); ctx.fillStyle = '#4a3018'; for (let x = -8; x < 10; x += 5) ctx.fillRect(sx + x, sy - 4, 1, 3); ctx.fillStyle = '#c8a070'; ctx.fillRect(sx + 9, sy - 5, 2, 4);
+      if (this.turned > 0.9) { ctx.fillStyle = '#2a1c10'; ctx.fillRect(sx - 18, sy - 2, 12, 3); ctx.fillStyle = '#f0e4c0'; for (let k = 0; k < 5; k++) ctx.fillRect(sx - 17 + k * 2 + ((k * 7) % 2), sy - 2 + (k % 3), 1, 1); } } }));
+    const ARRIVE = ['Is this it?', 'He has got thin.', 'Where do I sit?', 'I brought nothing.', 'Mother is here!', 'You look tired, dear.', 'Is that a BEAR?', 'We ate on the way.', 'Which tree is mine?', 'It was bigger last year.'];
+    G.events.add({
+      id: 'cousins', first: 'fret', leave: 260, back: 140, home: () => T,
+      setup(E) {
+        E.wp = E.actor('woodpecker', T.x + 5, T.y + 1, { sh: 0, bh: 44, z: 30, yaw: Math.PI, voice: 'bird' }); E.side = 1; E.beat = 0.5; E.hop = 0; E.kin = []; E.din = 0; E.heave = null;
+      },
+      idle(E, dt) {
+        const wp = E.wp, st = E.state; E.beat -= dt; E.hop -= dt;
+        // him: frantic on his own tree until they come; afterwards he sits on a log and lets them get on with it
+        if (st === 'fret' || st === 'ask' || st === 'logs') {
+          if (E.hop < 0) { E.hop = 1.1 + Math.random() * 0.9; E.side = -E.side; E.hz = 24 + Math.random() * 18; }
+          wp.x = T.x + 5 * E.side; wp.y = T.y + 1; wp.z += ((E.hz || 30) - wp.z) * Math.min(1, dt * 6); wp.yaw = E.side > 0 ? Math.PI : 0;
+          if (E.beat < 0 && dist(b, T) < 440 && !E.talking) { E.beat = 0.9 + Math.random() * 1.1; G.sfx('tok', { x: T.x, y: T.y, vol: 1 }); }
+        }
+        // the relations: in they come, one after another, and then nobody stops
+        for (const k of E.kin) {
+          k.t += dt; const u = clamp01((k.t - k.at) / 1.7), e = u * u * (3 - 2 * u), p = k.p; if (p.log !== undefined) { p.x = lg[p.log].x + lg[p.log].turned * 6 + p.dx; p.y = lg[p.log].y - 1; }
+          if (u <= 0) { k.hidden = true; continue; } k.hidden = false;
+          k.x = k.fx + (p.x - k.fx) * e; k.y = k.fy + (p.y - k.fy) * e; k.z = 110 + (p.z - 110) * e + Math.sin(u * Math.PI) * 14; k.pose = u < 1 ? 'fly' : null; k.mv = u < 1; k.yaw = u < 1 ? Math.atan2((p.y - k.fy) / ysc, p.x - k.fx) : (p.sd > 0 ? Math.PI : 0);
+          if (u >= 1 && !k.said) { k.said = true; if (k.line && E.onScreen(k)) G.say(k, k.line, { ring: false }); if (G.fx) G.fx.burst(k.x, k.y - k.z, 'leaf', 2, 4); }
+          if (u >= 1 && E.din > 0) { k.bt -= dt; if (k.bt < 0) { k.bt = 0.35 + Math.random() * 1.3; k.z = p.z + 1; G.sfx('tok', { x: k.x, y: k.y, vol: 0.55 + Math.random() * 0.4 }); if (G.fx && Math.random() < 0.4) G.fx.burst(k.x - 3 * p.sd, k.y - k.z, 'dust', 1, 3); } else k.z += (p.z - k.z) * Math.min(1, dt * 20); }
+        }
+        const H = E.heave; if (H) { H.t += dt; b.go = false; H.log.turned = Math.min(1, H.t / 1.1); if (H.t > 1.4) { b.lock = false; b.pose = null; E.mine = false; E.heave = null; G.sfx('thump', { x: H.log.x, y: H.log.y, vol: 0.6 }); if (G.fx) G.fx.dust(H.log.x, H.log.y, 4); const left = lg.filter(l => !l.turned).length; E.say(wp, left ? ['Grubs! Look at them. Fat ones.', 'The other one. Quickly!'] : ['Two logs of grubs. It will do.', 'It will HAVE to do.'], { delay: 0.2, cut: true }); if (!left) E.after(0.1, () => E.go('come')); } }
+      },
+      away(E) { for (const c of w.cubs) free(c, 'kin'); if (E.mine) { E.mine = false; b.lock = false; b.pose = null; E.heave = null; } },
+      back2(E) { if (E.state === 'logs') E.say(E.wp, ['The logs, bear! They are nearly here!']); },
+      states: {
+        fret: { update(E) { if (!G.intro && dist(b, T) < 74 && E.onScreen(E.wp) && !G.events.busy) E.go('ask'); } },
+        ask: {
+          live: true,
+          enter(E) { E.say(E.wp, ['No, no, no. Not ready. NOT ready.', 'They are coming. All of them. Today.', 'My mother. Her sisters. The cousins from the burnt ridge.', 'Forty beaks, bear. And I have one tree.', 'You are a bear. Bears turn logs. Turn mine. Please.'], { delay: 0.2 }); },
+          update(E) { if (!E.talking || E.t > 9) E.go('logs'); },
+        },
+        logs: { live: true, enter(E) { E.nag = 10; }, update(E, dt) { E.nag -= dt; if (E.nag < 0 && !E.talking && !E.heave) { E.nag = 12; E.say(E.wp, [lg.some(l => l.turned) ? 'The other log! Please!' : 'A log, bear. Either log. Shoulder under it.']); } cubs(true, [[T.x - 10, T.y + 20], [T.x + 12, T.y + 22]], ['sit', 'sit'], 'kin'); } },
+        come: {
+          live: true,
+          enter(E) {
+            E.say(E.wp, ['Oh no.', 'I can hear them.'], { delay: 0.6 });
+            const n = Math.min(16, perches.length - 1), ps = perches.slice(1, n + 1);
+            ps.forEach((p, i) => { const sd = i % 2 ? 1 : -1, k = E.actor('woodpecker', 0, 0, { sh: 0, bh: p.z + 14, z: 110, hidden: true, voice: 'bird', p, t: 0, at: 11.5 + i * 0.5 + (i % 3) * 0.2, fx: T.x + sd * (200 + (i * 37) % 80), fy: T.y - 150 - (i * 23) % 60, bt: Math.random(), line: i < ARRIVE.length ? ARRIVE[i] : null }); E.kin.push(k); });
+            E.total = 11.5 + n * 0.55 + 2.4;
+          },
+          update(E, dt) {
+            const wp = E.wp; cubs(true, [[b.x - 12, b.y + 6], [b.x + 12, b.y + 7]], ['sit', 'sit'], 'kin');
+            if (E.t > 4 && E.once('down')) { E.perch = lg[0]; } // he comes down and sits on the log, out of the way
+            if (E.perch) { wp.x += (E.perch.x + 6 - wp.x) * Math.min(1, dt * 3); wp.y += (E.perch.y - 1 - wp.y) * Math.min(1, dt * 3); wp.z += (8 - wp.z) * Math.min(1, dt * 3); E.face(wp, b.x, b.y, dt); }
+            if (E.t > E.total && E.once('din')) { E.din = 1; E.say(wp, ['...And now they start.'], { delay: 0.3 }); }
+            if (E.t > E.total + 9 && E.once('see')) { E.say(wp, ['You see.', 'Every year.'], { delay: 0.2 }); G.say(E.kin[0], 'The bear turned the logs? Then the bear eats too.', { ring: false, delay: 3.2 }); E.after(5.5, () => { feedAll(0.22); G.sfx('munch', { x: b.x, y: b.y }); if (G.fx) { G.fx.heart(b.x, b.y, 30); G.fx.heart(wp.x, wp.y, 14); } }); }
+            if (E.t > E.total + 17 && E.once('end')) { E.say(wp, ['...It is nice to see them, though.', 'Go on, bear. Before my aunt starts on you.'], { delay: 0.2 }); G.note('cousins', "The woodpecker's relations"); }
+            if (E.flags.end && !E.talking) { for (const c of w.cubs) free(c, 'kin'); E.done = true; E.go('after'); }
+          },
+        },
+        after: { update(E, dt) { const wp = E.wp; if (E.perch) E.face(wp, b.x, b.y, dt); E.din = dist(b, T) < 260 ? 1 : 0; } }, // they are still at it whenever you pass
+      },
+      tap(E, wx, wy) {
+        if (E.heave) return true;
+        if (E.state !== 'logs' && E.state !== 'ask') return false;
+        for (const l of lg) if (!l.turned && Math.abs(wx - l.x) < 17 && wy > l.y - 14 && wy < l.y + 8) { goDo(l.x - 16, l.y + 3, 9, () => { if (E.state === 'ask') { const L = G.life; if (L && L.bub) for (let i = L.bub.length - 1; i >= 0; i--) if (L.bub[i].e === E.wp && L.bub[i].start > w.t + 0.05) L.bub.splice(i, 1); E.talk = 0; E.go('logs'); } E.mine = true; b.lock = true; b.pose = 'heave'; b.yawT = 0; E.heave = { log: l, t: 0 }; G.sfx('huff', { x: b.x, y: b.y, vol: 0.5 }); }); return true; }
+        return false;
+      },
+      things(E, out) { for (const l of lg) out.push(l); },
+      overlay(E, ctx, view) { if ((E.state === 'logs' || (E.state === 'ask' && E.t > 5)) && !E.heave) { let first = true; for (const l of lg) if (!l.turned) { ring(ctx, view, l.x, l.y - 3, 12); if (first) arrow(ctx, view, l.x, l.y - 20); first = false; } } },
+    });
   }
 }
