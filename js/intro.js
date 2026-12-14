@@ -266,6 +266,7 @@ export function big(kind, k, S) {
 
 export function install(G, opts) {
   if (!opts || !opts.intro) return;
+  const SKIP = /[?&]skip=1/.test(location.search);
   const w = G.world, b = w.bear, I = { t: 0, shot: 0, st: 0, done: false, W: 0, H: 0, cue: {}, tap: 0 };
   const hud = document.getElementById('hud'), hint = document.getElementById('hint');
   let comp, cx2, M, beds, face, door, dc, dctx, cast;
@@ -324,7 +325,8 @@ export function install(G, opts) {
     ctx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
   };
   w.ext.push({
-    tap() { if (I.done) return !I.released; if (I.st > 0.8 && w.t - I.tap > 0.5) { I.tap = w.t; next(); } return true; },
+    // the opening cannot be skipped: a tap is swallowed and nothing happens. (For testing only: ?skip=1 on the address brings the skip back.)
+    tap() { if (I.done) return !I.released; if (SKIP && I.st > 0.8 && w.t - I.tap > 0.5) { I.tap = w.t; next(); } return true; },
     update(dt) {
       if (I.done) {
         if (I.fade > 0) I.fade -= dt;
@@ -355,7 +357,6 @@ export function install(G, opts) {
         const z = ease((t - 27.6) / 3.4);
         blit(ctx, comp, 1 + z * 2.2, W * 0.34, H * 0.66, W, H);
         for (const [a, bb, s] of LINES) text(ctx, s, Math.min(clamp((t - a) / 1.1), clamp((bb - t) / 1)), W, H * 0.74);
-        if (I.t < 5) text(ctx, 'tap to skip', clamp(I.t - 1.5) * clamp(5 - I.t) * 0.5, W, H - 14, 7);
         ctx.globalAlpha = z; ctx.fillStyle = '#fff4d8'; ctx.fillRect(0, 0, W + 1, H + 1); ctx.globalAlpha = 1;
       } else if (I.shot === 1) {
         if (G.audio) G.audio.quiet = 1; cue('beds', () => G.music('beds'));
