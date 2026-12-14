@@ -94,6 +94,7 @@ const SFX = {
   quack: (t, v) => { for (let i = 0; i < 2; i++) { const o = t + i * 0.17; tone(o, 0.12, 470, 320, 0.12 * v, 'sawtooth'); noise(o, 0.11, 'bandpass', 1300, 900, 0.14 * v, 4); } },
   peep: (t, v) => tone(t, 0.07, 2700, 3400, 0.08 * v),
   croak0: (t, v) => croak(t, v, 66), croak1: (t, v) => croak(t, v, 69), croak2: (t, v) => croak(t, v, 64), croak3: (t, v) => croak(t, v, 62), // the frogs at the lake: the family's four notes
+  tok: (t, v) => { for (let i = 0; i < 7; i++) tone(t + i * 0.055, 0.035, 1250 - i * 20, 620, 0.13 * v, 'square', 0.45); }, // a woodpecker at work
   frog: (t, v) => { for (let i = 0; i < 3; i++) tone(t + i * 0.07, 0.06, 170, 135, 0.18 * v, 'square'); },
   dig: (t, v) => { noise(t, 0.22, 'lowpass', 900, 260, 0.42 * v, 0.7); noise(t + 0.12, 0.2, 'bandpass', 1500, 600, 0.14 * v, 0.8); },
   munch: (t, v) => { for (let i = 0; i < 2; i++) noise(t + i * 0.15, 0.08, 'bandpass', 1100, 650, 0.26 * v, 2.5); },

@@ -17,6 +17,36 @@ export function install(G) {
   const lead = (c, x, y, tag) => { if (!c.lead || c.leadBy === tag) { c.lead = { x, y }; c.leadBy = tag; return true; } return false; };
   const nook = (sp.camps || []).find(c => c.id === 'nook'), hollow = (sp.camps || []).find(c => c.id === 'hollow');
 
+  // ----- Old Forest, the end of the west path: the woodpecker. You hear him from the trail long before you see him.
+  // He stops when anyone comes close, shuffles round to the far side of the trunk, and starts again.
+  if (G.area === 'old-forest' && sp.honeyTree) {
+    let tr = null, bd = 60; for (const t of w.trees) { const d = Math.hypot(t.x - sp.honeyTree[0], (t.y - sp.honeyTree[1]) / ysc); if (d < bd && t.s && t.s.rad > 5) { bd = d; tr = t; } }
+    const T = tr ? { x: tr.x, y: tr.y } : { x: sp.honeyTree[0], y: sp.honeyTree[1] };
+    G.events.add({
+      id: 'drummer', quiet: true, first: 'drum', leave: 500, back: 400, home: () => T,
+      setup(E) { E.wp = E.actor('woodpecker', T.x + 5, T.y + 1, { sh: 0, bh: 44, z: 30, yaw: Math.PI, voice: 'bird' }); E.side = 1; E.beat = 1; E.shy = 0; E.stillT = 0; E.down = 0; },
+      idle(E, dt) {
+        const wp = E.wp, d = dist(b, T), near = d < 58; E.beat -= dt; E.shy -= dt;
+        if (E.down > 0) { // he has come down to try the bear
+          E.down -= dt; const u = E.down > 2.6 ? (3.4 - E.down) / 0.8 : E.down < 0.8 ? E.down / 0.8 : 1; wp.x = T.x + 5 * E.side + (b.x - T.x - 5 * E.side) * u; wp.y = T.y + 1 + (b.y + 0.5 - T.y - 1) * u; wp.z = 30 + (17 - 30) * u;
+          if (E.down < 2.2 && E.once('tk')) { G.sfx('tok', { x: b.x, y: b.y, vol: 0.7 }); say(wp, 'Hollow.', 0.5); if (G.fx) G.fx.heart(b.x, b.y, 30); G.note('drummer', 'The woodpecker'); }
+          return;
+        }
+        wp.x = T.x + 5 * E.side; wp.y = T.y + 1; wp.z = 30 + (E.beat > 0 && E.beat < 0.4 && !near ? Math.sin(w.t * 60) * 0.6 : 0); wp.yaw = E.side > 0 ? Math.PI : 0;
+        if (!near) { if (E.beat < 0 && d < 420) { E.beat = 1.8 + Math.random() * 2.2; G.sfx('tok', { x: T.x, y: T.y, vol: 1 }); if (G.fx && E.onScreen(wp)) G.fx.burst(wp.x - 3 * E.side, wp.y - 30, 'dust', 2, 30); } E.stillT = 0; free('drum'); return; }
+        // someone is at the foot of his tree: silence, a look, and round to the other side
+        if (E.shy < 0) { E.shy = 3.2; E.side = -E.side; if (E.once('q')) say(wp, '...', 0.3); }
+        const br = w.cubs[0], ms = w.cubs[1], a = w.t * 0.9;
+        if (br && lead(br, T.x + Math.cos(a) * 20, T.y + 6 + Math.sin(a) * 9, 'drum')) br.called = 0; // Bramble goes round and round the trunk after him
+        if (ms && lead(ms, T.x - 22, T.y + 12, 'drum') && dist(ms, ms.lead) < 5) { ms.pose = 'sit'; ms.poseBy = 'drum'; }
+        E.stillT = still() ? E.stillT + dt : 0;
+        if (E.stillT > 5 && !E.flags.tk) E.down = 3.4;
+      },
+      away(E) { free('drum'); },
+      states: { drum: {} },
+    });
+  }
+
   // ----- Den Meadow: the ring. Round and round a patch of flowers, since the thaw.
   if (G.area === 'den-meadow' && nook) {
     const C = { x: nook.x - 52, y: nook.y - 30 };

@@ -865,7 +865,7 @@ export function install(G) {
   ev.add(HOLLOW);
   if (sp.dam) ev.add(BEAVER);
   if (sp.pool) ev.add(OTTERS);
-  if (sp.honeyTree) ev.add(HONEY);
+  // (the honey tree quest is retired: the bees' bargain on the trail is the area's honey. HONEY is kept above, unused.)
   if (sp.giants) ev.add(STAG);
   ev.add(TOAD); ev.add(GRAN); ev.add(HARE);
   G.area2 = { small: small(G, ev) };
